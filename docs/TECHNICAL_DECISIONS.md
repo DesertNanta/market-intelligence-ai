@@ -22,3 +22,6 @@ Store provider/source identity, source timestamp, ingestion timestamp, and algor
 
 ## TD-007 — Trading safety
 The LLM must not calculate or invent entry, stop-loss, or take-profit numbers. The quantitative engine is the source of numeric trade levels. No automated broker execution in the initial scope. Stock short-selling is excluded.
+
+## TD-008 — Time-series database compatibility
+The Supabase project's available extension inventory did not include TimescaleDB during inspection. The legacy SQL's four hypertables therefore cannot be assumed to work on this project. Evaluate native PostgreSQL partitioning or a separate TimescaleDB-compatible service before designing and applying time-series migrations.
