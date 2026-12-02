@@ -15,7 +15,7 @@ Create a safe, testable application foundation, connect Supabase Auth, and prepa
 - [x] Architecture, technical decisions, Supabase and authentication setup notes
 
 ## Remaining gates
-- [ ] Add and commit apps/web/package-lock.json; CI currently installs exact direct dependencies but does not yet enforce a committed lockfile
+- [ ] Run the manual GitHub Actions workflow 'Refresh web dependency lockfile' once to generate and commit apps/web/package-lock.json; CI uses npm ci automatically once the lockfile exists
 - [ ] Add Supabase publishable key to local/deployment environment; do not commit it
 - [ ] Configure Supabase Auth Site URL and allowed redirect URL
 - [ ] Verify real signup, email confirmation, login, logout and session refresh end-to-end
