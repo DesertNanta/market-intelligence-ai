@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const modules = [
   { title: "Market Overview", description: "Ringkasan kondisi pasar dan watchlist.", state: "Foundation" },
   { title: "Technical Analysis", description: "Analisis multi-timeframe dan indikator.", state: "Planned" },
@@ -17,9 +19,9 @@ export default function Home() {
             <h1 className="mt-3 text-3xl font-bold tracking-tight md:text-5xl">Market workspace</h1>
             <p className="mt-3 max-w-2xl text-slate-400">Pusat analisis BEI dan XAUUSD untuk mendukung keputusan trading berbasis data.</p>
           </div>
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-            Phase 1 · Foundation in progress
-          </div>
+          <Link href="/login" className="rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-4 py-3 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/20">
+            Masuk / Daftar
+          </Link>
         </header>
         <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {modules.map((item) => (
