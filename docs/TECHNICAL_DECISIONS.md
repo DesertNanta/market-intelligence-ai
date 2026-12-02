@@ -25,3 +25,6 @@ The LLM must not calculate or invent entry, stop-loss, or take-profit numbers. T
 
 ## TD-008 — Time-series database compatibility
 The Supabase project's available extension inventory did not include TimescaleDB during inspection. The legacy SQL's four hypertables therefore cannot be assumed to work on this project. Evaluate native PostgreSQL partitioning or a separate TimescaleDB-compatible service before designing and applying time-series migrations.
+
+## TD-009 — Next.js and Supabase SSR authentication
+Use a patched Next.js 16 release with its `proxy.ts` convention and Supabase `@supabase/ssr` cookie-based browser/server clients. Validate identity server-side with `auth.getClaims()`; do not authorize from unverified session objects. The browser receives only the publishable key. Authentication code is scaffolded but remains unverified against a real configured key and email redirect setup.
