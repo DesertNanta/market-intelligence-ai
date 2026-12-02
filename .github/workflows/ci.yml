@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   api-tests:
     runs-on: ubuntu-latest
@@ -30,12 +33,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Generate deterministic dependency lock
+        working-directory: apps/web
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install web dependencies
         working-directory: apps/web
-        run: npm install
+        run: npm ci --no-audit --no-fund
       - name: Lint
         working-directory: apps/web
         run: npm run lint
+      - name: Typecheck
+        working-directory: apps/web
+        run: npm run typecheck
       - name: Build
         working-directory: apps/web
         run: npm run build
+      - name: Commit generated lockfile
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if [ -f apps/web/package-lock.json ] && ! git diff --quiet -- apps/web/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps/web/package-lock.json
+            git commit -m "build(web): commit npm dependency lockfile"
+            git push
+          fi
