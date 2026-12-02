@@ -1,23 +1,29 @@
 # Phase 1 Status
 
 ## Objective
-Create a safe, testable application foundation and connect the source repository. This phase does not implement live market feeds, quant signals, broker execution, or production deployment.
+Create a safe, testable application foundation, connect Supabase Auth, and prepare the source repository. Live market ingestion, quantitative signals, broker execution, and public deployment remain outside the completed scope.
 
 ## Completed foundation
-- [x] GitHub repository access verified and initial scaffold pushed to main
-- [x] Next.js + TypeScript + Tailwind application shell
+- [x] GitHub repository access verified and scaffold pushed to main
+- [x] Next.js 16.4.6 + React 19.3.1 + TypeScript + Tailwind frontend
+- [x] Supabase SSR client utilities, session refresh proxy, email/password sign-in and sign-up flow
+- [x] Email confirmation callback and protected workspace route
 - [x] FastAPI health/status endpoints and basic pytest coverage
 - [x] Local PostgreSQL 17 and Redis 7 Compose services
-- [x] Safe environment template and secret ignore rules
-- [x] Initial CI workflow for API tests and web lint/build
-- [x] Architecture, technical decisions, and Supabase audit notes
+- [x] Safe environment templates and secret ignore rules
+- [x] CI workflow for API tests, web lint, typecheck, and build
+- [x] Architecture, technical decisions, Supabase and authentication setup notes
 
 ## Remaining gates
-- [ ] Generate and commit package lockfile; run CI and resolve any failures
-- [ ] Supabase schema and migration strategy approved
-- [ ] Authentication design and RLS policies approved
-- [ ] Frontend/backend integration test
+- [ ] Add and commit apps/web/package-lock.json; CI currently installs exact direct dependencies but does not yet enforce a committed lockfile
+- [ ] Add Supabase publishable key to local/deployment environment; do not commit it
+- [ ] Configure Supabase Auth Site URL and allowed redirect URL
+- [ ] Verify real signup, email confirmation, login, logout and session refresh end-to-end
+- [ ] Choose and approve time-series database strategy
+- [ ] Design user/profile and application schema with RLS policies
+- [ ] Frontend/backend authenticated integration test
 - [ ] Deployment target and environment secrets configured
+- [ ] Verify CI workflow result in GitHub Actions
 
 ## Supabase project
 - Project ref: jsgpyklgsjdejziruszv
@@ -25,6 +31,7 @@ Create a safe, testable application foundation and connect the source repository
 - PostgreSQL 17; status verified ACTIVE_HEALTHY
 - Public schema contains no application tables
 - No application migrations have been applied
+- Security and performance advisors returned no lints during the latest check
 - TimescaleDB was not present in the available extension inventory; see SUPABASE_AUDIT.md
 
 ## Safety constraints
