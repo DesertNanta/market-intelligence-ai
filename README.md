@@ -23,12 +23,14 @@ docs/           Phase status and technical notes
 - Docker Engine/Desktop with Compose
 
 ## Local development
-1. Copy `.env.example` to `.env` and fill values for services you have configured.
+1. Copy the root `.env.example` to `.env` for local services, and copy `apps/web/.env.example` to `apps/web/.env.local` for the web app. Fill the Supabase publishable key locally; never commit it.
 2. Start infrastructure: `docker compose -f infra/docker-compose.yml up -d`.
 3. API: `cd apps/api && python -m venv .venv`; activate it, then `pip install -e ".[dev]" && uvicorn app.main:app --reload --port 8000`.
 4. Web: `cd apps/web && npm install && npm run dev`.
 
-Web: http://localhost:3000 · API: http://localhost:8000 · Health: http://localhost:8000/health
+Web: http://localhost:3000 · Login: http://localhost:3000/login · API: http://localhost:8000 · Health: http://localhost:8000/health
+
+For Supabase email authentication, follow [AUTH_SETUP.md](docs/AUTH_SETUP.md).
 
 ## Security and data integrity
 - Never commit `.env`, API keys, Supabase secret/service-role keys, broker credentials, or private certificates.
