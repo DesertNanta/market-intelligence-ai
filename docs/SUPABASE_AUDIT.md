@@ -25,3 +25,10 @@ The Phase 0 SQL blueprint defines four Timescale hypertables. Do not run it unch
 - Apply DDL through reviewed, versioned migrations and verify the resulting schema after each migration.
 
 This is a point-in-time inspection. Re-check project capabilities and extension availability before implementation.
+
+## Latest re-check
+- Project status was re-verified as ACTIVE_HEALTHY on 2026-12-02.
+- PostgreSQL version: 17.12.0.002.
+- Public schema still contains no application tables.
+- Security advisor returned no lints; performance advisor returned no lints.
+- Auth SSR application code has been committed, but the publishable key and Auth URL allow list have not been configured or end-to-end tested.
