@@ -135,8 +135,8 @@ export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: Chart
               <h3 className="text-sm font-semibold text-white">Evaluasi 70/30 kronologis · tanpa optimasi parameter</h3>
               <p className="mt-2 text-xs leading-6 text-slate-400">
                 Awal periode holdout: {holdout.splitDate}. EMA20/50 pada holdout hanya
-                dipanaskan dari candle sebelumnya; **posisi dan hasil perdagangan periode awal
-                tidak dibawa ke holdout**. Ini evaluasi retrospektif, bukan uji live.
+                dipanaskan dari candle sebelumnya; <strong className="text-slate-100">posisi dan hasil perdagangan periode awal
+                tidak dibawa ke holdout</strong>. Ini evaluasi retrospektif, bukan uji live.
               </p>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[680px] text-left text-xs">
