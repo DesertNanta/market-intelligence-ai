@@ -54,3 +54,18 @@ Across those three keys: **3 rows, 3 distinct keys, 1 distinct owner**, with zer
 **Pending real-account E2E:** add/remove watchlist and journal entries, verify that deletions persist after reload, explicitly test a second independent test account and confirm user A's records are invisible to B, reconfirm logout/session expiration, and review Supabase Auth leaked-password protection setting.
 
 No hosted database DDL/DML, fresh migration, collector activation, market ingestion, signal generation, secret rotation, or production application redeployment was executed for this QC report.
+
+
+## Addendum — second-account read-isolation and deletion: PASS (2026-12-03)
+
+The user subsequently completed the previously pending manual tests against the deployed production application:
+
+- **Deletion test: PASS**, as reported by the user after returning to the app. Deletion was tested in their own authenticated session; no administrator changed or inspected their private contents.
+- **Two-account read-isolation: PASS for A → B.** The user logged into a different Supabase application account and confirmed that the second account **did not display the first account's watchlist/journal records**. The separate Vercel Deployment Protection login issue was resolved for this test without disabling protection.
+- **RLS verified again** in a separate catalog read: `public.app_settings` remains RLS-enabled and its `app_settings_owner` policy is `TO authenticated FOR ALL USING (auth.uid()=user_id) WITH CHECK (auth.uid()=user_id)`.
+- Aggregate read-only check: `public.app_settings` currently contains **3 configuration rows owned by 1 account** (watchlist, journal, preferences). This is compatible with the second account having viewed an empty workspace **without writing its own records**. We do not falsely claim that two separate owners have stored data.
+- Supabase project remains `ACTIVE_HEALTHY`. No production error/fatal logs were returned for the **15-minute** period checked.
+
+**QC decision:** add/remove and persistence, and second-account **read isolation** are PASS for the user-observed scenarios. A full reciprocal A ↔ B test of per-account persisted settings/changes and direct unauthorized update attempts remains **NOT TESTED**. This remains an important acceptance item before describing tenant-isolation testing as exhaustive.
+
+This addendum is documentation only. No schema migrations, Supabase DML, auth credentials, Vercel settings, market-data ingestion, or trading signals were changed.
