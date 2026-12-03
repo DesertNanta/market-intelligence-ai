@@ -9,6 +9,7 @@ import {
 
 import {evaluateHfmTechnicalSetup} from "@/lib/hfm-mt5-technical";
 import {HfmGoldChart} from "@/components/hfm-gold-chart";
+import {assessHfmGoldTradingHours} from "@/lib/hfm-gold-trading-hours";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
 const fmt=(n:number,digits=2)=>n.toLocaleString("en-US",{
@@ -100,9 +101,16 @@ export function HfmMt5ReadOnlyPanel(){
   const technical=evaluateHfmTechnicalSetup(
     data,new Date(nowMs>0?nowMs:0),
   );
-  const sourceLabel=error?"OFFLINE":ready?"LIVE":data?"WAIT · DATA TIDAK VALID":"MENGHUBUNGKAN";
+  const schedule=nowMs>0?assessHfmGoldTradingHours(new Date(nowMs)):null;
+  const likelyBreak=!ready&&data?.status==="STALE"&&
+    schedule?.isEstimatedDailyBreak===true;
+  const sourceLabel=error?"OFFLINE":ready?"LIVE":likelyBreak
+    ?"WAIT · KEMUNGKINAN JEDA PASAR":data?"WAIT · DATA TIDAK VALID":"MENGHUBUNGKAN";
   const sourceReason=error
     ?"Koneksi browser ke bridge lokal gagal: "+error
+    :likelyBreak
+      ?"Tick XAUUSDc STALE saat jam jeda reguler Gold HFM ("+
+        schedule!.witaBreakWindow+"). Ini estimasi dari XAUUSD reguler, bukan konfirmasi sesi XAUUSDc."
     :revalidated?.blockers[0]??(
       !ready?"Memeriksa kuotasi dan candle HFM secara lokal.":null
     );
@@ -198,6 +206,42 @@ export function HfmMt5ReadOnlyPanel(){
               </p>
             </div>
           </div>
+          {likelyBreak&&(
+            <div role="status" className="rounded-lg border border-amber-400/25 bg-amber-400/5 p-4">
+              <p className="text-sm font-semibold text-amber-100">
+                Perkiraan jeda perdagangan harian Gold HFM
+              </p>
+              <p className="mt-2 text-xs leading-6 text-slate-200">
+                Jadwal XAUUSD reguler HFM: 23.57.59–01.05 waktu server
+                (GMT+{schedule!.serverOffsetHours}), kira-kira{" "}
+                {schedule!.witaBreakWindow}. Harga XAUUSDc akun Cent bisa
+                mengikuti sesi berbeda. Status saat ini tetap STALE
+                sampai ada tick broker baru yang diverifikasi.
+              </p>
+              {data?.quote&&(
+                <p className="mt-2 text-xs leading-6 text-slate-300">
+                  Tick terakhir tercatat{" "}
+                  {new Date(data.quote.tickAt).toLocaleString("id-ID",{
+                    timeZone:"Asia/Makassar",
+                    day:"2-digit",month:"2-digit",year:"numeric",
+                    hour:"2-digit",minute:"2-digit",second:"2-digit",
+                  })} WITA.
+                  {" "}Umur tick saat ini:{" "}
+                  {Math.max(0,Math.floor((nowMs-
+                    Date.parse(data.quote.tickAt))/1000))} detik.
+                </p>
+              )}
+              <a href="https://www.hfm.com/int/id/trading-instruments/metals"
+                target="_blank" rel="noopener noreferrer"
+                className="mt-2 inline-block text-xs font-semibold text-cyan-200 underline">
+                Lihat jadwal reguler Gold HFM
+              </a>
+              <p className="mt-2 text-xs text-amber-100">
+                WAIT · Jangan menampilkan BUY/SELL atau memakai harga lama
+                untuk entry selama broker belum memberikan tick segar.
+              </p>
+            </div>
+          )}
           {ready&&technical.status==="WAIT"&&(
             <div role="status" className="rounded-lg border border-amber-400/25 p-4">
               <p className="text-sm font-semibold text-amber-100">
