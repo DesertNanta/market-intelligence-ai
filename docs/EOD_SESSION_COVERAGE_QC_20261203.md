@@ -1,7 +1,7 @@
 # Development QC — Weekday-aware EOD coverage (stacked PR)
 
-**Date:** 2026-12-03 · **Base:** `feat/relative-volume-eod-qc` (PR #2, not `main`)  
-**Change branch:** `feat/eod-session-coverage-qc`
+**Date:** 2026-12-03 · **Review base:** `main` (draft PR; no merge)  
+**Source branch:** `feat/eod-session-coverage-qc` created from **PR #2** (`feat/relative-volume-eod-qc`), so the new PR currently contains PR #2's unmerged changes as well. GitHub's CI is configured to run on pull requests targeting `main` only.
 
 ## Problem reproduced in the authenticated Preview
 
@@ -36,4 +36,4 @@ This is **weekend-aware**, **not fully exchange-calendar-aware**. Do not claim t
 
 ## Release process
 
-This PR should target PR #2's branch, not production `main`, because it depends on types/components introduced in #2. Neither PR is authorized for production deployment until approved under its corresponding QC gate. After PR #2 is merged, the new branch can be retargeted to `main` and the live-preview acceptance repeated.
+This PR targets `main` **only to activate the existing GitHub Actions CI**; it remains draft and has an explicit dependency on PR #2. Its diff will include PR #2's unmerged commits until PR #2 is merged. **Do not merge PR #3 before PR #2** or bypass either QC gate. After PR #2 is merged, GitHub should narrow PR #3's diff to only the session-coverage feature; rerun review and live-preview acceptance before any production release.
