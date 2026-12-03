@@ -128,6 +128,32 @@ test("cannot accept user-supplied future timestamps as fresh broker quotes",()=>
   assert.equal(r.dataReady,false);
 });
 
+test("browser rejects impossible age metadata and future quote even if bridge claims LIVE",()=>{
+  const base=fixture();
+  const mismatch=inspectHfmMt5Snapshot({...base,quote:{
+    ...base.quote,tickAgeSeconds:-7199,
+  }},now);
+  assert.equal(mismatch.dataReady,false);
+  assert.ok(mismatch.blockers.some(x=>x.includes("tidak konsisten")));
+  const rawMismatch=inspectHfmMt5Snapshot({...base,quote:{
+    ...base.quote,rawTickAt:new Date(now.getTime()+7200000).toISOString(),
+    rawTickAgeSeconds:0,clockBasis:"EXPLICIT_LOCAL_OFFSET",
+    clockOffsetHours:2,
+  }},now);
+  assert.equal(rawMismatch.dataReady,false);
+  assert.ok(rawMismatch.blockers.some(x=>x.includes("mentah")));
+  const forwardMs=8000;
+  const future=inspectHfmMt5Snapshot({...base,quote:{
+    ...base.quote,tickAt:new Date(now.getTime()+forwardMs).toISOString(),
+    tickAgeSeconds:-forwardMs/1000,
+  }},now);
+  assert.equal(future.dataReady,false);
+  const futureGenerated=inspectHfmMt5Snapshot({
+    ...base,generatedAt:new Date(now.getTime()+forwardMs).toISOString(),
+  },now);
+  assert.equal(futureGenerated.dataReady,false);
+});
+
 test("bad payload or invalid current clock does not produce a signal",()=>{
   assert.equal(inspectHfmMt5Snapshot(null,now).dataReady,false);
   assert.throws(()=>inspectHfmMt5Snapshot(fixture(),new Date("bad")),/Waktu/);
