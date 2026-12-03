@@ -159,16 +159,24 @@ def _channel_format(
     channel: Channel, status: str, body: str, should_notify: bool
 ) -> dict[str, str | bool]:
     # These are format previews. No email address, chat ID, token, or send method.
-    return {
+    title = f"[DRY RUN][{status}] Market Intelligence AI partition health"
+    base: dict[str, str | bool] = {
         "channel": channel,
         "mode": "PREVIEW_ONLY",
         "send_enabled": False,
         "recipient": "NOT_CONFIGURED",
         "would_notify_if_approved": should_notify,
-        "subject": f"[DRY RUN][{status}] Market Intelligence AI partition health",
+        "subject": title,
         "body": body,
         "content_type": "text/plain",
     }
+    if channel == "email":
+        base.update({"email_to": "NOT_CONFIGURED", "email_subject": title,
+                     "email_body": body})
+    else:
+        base.update({"telegram_chat_id": "NOT_CONFIGURED", "telegram_text": body,
+                     "telegram_parse_mode": "plain"})
+    return base
 
 
 def evaluate_attested_report(
