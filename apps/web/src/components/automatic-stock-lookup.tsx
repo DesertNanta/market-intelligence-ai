@@ -14,6 +14,7 @@ import type { EodSessionCoverage } from "@/lib/eod-session-coverage";
 import type { SmcResearch } from "@/lib/smc-research";
 import type { ConfluenceReport } from "@/lib/research-confluence";
 import { ResearchEvidencePanel } from "@/components/research-evidence-panel";
+import { QuickIdxComparison } from "@/components/quick-idx-comparison";
 
 type QueryResponse =
   | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport }
@@ -251,6 +252,8 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
           )}
         </section>
       )}
+
+      <QuickIdxComparison/>
 
       {report && response?.ok && (
         <div className="space-y-5">
