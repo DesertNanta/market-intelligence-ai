@@ -1,0 +1,79 @@
+name: Phase 2B isolated PostgreSQL schema tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "infra/db-tests/**"
+      - ".github/workflows/phase2b-schema-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "infra/db-tests/**"
+      - ".github/workflows/phase2b-schema-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres17-schema-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: market_ai_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-temporary-only-not-production
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d market_ai_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: market_ai_ci
+      PGUSER: postgres
+      PGPASSWORD: ci-temporary-only-not-production
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure PostgreSQL client is available
+        shell: bash
+        run: |
+          if ! command -v psql > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-client
+          fi
+          psql --version
+      - name: Block known destructive or incompatible DDL
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Ein 'create_hypertable|CREATE EXTENSION .*timescaledb|DROP TABLE|DROP SCHEMA|TRUNCATE' supabase/migrations/*_phase2b_*.sql; then
+            echo "Disallowed operation found in Phase 2B draft."
+            exit 1
+          fi
+      - name: Bootstrap disposable Supabase Auth test fixture
+        run: psql -X -v ON_ERROR_STOP=1 -f infra/db-tests/bootstrap.sql
+      - name: Apply Phase 2B draft migrations to disposable PostgreSQL 17 ONLY
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(supabase/migrations/*_phase2b_*.sql)
+          test "${#files[@]}" -eq 2
+          for file in "${files[@]}"; do
+            echo "Testing draft $file against ephemeral Postgres..."
+            test -s "$file"
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Verify 10 tables, RLS, privilege boundaries, and ownership isolation
+        run: psql -X -v ON_ERROR_STOP=1 -f infra/db-tests/phase2b_smoke.sql
