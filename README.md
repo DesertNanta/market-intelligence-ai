@@ -9,12 +9,13 @@ Personal-use market research workspace for Indonesian equities (IDX/BEI) and gol
 - ✅ Deterministic candle/indicator calculations: SMA, EMA20/50/200, RSI14, ATR14, 20-session high/low.
 - ✅ New `/workspace/stock` query interface: enter `BBCA`, `BBCA.JK`, `Bank Central Asia` or `Analisa saham BBCA`. Name search uses EODHD's JK equities API. Ambiguous results require the user to select the exact ticker.
 - ✅ New authenticated server endpoint `/api/market/analyze`; EODHD historical prices fetched **only on the server** after authentication, validated before analytics and labeled with source, last trading date and staleness. No CSV is required for this path.
-- ⏳ **Actual EODHD provider calls are NOT ACTIVE until the owner adds `EODHD_API_TOKEN` to Vercel Production Secret settings and redeploys.** Without it, the UI must say provider not configured and must not invent a price. Provider plan must permit JK data.
+- ✅ The owner has configured the server-only `EODHD_API_TOKEN` in **Production** and reported a successful authenticated real-history lookup for BBCA. Provider coverage and accuracy for other tickers still require manual validation. **Preview does not have this secret configured** (read-only environment metadata check on 2026-12-03), so a production key must never be presumed active there.
 - ✅ GitHub Actions tests for offline parser, technical interpretation and mocked provider data; Next.js production build and private-route smoke. Vercel deploys automatically from GitHub `main`.
+- 🧪 **PR #2, not production:** RVOL20, preceding 20-session high/low context, and browser-only response consistency audit (no extra API calls); fixture tests cover BBCA, BBRI and TLKM. Preview's authenticated real-provider QC remains gated by its separate EODHD secret and independent quote validation.
 - ⏳ No streaming real-time market feed, auto-updating cron, predictive LLM, validated trading signals, macro-news risk veto, backtest, risk sizing or broker connectivity yet. The full PRD is not implemented.
 - ⏳ XAUUSD remains available in CSV mode; this EOD provider integration is **IDX stocks only**.
 
-**[Activate EODHD Automatic Stock Analysis](docs/AUTO_STOCK_PROVIDER_SETUP.md)**
+**[EODHD provider setup and QC](docs/AUTO_STOCK_PROVIDER_SETUP.md)** · **[Response consistency QC](docs/EODHD_RESPONSE_CONSISTENCY_QC_20261203.md)**
 
 ## Repository layout
 
@@ -48,7 +49,7 @@ npm run dev
 - App: https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app
 - Automatic stock lookup: https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app/workspace/stock
 - Vercel GitHub integration is connected to `DesertNanta/market-intelligence-ai`. Deployment Protection remains enabled.
-- `NEXT_PUBLIC_SITE_URL` and Supabase public variables are configured. The private EODHD API token is **not configured** until the owner adds it.
+- `NEXT_PUBLIC_SITE_URL` and Supabase public variables are configured. The EODHD token has been configured by the owner for **Production** and is intentionally server-only; it is **not configured for Preview**. Never commit or display the token.
 - [Production setup and testing](docs/AUTO_STOCK_PROVIDER_SETUP.md)
 - [Workspace data isolation QC](docs/WEB_WORKSPACE_PERSISTENCE_QC_20261203.md)
 - [Manual screener QC](docs/MANUAL_TECHNICAL_SCREENER_QC.md)
@@ -57,6 +58,7 @@ npm run dev
 
 - EODHD returns **end-of-day historical price bars**. These are not real-time BEI quote streams and may be corrected by the provider.
 - Technical interpretations are deterministic descriptions of historical data; they are **not** trade-entry signals, forecasts, profit probabilities, or investment recommendations.
+- EOD charts display actual provider OHLC candles for daily history and derived weekly bars. PR #2 adds mathematical response consistency checks; passing those checks does **not** independently confirm the vendor's prices.
 - Original OHLC is unadjusted for corporate actions; compare across splits/dividends with caution. Use the last trading date to assess freshness.
 - Only an authenticated user may call the on-demand market endpoint. EODHD API token stays server-side and is never sent to the browser.
 - Financial-data redistribution, licensing and API quota restrictions depend on the EODHD plan.
