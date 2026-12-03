@@ -67,6 +67,8 @@ def test_valid_tls_own_session_and_read_only_report(protocol):
     (report().replace("p2c7_tls={", "p2c7_tls=oops{"), "TLS_STATUS_MALFORMED"),
     (report(ssl=False), "TLS_TRANSPORT_REJECTED"),
     (report(version="SSLv3"), "TLS_TRANSPORT_REJECTED"),
+    (report().replace('"protocol": "TLSv1.3"', '"protocol": ["TLSv1.3"]'),
+     "TLS_TRANSPORT_REJECTED"),
     (report(cipher=False), "TLS_TRANSPORT_REJECTED"),
     (report(role="postgres"), "DATABASE_IDENTITY_REJECTED"),
 ])
