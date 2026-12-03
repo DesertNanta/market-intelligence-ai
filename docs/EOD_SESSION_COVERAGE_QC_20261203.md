@@ -37,3 +37,10 @@ This is **weekend-aware**, **not fully exchange-calendar-aware**. Do not claim t
 ## Release process
 
 This PR targets `main` **only to activate the existing GitHub Actions CI**; it remains draft and has an explicit dependency on PR #2. Its diff will include PR #2's unmerged commits until PR #2 is merged. **Do not merge PR #3 before PR #2** or bypass either QC gate. After PR #2 is merged, GitHub should narrow PR #3's diff to only the session-coverage feature; rerun review and live-preview acceptance before any production release.
+
+## Security regression checks (pre-release)
+
+- Without a Supabase session, `/api/market/analyze` must still return `401 AUTH_REQUIRED` without exposing any calendar report, candles, or private EODHD token.
+- With a valid session, `sessionCoverage` is derived from the existing authorized EOD response, using only original timestamps; no new provider request, database table, or cross-account persistence is introduced.
+- The panel must never label candidate weekdays as verified missing BEI trading days. Holidays, suspension and individual issuer calendars require an independently maintained source.
+- A normal Friday→Monday pair must show no candidate weekday dates; a known exchange holiday on Monday may appear as one **unverified** candidate if the next bar is Tuesday.
