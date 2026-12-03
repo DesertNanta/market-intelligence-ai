@@ -30,6 +30,7 @@ export type AutomaticStockAnalysis = {
   resistance20: number | null;
   averageVolume20: number | null;
   latestVolume: number | null;
+  relativeVolume20: number | null;
   trend: "UP" | "DOWN" | "MIXED" | "INSUFFICIENT";
   momentum: "HIGH" | "LOW" | "MID" | "INSUFFICIENT";
   observations: string[];
@@ -78,6 +79,14 @@ export function analyzeIdxEod(
   const vol20 = last20.length >= 20 && last20.every((row) => row.volume !== null)
     ? mean(last20.map((row) => row.volume!), 20)
     : null;
+  // Relative volume compares today's session only to the PREVIOUS 20 sessions.
+  // Null/zero history never becomes a fabricated relative-volume value.
+  const previous20 = candles.slice(-21, -1);
+  const referenceVolume = previous20.length === 20 && previous20.every((row) => row.volume !== null)
+    ? mean(previous20.map((row) => row.volume!), 20)
+    : null;
+  const relativeVolume20 = latest.volume !== null && referenceVolume !== null && referenceVolume > 0
+    ? latest.volume / referenceVolume : null;
   const stale = calendarAgeDays > 7;
   const dataNotes = [
     "Harga OHLC harian tanpa penyesuaian split/dividen; dapat berubah pada aksi korporasi.",
@@ -114,6 +123,12 @@ export function analyzeIdxEod(
       Math.min(...last20.map((row) => row.low)) +
       " IDR, high tertinggi " + Math.max(...last20.map((row) => row.high)) + " IDR.");
   }
+  if (relativeVolume20 !== null) {
+    summary.push("Volume sesi terakhir " + relativeVolume20.toFixed(2) +
+      "× rata-rata 20 sesi sebelumnya; ukuran aktivitas historis, bukan indikasi akumulasi/distribusi yang terverifikasi.");
+  } else {
+    summary.push("Volume relatif 20 sesi tidak tersedia karena riwayat volume kurang, kosong, atau rata-rata pembanding nol.");
+  }
   if (stale) {
     summary.push("Data berumur lebih dari 7 hari kalender; analisis mungkin tidak mencerminkan kondisi terbaru.");
   }
@@ -146,6 +161,7 @@ export function analyzeIdxEod(
     resistance20: last20.length >= 20 ? Math.max(...last20.map((row) => row.high)) : null,
     averageVolume20: vol20,
     latestVolume: latest.volume,
+    relativeVolume20,
     trend: snapshot.trend,
     momentum: snapshot.momentum,
     observations: snapshot.observations,
