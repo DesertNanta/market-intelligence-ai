@@ -70,7 +70,7 @@ export function parseHfmHistory(payload:unknown):HfmHistory{
     throw Error("Riwayat bukan data HFM XAUUSDc lokal yang dapat diverifikasi.");
   }
   const spec=payload.specification;
-  if(!Number.isInteger(spec.digits)||!finite(spec.digits)||spec.digits<0||
+  if(!finite(spec.digits)||!Number.isInteger(spec.digits)||spec.digits<0||
      spec.digits>10||!positive(spec.point)||!positive(spec.tickSize)||
      !positive(spec.contractSizePerLot)||!positive(spec.volumeMin)||
      !positive(spec.volumeStep)||!finite(spec.stopsLevelPoints)||
