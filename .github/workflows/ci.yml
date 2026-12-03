@@ -43,6 +43,9 @@ jobs:
       - name: Typecheck
         working-directory: apps/web
         run: npm run typecheck
+      - name: Verify market CSV parser and indicator mathematics
+        working-directory: apps/web
+        run: npm run test:market
       - name: Build
         working-directory: apps/web
         run: npm run build
