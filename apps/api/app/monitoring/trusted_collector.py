@@ -123,7 +123,7 @@ def _parse_output(output: str, checked_at: datetime) -> dict[str, Any]:
 
 def collect_local_postgres(*, port: int, checked_at: datetime | None = None) -> dict[str, Any]:
     """Connect once to a restricted *localhost test DB*, never to Supabase."""
-    if not isinstance(port, int) or not 1 <= port <= 65535:
+    if type(port) is not int or not 1 <= port <= 65535:
         return _safe_result("TEST_PORT_INVALID")
     password = os.environ.get(PASSWORD_ENV)
     if not password:
