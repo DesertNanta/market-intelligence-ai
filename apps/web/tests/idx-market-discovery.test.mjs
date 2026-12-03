@@ -189,7 +189,7 @@ test("real market price screen accepts above Rp50, not equal to Rp50",()=>{
   const over=fixture(0.6,120,52);
   const ref=rankIdxCandidate(candidate(),over,now);
   assert.ok(!ref.eligibilityReasons.some(reason=>reason.includes("Harga harus di atas Rp50")));
-  const lower=fixture(.02,120,45);
+  const lower=fixture(.02,120,35);
   const atOrBelow=rankIdxCandidate(candidate(),lower,now);
   assert.equal(atOrBelow.eligibleBuy,false);
   assert.ok(atOrBelow.eligibilityReasons.some(reason=>reason.includes("Harga harus di atas Rp50")));
