@@ -55,7 +55,7 @@ function GoldChart({ bars }: { bars: Bar[] }) {
 export function GoldLiveDesk() {
   const [data, setData] = useState<GoldResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [clock, setClock] = useState(Date.now());
+  const [clock, setClock] = useState(0);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -73,10 +73,10 @@ export function GoldLiveDesk() {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    const initial = window.setTimeout(() => { void refresh(); }, 0);
     const poll = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 60_000);
     const tick = window.setInterval(() => setClock(Date.now()), 10_000);
-    return () => { window.clearInterval(poll); window.clearInterval(tick); };
+    return () => { window.clearTimeout(initial); window.clearInterval(poll); window.clearInterval(tick); };
   }, [refresh]);
 
   const loaded = data?.ok ? data : null;
