@@ -1,13 +1,36 @@
 import { PageHeading } from "@/components/workspace-shell";
+import { AutomaticStockLookup } from "@/components/automatic-stock-lookup";
 import { MarketCsvWorkbench } from "@/components/market-csv-workbench";
 
-export const metadata = { title: "Analisis Saham BEI | Market Intelligence AI" };
+export const metadata = { title: "Analisis Saham Otomatis BEI | Market Intelligence AI" };
 
-export default function StockAnalysisPage() {
+export default async function StockAnalysisPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const params = await searchParams;
+  const initialQuery = typeof params.q === "string" ? params.q.slice(0, 70) : "";
   return (
     <div className="space-y-6">
-      <PageHeading eyebrow="INDONESIA STOCK MARKET" title="Analisis Saham BEI" description="Unggah OHLCV historis yang kamu miliki untuk menghitung SMA, EMA, RSI, dan ATR secara transparan. Tidak ada harga atau sinyal yang dibuat-buat." />
-      <MarketCsvWorkbench market="STOCK" />
+      <PageHeading
+        eyebrow="IDX · AUTOMATIC EOD ANALYSIS"
+        title="Analisis Saham Otomatis"
+        description="Cukup ketik kode atau nama emiten BEI. Aplikasi mengambil harga historis secara otomatis dari penyedia data resmi ber-API, lalu menghitung indikator tanpa mengunggah CSV. Akses memerlukan aktivasi API token di server."
+      />
+      <AutomaticStockLookup initialQuery={initialQuery} />
+      <details className="work-card group p-6">
+        <summary className="cursor-pointer font-semibold text-slate-200">
+          Alternatif: analisis dari file CSV sendiri (opsional)
+        </summary>
+        <p className="mt-3 text-xs leading-6 text-slate-400">
+          Mode manual tetap tersedia jika API penyedia tidak aktif atau untuk memeriksa sumber lain.
+          File diproses di browser, tidak diunggah ke server.
+        </p>
+        <div className="mt-6">
+          <MarketCsvWorkbench market="STOCK" />
+        </div>
+      </details>
     </div>
   );
 }
