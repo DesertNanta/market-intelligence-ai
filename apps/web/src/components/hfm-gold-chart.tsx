@@ -140,7 +140,7 @@ export function HfmGoldChart({
                       textAnchor={i===0?"start":i===chart.visible.length-1?"end":"middle"}
                       fontSize="10">
                       {new Date(bar.time).toLocaleDateString("id-ID",{
-                        day:"2-digit",month:"2-digit",
+                        day:"2-digit",month:"2-digit",timeZone:"Asia/Makassar",
                       })+" "+new Date(bar.time).toLocaleTimeString("id-ID",{
                         hour:"2-digit",minute:"2-digit",timeZone:"Asia/Makassar",
                       })}
