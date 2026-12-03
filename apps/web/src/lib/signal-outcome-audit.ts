@@ -1,5 +1,6 @@
 import { generateConditionalEodPlan, type ConditionalTradePlan, type EodTradeSetup } from "./conditional-trade-plan.ts";
 import { inspectCandleQuality } from "./eod-chart-quality.ts";
+import { inspectRecentSignalQuality } from "./recent-signal-quality.ts";
 import type { Candle } from "./market-csv.ts";
 
 export type NextSessionOutcomeStatus =
@@ -177,7 +178,8 @@ export function auditConditionalPlanHistory(
     const signalDate = prefix[prefix.length - 1].time.slice(0,10);
     const signalClock = new Date(signalDate + "T12:00:00.000Z");
     const quality = inspectCandleQuality(prefix);
-    const plan = generateConditionalEodPlan(market,symbol,prefix,quality,signalClock);
+    const scoped = inspectRecentSignalQuality(prefix, quality);
+    const plan = generateConditionalEodPlan(market,symbol,prefix,scoped.recent,signalClock);
     evaluatedSignalDates++;
     const observation = inspectNextSessionOutcome(plan,candles[i+1]);
     if (!observation) continue;

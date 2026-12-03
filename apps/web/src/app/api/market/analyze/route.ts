@@ -11,6 +11,7 @@ import { analyzeSmcStructure } from "@/lib/smc-research";
 import { evaluateResearchConfluence } from "@/lib/research-confluence";
 import { generateConditionalEodPlan } from "@/lib/conditional-trade-plan";
 import { auditConditionalPlanHistory } from "@/lib/signal-outcome-audit";
+import { inspectRecentSignalQuality } from "@/lib/recent-signal-quality";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,10 +81,11 @@ export async function GET(req: NextRequest) {
     const candles = await fetchIdxDailyCandles(symbol);
     const report = analyzeIdxEod(symbol, displayName, candles);
     const quality = inspectCandleQuality(candles);
+    const signalQuality = inspectRecentSignalQuality(candles, quality);
     const sessionCoverage = inspectEodSessionCoverage(candles);
     const structure = analyzeSmcStructure(candles, 2);
     const confluence = evaluateResearchConfluence(report, structure, quality, sessionCoverage);
-    const tradePlan = generateConditionalEodPlan("IDX", symbol, candles, quality);
+    const tradePlan = generateConditionalEodPlan("IDX", symbol, candles, signalQuality.recent);
     const signalAudit = auditConditionalPlanHistory("IDX", symbol, candles);
     const weekly = aggregateCalendarWeeks(candles);
     return json({
@@ -93,6 +95,7 @@ export async function GET(req: NextRequest) {
       backtestBars: toChartBars(candles, 500), // Same provider response; read-only offline research.
       weeklyBars: weekly.slice(-52),
       quality,
+      signalQuality,
       sessionCoverage,
       structure,
       confluence,

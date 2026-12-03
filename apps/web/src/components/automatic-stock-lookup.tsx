@@ -20,9 +20,10 @@ import { ConditionalTradePlanPanel } from "@/components/conditional-trade-plan-p
 import type { ConditionalTradePlan } from "@/lib/conditional-trade-plan";
 import type { SignalOutcomeAudit } from "@/lib/signal-outcome-audit";
 import { SignalOutcomeAuditPanel } from "@/components/signal-outcome-audit-panel";
+import type { RecentSignalQuality } from "@/lib/recent-signal-quality";
 
 type QueryResponse =
-  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan; signalAudit: SignalOutcomeAudit }
+  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; signalQuality: RecentSignalQuality; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan; signalAudit: SignalOutcomeAudit }
   | { ok: false; code: string; message: string; candidates?: StockCandidate[] };
 
 function display(value: number | null | undefined, digits = 2): string {
@@ -435,6 +436,15 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
             </p>
           </section>
 
+          <p className="rounded-xl border border-white/10 bg-white/[.025] px-4 py-3 text-xs leading-6 text-slate-400">
+            QC sinyal menggunakan {response.signalQuality.reviewedSessions} sesi EOD terakhir
+            ({response.signalQuality.startDate} – {response.signalQuality.endDate}).
+            {response.signalQuality.historicalFlagsOutsideWindow > 0
+              ? " " + response.signalQuality.historicalFlagsOutsideWindow
+                + " anomali riwayat lama tetap tercatat, tetapi tidak otomatis memblokir rencana saat ini."
+              : " Tidak ada anomali lama di luar jendela sinyal."}
+            Pemeriksaan ini bukan verifikasi aksi korporasi atau harga bursa secara independen.
+          </p>
           <ConditionalTradePlanPanel plan={response.tradePlan}/>
           <SignalOutcomeAuditPanel audit={response.signalAudit}/>
           <ResearchEvidencePanel report={report} structure={response.structure} confluence={response.confluence}/>

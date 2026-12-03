@@ -10,10 +10,12 @@ import { ConditionalTradePlanPanel } from "@/components/conditional-trade-plan-p
 import type { ConditionalTradePlan } from "@/lib/conditional-trade-plan";
 import type { SignalOutcomeAudit } from "@/lib/signal-outcome-audit";
 import { SignalOutcomeAuditPanel } from "@/components/signal-outcome-audit-panel";
+import type { RecentSignalQuality } from "@/lib/recent-signal-quality";
+import { GoldManualReadinessPanel } from "@/components/gold-manual-readiness-panel";
 
 type Result =
   | { ok: true; report: GoldEodReport; dailyBars: ChartBar[];
-      quality: CandleQualityReport; structure: SmcResearch; sessionCoverage: EodSessionCoverage; tradePlan: ConditionalTradePlan; signalAudit: SignalOutcomeAudit }
+      quality: CandleQualityReport; signalQuality: RecentSignalQuality; structure: SmcResearch; sessionCoverage: EodSessionCoverage; tradePlan: ConditionalTradePlan; signalAudit: SignalOutcomeAudit }
   | { ok: false; code: string; message: string };
 
 const fmt = (x: number | null, digits = 2): string => x === null ? "–"
@@ -136,7 +138,16 @@ export function AutomaticGoldLookup() {
               </p>
             </div>
           </div>
+          <p className="rounded-xl border border-white/10 bg-white/[.025] px-4 py-3 text-xs leading-6 text-slate-400">
+            QC rekomendasi memakai {result.signalQuality.reviewedSessions} sesi EOD terakhir.
+            {result.signalQuality.historicalFlagsOutsideWindow > 0
+              ? " " + result.signalQuality.historicalFlagsOutsideWindow
+                + " temuan historis lebih lama tetap dicatat tanpa otomatis menghapus setup saat ini."
+              : " Tidak ada temuan kualitas di luar jendela sinyal."}
+            Data berita dan broker belum diverifikasi oleh aplikasi.
+          </p>
           <ConditionalTradePlanPanel plan={result.tradePlan}/>
+          <GoldManualReadinessPanel key={result.report.retrievedAt} plan={result.tradePlan}/>
           <SignalOutcomeAuditPanel audit={result.signalAudit}/>
           <GoldCandleChart bars={result.dailyBars}/>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
