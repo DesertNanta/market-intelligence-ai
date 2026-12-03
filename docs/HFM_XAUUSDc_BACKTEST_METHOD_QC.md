@@ -85,7 +85,10 @@ low are **approximated** by adding bar spread. The spread field is not
 a complete tick history. Default effective spread at signal/fill/exit
 is `max(M5 historical spreadPoints, 50 points)`; the 50-point floor
 is **an explicit assumption**, not a proven HFM fixed spread. Actual
-costs, spread expansions and swaps may be higher.
+costs, spread expansions and swaps may be higher. The UI now also lets
+users run separate scenarios with assumed floors **34, 50, 70, 100 points**
+without adjusting signal parameters; use these as robustness checks, not a
+search for the most flattering win rate.
 
 - Signal generated only after M5 bar **completes**.
 - Pending limit can be filled beginning on **next** M5 bar, valid at
@@ -120,9 +123,12 @@ infinite guaranteed profitability. No signals means 0 completed trades,
   profit factor, worst peak-to-trough max drawdown in R.
 - Counts of technical setups, filled/expired limits, unresolved
   positions/pending orders, and sampled completed M5 decision points.
-- Full 120 days and separate first 70% / final 30% chronological
-  periods. This is a **holdout description, not an independently
-  optimized walk-forward** test because parameters are never fitted.
+- Up to 120 days of raw OHLC. The first ~240 H4 closed candles are
+  **indicator warm-up only** and not a valid trade-evaluation window.
+  First 70% / last 30% **starts at the first multi-TF eligible candle**,
+  not the initial download date. This is a **chronological description,
+  not an independently optimized walk-forward** test because parameters
+  are never fitted.
 - Less than 20 trades in a split or 30 total is flagged as insufficient
   evidence. No estimated probability or confidence is invented.
 
