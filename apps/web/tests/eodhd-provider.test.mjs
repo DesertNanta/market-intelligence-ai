@@ -21,6 +21,9 @@ test("normalizes direct IDX codes but names remain searchable", () => {
   assert.deepEqual(parseIdxQuery(" BBCA "), { kind: "TICKER", term: "BBCA" });
   assert.deepEqual(parseIdxQuery("bbca.jk"), { kind: "TICKER", term: "BBCA" });
   assert.deepEqual(parseIdxQuery(" Bank Central Asia "), { kind: "NAME", term: "Bank Central Asia" });
+  assert.deepEqual(parseIdxQuery("Analisa saham BBCA"), { kind: "TICKER", term: "BBCA" });
+  assert.deepEqual(parseIdxQuery("Bagaimana saham BBCA hari ini?"), { kind: "TICKER", term: "BBCA" });
+  assert.deepEqual(parseIdxQuery("Tolong cek saham Bank Central Asia"), { kind: "NAME", term: "Bank Central Asia" });
   assert.deepEqual(parseIdxQuery("ANTAM"), { kind: "NAME", term: "ANTAM" });
   assert.throws(() => parseIdxQuery(""), /Masukkan kode/);
   assert.throws(() => parseIdxQuery("BBCA/../../OTHER"), MarketDataError);
