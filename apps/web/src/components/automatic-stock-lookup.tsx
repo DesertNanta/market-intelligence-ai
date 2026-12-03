@@ -22,6 +22,7 @@ import type { SignalOutcomeAudit } from "@/lib/signal-outcome-audit";
 import { SignalOutcomeAuditPanel } from "@/components/signal-outcome-audit-panel";
 import type { RecentSignalQuality } from "@/lib/recent-signal-quality";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
+import { IdxEntryReadinessPanel } from "@/components/idx-entry-readiness-panel";
 
 type QueryResponse =
   | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; signalQuality: RecentSignalQuality; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan; signalAudit: SignalOutcomeAudit }
@@ -459,6 +460,21 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
             Pemeriksaan ini bukan verifikasi aksi korporasi atau harga bursa secara independen.
           </p>
           <ConditionalTradePlanPanel plan={response.tradePlan}/>
+          {response.tradePlan.decision==="BUY"&&response.tradePlan.mainSetup&&
+            response.tradePlan.referenceDate&&response.tradePlan.referenceClose&&(
+            <IdxEntryReadinessPanel
+              key={report.symbol+"-"+response.tradePlan.referenceDate}
+              setup={{
+                market:"IDX",symbol:report.symbol,
+                referenceDate:response.tradePlan.referenceDate,
+                referenceClose:response.tradePlan.referenceClose,
+                decision:"BUY",
+                entry:response.tradePlan.mainSetup.entry,
+                stopLoss:response.tradePlan.mainSetup.stopLoss,
+                takeProfit1:response.tradePlan.mainSetup.takeProfit1,
+                vetoes:response.tradePlan.vetoes,
+              }}/>
+          )}
           <SignalOutcomeAuditPanel audit={response.signalAudit}/>
           <ResearchEvidencePanel report={report} structure={response.structure} confluence={response.confluence}/>
           <EodBacktestPanel key={report.symbol + "-" + report.retrievedAt} symbol={report.symbol} bars={response.backtestBars}

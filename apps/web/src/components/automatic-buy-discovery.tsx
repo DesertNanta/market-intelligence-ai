@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight,BarChart3,RefreshCw,ShieldAlert,Sparkles } from "lucide-react";
 import type { AutomaticIdxDiscoveryResponse } from "@/app/api/market/discover/route";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
+import { IdxEntryReadinessPanel } from "@/components/idx-entry-readiness-panel";
 
 type Payload={ok:boolean;cached?:boolean;data?:AutomaticIdxDiscoveryResponse;message?:string};
 const rupiah=(n:number|null,digits=0)=>n===null?"–":
@@ -101,6 +102,7 @@ export function AutomaticBuyDiscovery() {
                         <p className="text-xs font-semibold text-cyan-200">KANDIDAT #{index+1}</p>
                         <p className="mt-1 text-xl font-bold text-white">{item.symbol}.JK</p>
                         <p className="mt-1 text-xs text-slate-400">{item.name}</p>
+                        <p className="mt-1 text-xs text-slate-500">Sektor: {item.sector??"Belum tersedia dari Screener"}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-xs text-slate-400">Skor filter teknikal</p>
@@ -125,7 +127,7 @@ export function AutomaticBuyDiscovery() {
                       ))}
                     </div>
                     <p className="mt-3 text-xs leading-5 text-slate-400">
-                      EOD {p.lastTradingDate} · QC {p.recentQuality} ·
+                      EOD {p.lastTradingDate} · Jarak entry {item.entryDistancePercent?.toFixed(2)??"–"}% · Jarak SL {item.stopDistancePercent?.toFixed(2)??"–"}% · QC {p.recentQuality} ·
                       estimasi nilai transaksi 20 sesi {rupiah(item.estimated20DayTurnoverIdr)} / hari.
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -144,8 +146,18 @@ export function AutomaticBuyDiscovery() {
             </div>
           )}
           {selected&&(
-            <div className="mt-5">
+            <div className="mt-5 space-y-5">
               <MarketStreamingChart market="IDX" symbol={selected}/>
+              {report.topBuys.filter(item=>item.symbol===selected).map(item=>(
+                <IdxEntryReadinessPanel key={item.symbol+"-"+item.summary.lastTradingDate}
+                  setup={{
+                    market:"IDX",symbol:item.symbol,
+                    referenceDate:item.summary.lastTradingDate,
+                    referenceClose:item.summary.close,decision:"BUY",
+                    entry:item.summary.entry,stopLoss:item.summary.stopLoss,
+                    takeProfit1:item.summary.takeProfit1,vetoes:[],
+                  }}/>
+              ))}
             </div>
           )}
           <details className="mt-4 rounded-xl border border-white/10 p-4">

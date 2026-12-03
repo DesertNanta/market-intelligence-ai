@@ -165,6 +165,10 @@ export function GoldManualReadinessPanel({plan,calendar}:{plan:ConditionalTradeP
               ["Anggaran risiko",money(result.riskBudgetUsd)],
               ["Lot simulasi",result.estimatedLots===null?"–":String(result.estimatedLots)],
               ["Risiko harga model",money(result.modelRiskUsd)],
+              ["TP1 model setelah biaya",money(result.modelTp1Usd)],
+              ["TP2 model setelah biaya",money(result.modelTp2Usd)],
+              ["R/R1 model",result.modeledRewardRisk1===null?"–":result.modeledRewardRisk1.toFixed(2)+"R"],
+              ["R/R2 model",result.modeledRewardRisk2===null?"–":result.modeledRewardRisk2.toFixed(2)+"R"],
             ].map(([label,value])=>(
               <div key={label} className="rounded-lg border border-white/10 p-3">
                 <p className="text-xs text-slate-500">{label}</p>
@@ -172,6 +176,11 @@ export function GoldManualReadinessPanel({plan,calendar}:{plan:ConditionalTradeP
               </div>
             ))}
           </div>
+          <p className="mt-3 text-xs leading-6 text-amber-100">
+            Angka TP dan R/R ini hanya simulasi saat semua target tercapai pada harga EOD;
+            belum memakai harga fill broker sesungguhnya, swap, margin, spread berubah atau stop gap.
+            Tidak boleh diperlakukan sebagai proyeksi laba.
+          </p>
           <p className="mt-3 text-xs text-amber-200">
             Posisi harga relatif terhadap entry: {result.priceRelativeToTrigger==="AT_OR_BEYOND"
               ? "Sudah di/di luar level trigger; harga fill tidak diketahui"

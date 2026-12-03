@@ -6,6 +6,7 @@ export type DiscoveryCandidate={
   name:string;
   marketCapUsd:number|null;
   avgVolume200:number|null;
+  sector:string|null;
 };
 export type DiscoveryUniverse={
   mode:DiscoveryUniverseMode;
@@ -32,7 +33,7 @@ const parsePositive=(x:unknown):number|null=>{
 export function curatedIdxCandidates(max=limit):DiscoveryCandidate[]{
   if(!Number.isInteger(max)||max<1||max>limit)throw Error("Ukuran universe tidak valid.");
   return defaultUniverse.slice(0,max).map(([symbol,name])=>({
-    symbol,name,marketCapUsd:null,avgVolume200:null,
+    symbol,name,marketCapUsd:null,avgVolume200:null,sector:null,
   }));
 }
 /** Strict exchange validation: a foreign ticker cannot be scored as an IDX issuer. */
@@ -53,9 +54,11 @@ export function normalizeIdxScreenerResponse(payload:unknown,max=limit):Discover
     const name=typeof v.name==="string"?v.name.trim().slice(0,120):"";
     const cap=parsePositive(v.market_capitalization);
     const vol=parsePositive(v.avgvol_200d);
+    const sector=typeof v.sector==="string"&&v.sector.trim()&&v.sector.length<=80
+      ?v.sector.trim().replace(/[<>]/g,""):null;
     if(!name||cap===null||vol===null)continue;
     used.add(code);
-    output.push({symbol:code,name,marketCapUsd:cap,avgVolume200:vol});
+    output.push({symbol:code,name,marketCapUsd:cap,avgVolume200:vol,sector});
     if(output.length>=max)break;
   }
   return output;

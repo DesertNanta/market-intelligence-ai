@@ -19,7 +19,7 @@ export type GoldManualRiskInput = {
 };
 
 export type GoldSafetyFinding = {
-  key: "PLAN" | "QUOTE" | "SPREAD" | "MACRO" | "EVENT" | "POSITION" | "OFFICIAL_CALENDAR";
+  key: "PLAN" | "QUOTE" | "SPREAD" | "MACRO" | "EVENT" | "POSITION" | "OFFICIAL_CALENDAR" | "TARGET_AFTER_COST";
   verdict: "BLOCK" | "WARN" | "PASS";
   explanation: string;
 };
@@ -39,6 +39,10 @@ export type GoldExecutionReadiness = {
   estimatedLots: number | null;
   estimatedOunces: number | null;
   modelRiskUsd: number | null;
+  modelTp1Usd: number | null;
+  modelTp2Usd: number | null;
+  modeledRewardRisk1: number | null;
+  modeledRewardRisk2: number | null;
   findings: GoldSafetyFinding[];
   caveats: string[];
 };
@@ -79,7 +83,8 @@ export function assessManualGoldReadiness(
     direction: main?.direction ?? null, brokerSpreadUsd: null,
     priceRelativeToTrigger: "NOT_VERIFIED",
     riskBudgetUsd: null, estimatedLots: null, estimatedOunces: null,
-    modelRiskUsd: null, findings: issues,
+    modelRiskUsd: null, modelTp1Usd: null, modelTp2Usd: null,
+    modeledRewardRisk1: null, modeledRewardRisk2: null, findings: issues,
     caveats: [
       "Broker bid/ask, spesifikasi lot dan jadwal berita dimasukkan manual; aplikasi tidak memverifikasinya terhadap feed live.",
       "Pemeriksaan kalender hanya pengakuan pengguna; sumber BLS/FOMC harus dibaca sendiri, termasuk perbedaan zona waktu.",
@@ -92,7 +97,7 @@ export function assessManualGoldReadiness(
   const date = plan.referenceDate ? Date.parse(plan.referenceDate+"T00:00:00.000Z") : NaN;
   const nowDay = Date.parse(now.toISOString().slice(0,10)+"T00:00:00.000Z");
   if (!main || plan.decision === "WAIT" || !Number.isFinite(date)
-    || date > nowDay || (nowDay-date)/86_400_000 > 7) {
+    || date > nowDay || (nowDay-date)/86_400_000 > 4) {
     add("PLAN","BLOCK",
       "Belum ada rencana BUY/SELL XAUUSD dari EODHD yang mutakhir dan lolos veto teknikal.");
   } else {
@@ -142,7 +147,7 @@ export function assessManualGoldReadiness(
       "Periksa kalender BLS/FOMC resmi dan catat waktu pemeriksaan dalam 15 menit terakhir.");
   } else {
     add("MACRO","WARN",
-      "Kalender dinyatakan telah diperiksa secara manual; aplikasi TIDAK mengambil/menjamin jadwal CPI, NFP, FOMC.");
+      "Pengguna telah mengisi pemeriksaan kalender manual; hasil sumber resmi otomatis dinilai terpisah dan tidak menjamin tidak ada berita lain.");
   }
   if (input.macroReview === "EVENT_TIME_RECORDED") {
     const event = parseTime(input.eventTimeIso);
@@ -194,6 +199,17 @@ export function assessManualGoldReadiness(
       result.estimatedLots = lots;
       result.estimatedOunces = lots*oz;
       result.modelRiskUsd = lots*oz*modelRiskPerOz;
+      const tp1NetPerOz=Math.abs(main.takeProfit1-main.entry)-spread-slippage;
+      const tp2NetPerOz=Math.abs(main.takeProfit2-main.entry)-spread-slippage;
+      if(tp1NetPerOz<=0||tp2NetPerOz<=0){
+        add("TARGET_AFTER_COST","BLOCK",
+          "Target TP terlampau kecil dibanding spread/slippage; tidak ada payoff positif yang dapat disimulasikan.");
+      }else{
+        result.modelTp1Usd=lots*oz*tp1NetPerOz;
+        result.modelTp2Usd=lots*oz*tp2NetPerOz;
+        result.modeledRewardRisk1=tp1NetPerOz/modelRiskPerOz;
+        result.modeledRewardRisk2=tp2NetPerOz/modelRiskPerOz;
+      }
       add("POSITION","WARN",
         "Lot matematis dibatasi anggaran risiko harga; cek margin, leverage, stop gap, swap dan kontrak nyata sebelum trading.");
     }

@@ -139,3 +139,47 @@ test("predefined fallback contains truthful bounded stock names and no broker qu
   assert.ok(fallback.every(v=>v.symbol.length===4&&v.marketCapUsd===null&&v.avgVolume200===null));
   assert.ok(!JSON.stringify(fallback).includes("close"));
 });
+
+
+test("market discovery preserves vendor sector classification without inventing one for fallback",()=>{
+  const payload={data:[{
+    code:"BBCA",name:"Bank Central Asia",exchange:"JK",
+    market_capitalization:450_000_000_000,avgvol_200d:50_000_000,
+    sector:"Financial Services",
+  }]};
+  const [candidate]=normalizeIdxScreenerResponse(payload);
+  assert.equal(candidate.sector,"Financial Services");
+  assert.ok(curatedIdxCandidates().every(c=>c.sector===null));
+});
+
+test("ranking applies an observable RVOL20/entry distance/stop distance research gate",()=>{
+  const strong=rankIdxCandidate(
+    {...candidate(),sector:"Financial Services"},fixture(),now);
+  assert.equal(strong.eligibleBuy,true);
+  assert.equal(strong.sector,"Financial Services");
+  assert.ok(strong.entryDistancePercent!==null&&
+    strong.entryDistancePercent>=0&&strong.entryDistancePercent<=7);
+  assert.ok(strong.stopDistancePercent!==null&&
+    strong.stopDistancePercent>0&&strong.stopDistancePercent<=8);
+  assert.ok(strong.selectionNotes.some(s=>s.includes("bukan win rate")));
+  const lowRVOL=fixture();
+  lowRVOL[lowRVOL.length-1]={...lowRVOL.at(-1),volume:10000};
+  const rejected=rankIdxCandidate(candidate(),lowRVOL,now);
+  assert.equal(rejected.eligibleBuy,false);
+  assert.ok(rejected.eligibilityReasons.some(x=>x.includes("RVOL20")));
+});
+
+test("sector concentration cap is two when provider supplies reliable labels",()=>{
+  const base=rankIdxCandidate({...candidate(),sector:"Financial Services"},fixture(),now);
+  assert.equal(base.eligibleBuy,true);
+  const all=[
+    {...base,symbol:"BANKA",score:95,sector:"Financial Services"},
+    {...base,symbol:"BANKB",score:90,sector:"Financial Services"},
+    {...base,symbol:"BANKC",score:85,sector:"Financial Services"},
+    {...base,symbol:"TELCO",score:80,sector:"Telecommunication Services"},
+    {...base,symbol:"MINER",score:70,sector:null},
+  ];
+  assert.deepEqual(selectIdxBuyCandidates(all).map(x=>x.symbol),
+    ["BANKA","BANKB","TELCO","MINER"]);
+  assert.equal(selectIdxBuyCandidates(all,2).length,2);
+});

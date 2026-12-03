@@ -128,3 +128,31 @@ test("invalid now is rejected and input objects are not mutated",()=>{
   review();
   assert.equal(JSON.stringify(good)+JSON.stringify(plan),before);
 });
+
+
+test("Gold setup provides hypothetical TP1/TP2 values net of entered spread/slippage, not win probability",()=>{
+  const r=review();
+  assert.equal(r.estimatedLots,.04);
+  assert.equal(r.modelRiskUsd,88);
+  assert.equal(r.modelTp1Usd,112); // (30 - 1 spread - 1 slippage) × 4 oz
+  assert.equal(r.modelTp2Usd,192); // (50 - 1 spread - 1 slippage) × 4 oz
+  assert.ok(Math.abs(r.modeledRewardRisk1-28/22)<1e-10);
+  assert.ok(Math.abs(r.modeledRewardRisk2-48/22)<1e-10);
+  assert.ok(!("winProbability" in r));
+});
+
+test("Gold theoretical TP smaller than modeled broker cost is vetoed despite other inputs",()=>{
+  const tpTooClose={...plan,
+    mainSetup:{...plan.mainSetup,takeProfit1:3999.9,takeProfit2:3999.8}};
+  const r=review(good,tpTooClose);
+  assert.equal(r.clearance,"BLOCKED");
+  assert.equal(r.modelTp1Usd,null);
+  assert.ok(r.findings.some(x=>x.key==="TARGET_AFTER_COST"&&x.verdict==="BLOCK"));
+});
+
+test("Gold EOD plan older than four calendar days cannot be manually promoted",()=>{
+  const old={...plan,referenceDate:"2026-11-28"};
+  const r=review(good,old);
+  assert.equal(r.clearance,"BLOCKED");
+  assert.ok(r.findings.some(x=>x.key==="PLAN"&&x.verdict==="BLOCK"));
+});
