@@ -81,7 +81,7 @@ export function parseGoldHourlyCandles(payload:unknown,now:Date=new Date()):Cand
     const o=number(data.open),h=number(data.high),l=number(data.low),c=number(data.close);
     if(epoch===null||!Number.isInteger(epoch)||epoch<=0||seen.has(epoch)
       ||[o,h,l,c].some(x=>x===null||x<=0)
-      ||h!>=Math.max(o!,l!,c!)||l!<=Math.min(o!,h!,c!)
+      ||h!<Math.max(o!,l!,c!)||l!>Math.min(o!,h!,c!)
       ||epoch*1000>now.getTime()+30_000)
       throw new MarketDataError("DATA_UNUSABLE","OHLC intraday tidak konsisten, berulang, atau dari masa depan.",502);
     seen.add(epoch);
