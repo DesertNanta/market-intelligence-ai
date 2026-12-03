@@ -69,6 +69,29 @@ def is_hfm_broker(account: Any) -> bool:
 def finite_positive(value: Any) -> bool:
     return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
 
+def configured_tick_clock_offset_hours() -> int | None:
+    """Explicit local MT5 tick timestamp offset; never auto-trust a guessed shift."""
+    raw = os.environ.get("HFM_MT5_TICK_CLOCK_OFFSET_HOURS", "").strip()
+    if not raw:
+        return None
+    try:
+        hours = int(raw)
+    except ValueError as exc:
+        raise ValueError("HFM_MT5_TICK_CLOCK_OFFSET_HOURS harus bilangan bulat.") from exc
+    if hours < -12 or hours > 14:
+        raise ValueError("Offset jam tick MT5 di luar rentang yang diizinkan.")
+    return hours
+
+
+def possible_tick_clock_offset_hours(raw_tick_time: float, now: float) -> int | None:
+    """Report only plausible whole-hour skew; never use it to authorize LIVE."""
+    delta = raw_tick_time - now
+    hours = round(delta / 3600)
+    if hours == 0 or hours < -12 or hours > 14:
+        return None
+    return hours if abs(delta - hours * 3600) <= 30 else None
+
+
 
 def extract_closed_candles(mt5: Any, symbol: str, name: str, now: float) -> dict[str, Any]:
     seconds, constant = TIMEFRAMES[name]
@@ -131,8 +154,19 @@ def read_snapshot(mt5: Any, now: float | None = None) -> dict[str, Any]:
     tick_time = stamp_ms / 1000 if stamp_ms > 0 else float(getattr(tick, "time", 0) or 0)
     if not finite_positive(bid) or not finite_positive(ask) or ask <= bid or tick_time <= 0:
         return fail_snapshot("Bid/Ask HFM tidak valid.", now, "STALE")
+    raw_tick_time = tick_time
+    offset_hours = configured_tick_clock_offset_hours()
+    # HFM tick time on this user's terminal was ~+7200s vs Windows UTC,
+    # although completed candle timestamps were already UTC-aligned.
+    # Never silently infer and apply an offset from a single observation.
+    if offset_hours is not None:
+        tick_time -= offset_hours * 3600
     age = now - tick_time
-    status = "LIVE" if -30 <= age <= TICK_MAX_AGE_SECONDS else "STALE"
+    raw_age = now - raw_tick_time
+    proposed_offset = possible_tick_clock_offset_hours(raw_tick_time, now)
+    status = "LIVE" if -5 <= age <= TICK_MAX_AGE_SECONDS else "STALE"
+    if offset_hours is None and proposed_offset is not None:
+        status = "CLOCK_MISMATCH"
     points = float(getattr(info, "point", 0) or 0)
     size = float(getattr(info, "trade_tick_size", 0) or 0)
     contract = float(getattr(info, "trade_contract_size", 0) or 0)
@@ -156,6 +190,11 @@ def read_snapshot(mt5: Any, now: float | None = None) -> dict[str, Any]:
         "quote": {
             "bid": bid, "ask": ask, "spread": round(ask - bid, digits + 2),
             "tickAt": timestamp_iso(tick_time), "tickAgeSeconds": round(age, 1),
+            "rawTickAt": timestamp_iso(raw_tick_time),
+            "rawTickAgeSeconds": round(raw_age, 1),
+            "clockOffsetHours": offset_hours,
+            "clockBasis": ("EXPLICIT_LOCAL_OFFSET" if offset_hours is not None
+                           else "RAW_MT5_TICK_TIME"),
         },
         "specification": {
             "digits": digits, "point": points, "tickSize": size,
@@ -174,9 +213,20 @@ def read_snapshot(mt5: Any, now: float | None = None) -> dict[str, Any]:
             result["warnings"].append(str(exc)[:160])
     if len(result["timeframes"]) != len(TIMEFRAMES):
         result["status"] = "PARTIAL" if status == "LIVE" else "STALE"
-    if status != "LIVE":
+    if status == "CLOCK_MISMATCH" and proposed_offset is not None:
         result["warnings"].append(
-            "Tick HFM sudah kedaluwarsa/masa depan; jangan gunakan untuk entry.")
+            f"Waktu tick MT5 berbeda {proposed_offset:+d} jam dari UTC Windows. "
+            "Ini hanya kandidat offset server broker, bukan bukti harga segar. "
+            "Konfirmasi waktu MT5/Windows; setelah diverifikasi, gunakan "
+            "HFM_MT5_TICK_CLOCK_OFFSET_HOURS di PowerShell untuk koreksi eksplisit.")
+    elif status != "LIVE":
+        result["warnings"].append(
+            "Waktu tick HFM tidak cocok dengan UTC; data WAIT, jangan entry.")
+    if offset_hours is not None and status == "LIVE":
+        result["warnings"].append(
+            f"Timestamp tick dinormalisasi dari MT5 dengan offset "
+            f"{offset_hours:+d} jam yang disetel secara manual. "
+            "Periksa ulang saat broker mengubah jam server/DST; hanya data read-only.")
     if any(len(result["timeframes"].get(name, {}).get("bars", [])) < 200
            for name in TIMEFRAMES):
         result["warnings"].append(
