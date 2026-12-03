@@ -7,7 +7,7 @@ import {
   inspectHfmMt5Snapshot,
   type HfmMt5Snapshot,
   type HfmMt5Bar,
-} from "./hfm-mt5-bridge";
+} from "./hfm-mt5-bridge.ts";
 
 export type HfmTechnicalSignal = {
   status:"WAIT"|"TECHNICAL_SETUP";
