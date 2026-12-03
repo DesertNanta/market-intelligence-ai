@@ -39,6 +39,33 @@ Two screenshots supplied by the owner in the app conversation showed a successfu
 
 This manual evidence closes only the BBCA authenticated lookup/rendering gate, not the full 3-ticker independent-source gate.
 
+## Authenticated three-ticker Preview screenshots — 2026-12-03 (latest)
+
+**Scope:** Three owner-provided screenshots, explicitly identified by the owner as image 1 BBCA, image 2 BBRI, image 3 TLKM, showing the *lower technical-summary and internal-audit sections* of the Preview app. Unlike the earlier BBCA screenshot, these screenshots do **not** show the top-level ticker/date/closing-price panels or the displayed raw latest volume and previous-20-session average volume cards.
+
+| Field shown in screenshot | BBCA (image 1) | BBRI (image 2) | TLKM (image 3) |
+| --- | --- | --- | --- |
+| EMA structure | UP (close > EMA20 > EMA50) | UP (close > EMA20 > EMA50) | DOWN (close < EMA20 < EMA50) |
+| RSI14 interpretation | Neutral (30-70) | Neutral (30-70) | Neutral (30-70) |
+| ATR as percentage of close | 3.15% | 2.88% | 4.10% |
+| RVOL20 | 0.96× | 0.97× | 1.41× |
+| Close vs 20 preceding sessions | ABOVE preceding high | WITHIN preceding range | WITHIN preceding range |
+| Client audit | KONSISTEN: **8/8 PASS** | KONSISTEN: **8/8 PASS** | KONSISTEN: **8/8 PASS** |
+| Automatic sharp-move anomaly flag | None displayed | None displayed | None displayed |
+| Historical time gaps | Note: **9 gaps >3× median interval** | Same note | Same note |
+
+**Conclusion:** Authenticated real-provider rendering and the *new 8-check mathematical audit* pass for all three ticker responses, as evidenced by screenshots. The previous manual QC sentence saying BBRI/TLKM preview screenshot tests were pending is now superseded. These PASS badges compare the report with its own downloaded EODHD candles and **do not independently validate market prices or volume**.
+
+**Remaining review flags:**
+- The 9 detected time gaps per ticker require calendar/provider review. They may be nontrading holidays or absent data; the screenshots cannot determine which. No sharp-move anomaly flag does not resolve this separate data-coverage note.
+- The owner did **not** capture the top-level last trading date, closing price, latest OHLC candle, raw latest volume or previous-20-session reference-volume cards for BBRI and TLKM in these three screenshots. Consequently there is **no direct comparison of those values** with another provider.
+- External *reference* values to compare against a subsequent capture of **2026-12-02** EOD bars: Investing.com's search result listed BBRI close IDR 3,100, volume ~233.61M; TLKM close IDR 2,070, volume ~245.00M. These are external sources, **not values visible in these screenshots**. The reference date must match the app's latest trading date before treating comparisons as valid:
+  - https://www.investing.com/equities/bank-rakyat-in-historical-data
+  - https://id.investing.com/equities/telkom-indones-historical-data
+- Manual spot-check of the latest EODHD raw volume, preceding-20-session denominator, corporate-action context and independent 21-session price/volume history remains open.
+
+**Release decision:** The authenticated three-ticker UI + *internal-consistency* gate is now **PASS**. The *independent data/coverage* gate is still **OPEN**; do not merge PR #2 to production on the screenshots alone.
+
 ## Updated secret/deployment observation
 
 - Following the owner's change on 2026-12-03, Vercel environment **metadata only** confirms `EODHD_API_TOKEN` targets both **Production and Preview**. The owner redeployed commit `a0835fd` successfully; Vercel Preview was READY. No secret values were inspected or logged.
@@ -53,9 +80,9 @@ This manual evidence closes only the BBCA authenticated lookup/rendering gate, n
 ## Manual provider acceptance gate (owner's authenticated browser)
 
 1. **DONE**: Owner enabled `EODHD_API_TOKEN` for Vercel **Preview** safely through its Secret UI and redeployed. Never reveal the token in chat, GitHub, client files, logs, or screenshots. Preview lookups count against provider quota.
-2. **BBCA DONE** on tested earlier preview commit. **BBRI and TLKM pending**: sign in, analyze individually, and inspect `Audit internal data yang ditampilkan`; ensure there are no unexpected REVIEW flags. Repeat BBCA after new volume-visibility code redeploy.
-3. Check the last trading **date**, unadjusted OHLC, volume units, and corporate-action context against an **independent authorized market source** for all three tickers. A mathematical internal PASS is insufficient.
-4. Verify the preview's prior-20-session high/low and RVOL20 manually for at least one asset, using 21 consecutive **trading session** candles, excluding the most recent from the comparison range.
+2. **DONE for all three tickers:** BBCA, BBRI and TLKM authenticated preview screenshots each show `KONSISTEN`, with all **8** current internal checks PASS. They verify integrated rendering and mathematical consistency, not independent provider accuracy.
+3. **OPEN:** Capture the last trading **date**, latest unadjusted OHLC, raw volume and preceding-20-session volume denominator at the top/indicator sections for BBRI and TLKM (and raw BBCA volume). Compare aligned date/unit values with an **independent authorized market source**, accounting for corporate actions. A mathematical internal PASS is insufficient.
+4. **OPEN:** Verify the preview's prior-20-session high/low and RVOL20 manually for at least one asset, using 21 consecutive **trading session** candles, excluding the most recent from the comparison range; review all 9 gap notices against the trading calendar.
 5. Do not merge/ship while the preview entitlement gate or independent source validation remains pending.
 
 No database migrations, broker connections, automatic scheduling, or paid subscriptions were performed. The only Vercel environment change was the owner's explicit addition of Preview to the existing production EODHD secret; the production token value was not changed.
