@@ -11,7 +11,7 @@ const sections = [
   { href: "/workspace/watchlist", label: "Watchlist", icon: Eye },
   { href: "/workspace/stock", label: "Analisis Saham", icon: BarChart3 },
   { href: "/workspace/gold", label: "Analisis Gold", icon: Gem },
-  { href: "/workspace/scanner", label: "AI Scanner", icon: Waves },
+  { href: "/workspace/scanner", label: "CSV Screener", icon: Waves },
   { href: "/workspace/history", label: "Jurnal Analisis", icon: BookOpenText },
   { href: "/workspace/settings", label: "Pengaturan", icon: Settings2 },
 ];
