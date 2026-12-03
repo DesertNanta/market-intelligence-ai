@@ -277,7 +277,14 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
                 </p>
               </div>
             </div>
-            <div className="mt-5 space-y-2">
+            <div className="mt-5 space-y-3 rounded-xl border border-cyan-400/10 bg-cyan-400/[.035] p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Interpretasi berbasis indikator</p>
+              {report.summary.map((sentence, index) => (
+                <p key={index} className="text-sm leading-6 text-slate-300">{sentence}</p>
+              ))}
+            </div>
+            <p className="mt-5 text-xs font-semibold text-slate-400">Pemeriksaan kualitas data</p>
+            <div className="mt-3 space-y-2">
               {report.observations.map((observation, index) => (
                 <p key={index} className="text-xs leading-6 text-slate-400">
                   <CheckCircle2 size={13} className="mr-2 inline text-cyan-300"/>{observation}
