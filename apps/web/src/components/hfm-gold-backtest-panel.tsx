@@ -165,6 +165,28 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
           <StatGroup name="70% periode awal" stats={report.first70Pct}/>
           <StatGroup name="30% periode akhir (holdout waktu)" stats={report.last30Pct}/>
         </div>
+        {report.topWaitReasons.length>0&&(
+          <div className="rounded-xl border border-white/10 p-4">
+            <p className="text-sm font-semibold text-white">
+              Penyebab setup paling sering ditolak (hasil backtest)
+            </p>
+            <p className="mt-1 text-xs leading-6 text-slate-400">
+              Dihitung dari pemeriksaan berulang pada candle M5 yang
+              telah ditutup, bukan jumlah transaksi atau probabilitas.
+            </p>
+            <div className="mt-2 space-y-2">
+              {report.topWaitReasons.slice(0,6).map(entry=>(
+                <div key={entry.reason}
+                  className="flex items-start justify-between gap-3 text-xs">
+                  <p className="leading-5 text-slate-300">{entry.reason}</p>
+                  <p className="shrink-0 font-semibold text-amber-100">
+                    {entry.count.toLocaleString("id-ID")} kali
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {(report.all.trades<30||report.last30Pct.trades<15)&&(
           <div className="rounded-lg border border-amber-400/25 p-3 text-xs leading-6 text-amber-100">
             Sampel terlalu kecil untuk menilai edge secara andal.
