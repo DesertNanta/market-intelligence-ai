@@ -290,6 +290,8 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
               ["EMA200", report.ema200, "Tren panjang, bila tersedia"],
               ["RSI14", report.rsi14, "Momentum historis"],
               ["RVOL20", report.relativeVolume20, "Volume sesi terakhir / rerata 20 sesi sebelumnya (×)"],
+              ["Volume terakhir", report.latestVolume, "Volume mentah sesi terbaru; cek satuan ke sumber pembanding"],
+              ["Rerata volume 20 sesi lalu", report.referenceVolume20, "Penyebut RVOL20: 20 sesi sebelum candle terbaru"],
               ["High 20 sesi lalu", report.previousHigh20, "High tertinggi 20 sesi sebelum candle terbaru"],
               ["Low 20 sesi lalu", report.previousLow20, "Low terendah 20 sesi sebelum candle terbaru"],
               ["ATR14", report.atr14, "Rentang volatilitas (IDR)"],
