@@ -137,25 +137,6 @@ DO $$
 DECLARE rejected BOOLEAN := FALSE;
 BEGIN
   BEGIN
-    INSERT INTO public.watchlist_items(watchlist_id, instrument_id)
-    VALUES (
-      (SELECT MIN(id) FROM public.watchlists), -- Visible owner 2? No; use known id 1 below.
-      2
-    );
-  EXCEPTION WHEN insufficient_privilege THEN
-    rejected := TRUE;
-  WHEN not_null_violation THEN
-    rejected := TRUE;
-  END;
-  -- This query may only see owner 2's row and is not the cross-owner test.
-  -- Explicit ID assertion below checks the inaccessible owner-1 row.
-END
-$$;
-
-DO $$
-DECLARE rejected BOOLEAN := FALSE;
-BEGIN
-  BEGIN
     INSERT INTO public.watchlist_items(watchlist_id, instrument_id) VALUES (1, 2);
   EXCEPTION WHEN insufficient_privilege THEN
     rejected := TRUE;
