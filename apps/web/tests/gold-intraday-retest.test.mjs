@@ -138,7 +138,7 @@ test("validated bearish H1 pivots issue SELL LIMIT ABOVE actual reference, with 
   const data=parseGoldHourlyCandles(rows,now);
   const reference=data.at(-1).close;
   const p=analyzeGoldRetest(data,delayed(reference),now);
-  assert.equal(p.decision,"SELL");
+  assert.equal(p.decision,"SELL",JSON.stringify({reasons:p.reasons,quote:reference,evidence:p.evidence}));
   assert.equal(p.orderType,"SELL_LIMIT");
   assert.equal(p.status,"INDICATIVE_ONLY");
   assert.ok(p.entry>reference);
