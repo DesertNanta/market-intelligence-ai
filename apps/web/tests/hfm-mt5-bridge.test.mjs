@@ -132,3 +132,40 @@ test("bad payload or invalid current clock does not produce a signal",()=>{
   assert.equal(inspectHfmMt5Snapshot(null,now).dataReady,false);
   assert.throws(()=>inspectHfmMt5Snapshot(fixture(),new Date("bad")),/Waktu/);
 });
+
+test("user-observed HFM +2h future tick is CLOCK_MISMATCH and never passes data readiness",()=>{
+  const base=fixture();
+  const bad=inspectHfmMt5Snapshot({...base,status:"CLOCK_MISMATCH",quote:{
+    ...base.quote,
+    tickAt:new Date(now.getTime()+7199000).toISOString(),
+    tickAgeSeconds:-7199,
+    rawTickAt:new Date(now.getTime()+7199000).toISOString(),
+    rawTickAgeSeconds:-7199,
+    clockOffsetHours:null,
+    clockBasis:"RAW_MT5_TICK_TIME",
+  }},now);
+  assert.equal(bad.dataReady,false);
+  assert.equal(bad.snapshot?.status,"CLOCK_MISMATCH");
+  assert.ok(bad.blockers.length>0);
+});
+
+test("explicit local +2 hour broker clock correction preserves raw time but validates normalized UTC",()=>{
+  const base=fixture();
+  const candidate={...base,quote:{
+    ...base.quote,
+    rawTickAt:new Date(now.getTime()+7199000).toISOString(),
+    rawTickAgeSeconds:-7199,
+    clockOffsetHours:2,
+    clockBasis:"EXPLICIT_LOCAL_OFFSET",
+  }};
+  const result=inspectHfmMt5Snapshot(candidate,now);
+  assert.equal(result.dataReady,true,JSON.stringify(result.blockers));
+  assert.equal(result.snapshot.quote.clockOffsetHours,2);
+  assert.equal(result.snapshot.quote.clockBasis,"EXPLICIT_LOCAL_OFFSET");
+  assert.equal(result.snapshot.quote.tickAgeSeconds,1);
+  const tampered=inspectHfmMt5Snapshot({...candidate,quote:{
+    ...candidate.quote,clockOffsetHours:3,
+  }},now);
+  assert.equal(tampered.dataReady,false);
+  assert.equal(tampered.snapshot.quote,null);
+});
