@@ -33,7 +33,12 @@ export function AutomaticBuyDiscovery() {
       setError(cause instanceof Error?cause.message:"Gagal memuat kandidat pasar.");
     }finally{setLoading(false);}
   },[]);
-  useEffect(()=>{void load();},[load]);
+  // Start after the effect callback returns. React 19 forbids a synchronous
+  // setState cascade triggered directly from the effect body.
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>{void load();},0);
+    return ()=>window.clearTimeout(timer);
+  },[load]);
   return (
     <section className="work-card p-6" aria-label="Penemuan otomatis saham BEI yang memenuhi filter BUY">
       <div className="flex flex-wrap items-start justify-between gap-4">
