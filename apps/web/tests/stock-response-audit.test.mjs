@@ -45,6 +45,14 @@ test("wrong RVOL denominator cannot pass mathematical audit", () => {
   assert.equal(result(audit, "rvol20"), "REVIEW");
 });
 
+test("mismatched displayed RVOL baseline is flagged", () => {
+  const { report, dailyBars } = fixture("BBCA");
+  const changed = { ...report, referenceVolume20: (report.referenceVolume20 ?? 0) + 100 };
+  const audit = auditStockResponse(changed, dailyBars);
+  assert.equal(audit.status, "REVIEW");
+  assert.equal(result(audit, "reference_volume20"), "REVIEW");
+});
+
 test("wrong high-low context and look-ahead position are flagged", () => {
   const { report, dailyBars } = fixture("TLKM");
   const audit = auditStockResponse({ ...report, previousHigh20: report.previousHigh20 + 10, priceRangePosition: "ABOVE" }, dailyBars);
