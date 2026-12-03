@@ -5,12 +5,13 @@ import { ArrowRightLeft, LoaderCircle } from "lucide-react";
 import type { AutomaticStockAnalysis } from "@/lib/automatic-stock-analysis";
 import type { ConfluenceReport } from "@/lib/research-confluence";
 import { parseIdxComparisonSymbols } from "@/lib/idx-comparison";
+import type { ConditionalTradePlan } from "@/lib/conditional-trade-plan";
 
 type ApiResult =
-  | { ok: true; report: AutomaticStockAnalysis; confluence: ConfluenceReport }
+  | { ok: true; report: AutomaticStockAnalysis; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan }
   | { ok: false; message: string; code: string };
 type ScanRow =
-  | { ticker: string; status: "SUCCESS"; report: AutomaticStockAnalysis; confluence: ConfluenceReport }
+  | { ticker: string; status: "SUCCESS"; report: AutomaticStockAnalysis; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan }
   | { ticker: string; status: "ERROR"; message: string };
 
 const format = (n: number | null, digits=2) => n === null ? "–"
@@ -64,7 +65,7 @@ export function QuickIdxComparison() {
               break;
             }
           } else {
-            list.push({ ticker, status: "SUCCESS", report: data.report, confluence: data.confluence });
+            list.push({ ticker, status: "SUCCESS", report: data.report, confluence: data.confluence, tradePlan: data.tradePlan });
           }
         } catch {
           list.push({ ticker, status: "ERROR", message: "Koneksi gagal atau data tidak terbaca." });
@@ -110,7 +111,7 @@ export function QuickIdxComparison() {
                 <th className="p-3">Emiten</th><th className="p-3">EOD terakhir</th>
                 <th className="p-3">Close</th><th className="p-3">Perubahan</th>
                 <th className="p-3">Tren EMA</th><th className="p-3">RSI14</th>
-                <th className="p-3">RVOL20</th><th className="p-3">Status riset</th>
+                <th className="p-3">RVOL20</th><th className="p-3">Bias teknikal EOD</th><th className="p-3">Entry / TP1 hipotetis</th>
               </tr>
             </thead>
             <tbody>
@@ -118,7 +119,7 @@ export function QuickIdxComparison() {
                 <tr key={row.ticker} className="border-b border-white/5 text-slate-200">
                   <th className="p-3 font-semibold">{row.ticker}.JK</th>
                   {row.status === "ERROR" ? (
-                    <td className="p-3 text-amber-200" colSpan={7}>{row.message}</td>
+                    <td className="p-3 text-amber-200" colSpan={8}>{row.message}</td>
                   ) : (
                     <>
                       <td className="p-3">{row.report.lastTradingDate}</td>
@@ -127,7 +128,17 @@ export function QuickIdxComparison() {
                       <td className="p-3">{row.report.trend}</td>
                       <td className="p-3">{format(row.report.rsi14)}</td>
                       <td className="p-3">{row.report.relativeVolume20 === null ? "–" : format(row.report.relativeVolume20) + "×"}</td>
-                      <td className="p-3 text-amber-200">{row.confluence.action} · data belum lengkap</td>
+                      <td className="p-3 text-amber-200">
+                        {row.tradePlan.decision === "SELL" ? "SELL / EXIT" : row.tradePlan.decision}
+                        <span className="block text-slate-500">Bersyarat · bukan order</span>
+                      </td>
+                      <td className="p-3 text-slate-300">
+                        {row.tradePlan.mainSetup
+                          ? "Rp" + format(row.tradePlan.mainSetup.entry) + " / Rp" + format(row.tradePlan.mainSetup.takeProfit1)
+                          : row.tradePlan.stockExitAlert
+                            ? "Exit < Rp" + format(row.tradePlan.stockExitAlert.belowPrice) + "; tanpa TP short"
+                            : "–"}
+                      </td>
                     </>
                   )}
                 </tr>
@@ -136,7 +147,7 @@ export function QuickIdxComparison() {
           </table>
           <p className="mt-3 text-xs leading-6 text-slate-500">
             Setiap ticker melakukan satu permintaan ke endpoint analisis EODHD yang sama. Kuota penyedia dapat terpakai.
-            Tidak ada pemeringkatan rekomendasi, pembelian otomatis, penyimpanan daftar atau pemindaian berkala.
+            Bias BUY/SELL hanya teknikal EOD bersyarat; status tujuh pilar masih WAIT ketika fundamental/makro belum lengkap. Tidak ada pemeringkatan saham, pembelian otomatis, penyimpanan daftar atau pemindaian berkala.
           </p>
         </div>
       )}
