@@ -5,13 +5,13 @@ Personal-use market research workspace for Indonesian equities (BEI) and Gold XA
 ## Current release status (2026-12-03)
 
 - ✅ Supabase Auth login/signup/email confirmation, private workspace routes.
-- ✅ Responsive landing page, market dashboard, watchlist, journal, stock/gold CSV analytical workbenches, settings, scanner readiness page.
-- ✅ Candlestick viewer and deterministic SMA20, EMA20, EMA50, RSI14, ATR14.
+- ✅ Responsive landing page, market dashboard, watchlist, journal, stock/gold CSV analytical workbenches, settings, manual multi-CSV technical screener.
+- ✅ Candlestick viewer and deterministic SMA20, EMA20, EMA50, RSI14, ATR14.\n- ✅ Local multi-CSV screener: compares EMA trend, RSI regime, ATR%, missing volumes and irregular candle gaps (descriptive, NOT live AI signals).
 - ✅ User-owned Supabase `app_settings` with RLS; no production migrations needed for these MVP features.
-- ✅ Frontend build, typecheck, lint and 13 market-data parsing/math tests; API and isolated database security tests in GitHub Actions.
-- ✅ Vercel production deployment built with status **READY** at https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app. **Deployment Protection still active**. Live auth/email confirmation and per-user E2E are not yet verified.
-- ⏳ Automatic Git-based deploy is blocked until the account owner connects GitHub Login Connection to Vercel; current deployment was created from a reviewed source bundle.
-- ⏳ Live BEI/XAUUSD feeds, engine-based signals, AI scanner, macro events, order flow, risk veto, backtesting and full original PRD are **not yet implemented**.
+- ✅ Frontend build, typecheck, lint and 27 market-data parsing/math and screener tests; API and isolated database security tests in GitHub Actions.
+- ✅ Vercel production deployment built with status **READY** at https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app. **Deployment Protection still active**. The user manually verified login, save/refresh, delete and two-way workspace account isolation; signup email confirmation and direct adversarial API tests still need separate checks.
+- ✅ GitHub Login Connection now works and commits to `main` trigger Vercel production deployment (verify CI success before accepting a new release).
+- ⏳ Live BEI/XAUUSD feeds, engine-based signals, predictive AI scanner, macro events, order flow, risk veto, backtesting and full original PRD are **not yet implemented**.
 
 **Do not treat the existing manual CSV workbench as a live trading signal service.**
 
@@ -40,15 +40,15 @@ npm run dev
 
 4. Open http://localhost:3000, log in to your verified Supabase account, visit `/workspace`.
 5. For stock or gold analysis, upload a genuine CSV with columns `Date,Open,High,Low,Close,Volume`. Date may be `YYYY-MM-DD`, and intraday rows must have an explicit ISO timezone. The file is processed in the browser and is **not** automatically uploaded or saved.
-6. Watchlist and journal are persisted to Supabase per user; verify login and RLS with a second account before production release.
+6. Watchlist and journal are persisted to Supabase per user; bidirectional isolation for two real test accounts passed on the deployed app. Adversarial API-level testing remains separate.
 
 For the optional FastAPI foundation, follow [apps/api/README.md](apps/api/README.md).
 
 ## Deployment and production gates
 
-**[MVP release instructions and outstanding Vercel/GitHub connection blocker](docs/MVP_WEB_RELEASE_AND_DEPLOYMENT.md)**
+**[Manual technical screener QC](docs/MANUAL_TECHNICAL_SCREENER_QC.md)** · [Workspace isolation QC](docs/WEB_WORKSPACE_PERSISTENCE_QC_20261203.md) · [MVP release instructions](docs/MVP_WEB_RELEASE_AND_DEPLOYMENT.md)
 
-The Vercel project now has a **READY** production build and a stable HTTPS URL, but remains behind Deployment Protection. Git auto-deploy is still blocked until the owner connects a **GitHub Login Connection**. The production `NEXT_PUBLIC_SITE_URL` was configured; the account owner must also set Supabase Auth **Site URL** and allow `https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app/auth/confirm` before signup email verification can work reliably. See [production deployment verification](docs/WEB_PRODUCTION_DEPLOYMENT_REPORT.md).
+The Vercel project now has a **READY** production build and a stable HTTPS URL, but remains behind Deployment Protection. Git auto-deploy is connected and working, and the production `NEXT_PUBLIC_SITE_URL` is configured. The user confirmed Supabase Auth URL Configuration was saved and the deployed login and two-way workspace isolation tests passed. Signup email-confirmation and direct negative API tests still need explicit verification. See [production deployment verification](docs/WEB_PRODUCTION_DEPLOYMENT_REPORT.md).
 
 ## Security and integrity
 
