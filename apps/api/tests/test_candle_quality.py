@@ -263,3 +263,21 @@ def test_all_timezone_aware_formats_resolve_same_key() -> None:
     assert result.state == "READY"
     assert len(result.candles) == 1
     assert result.ignored_duplicates == 1
+
+
+@pytest.mark.parametrize(
+    "invalid_timestamp",
+    [1764756000, 1764756000000, "2026-12-03T10:00:00", "2026-12-03"],
+)
+def test_reject_implicitly_zoned_timestamp(invalid_timestamp: object) -> None:
+    with pytest.raises(ValidationError):
+        CandleCandidate.model_validate(sample(candle_time=invalid_timestamp))
+
+
+def test_accept_explicit_iso_utc_offset_and_z_suffix() -> None:
+    first = sample(candle_time="2026-12-03T10:00:00Z")
+    second = sample(candle_time="2026-12-03T18:00:00+08:00")
+    result = review_candles([first, second], assessed_at=NOW)
+    assert result.state == "READY"
+    assert len(result.candles) == 1
+    assert result.ignored_duplicates == 1
