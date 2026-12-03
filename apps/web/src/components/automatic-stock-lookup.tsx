@@ -286,6 +286,7 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
               ["EMA50", report.ema50, "Tren jangka menengah"],
               ["EMA200", report.ema200, "Tren panjang, bila tersedia"],
               ["RSI14", report.rsi14, "Momentum historis"],
+              ["RVOL20", report.relativeVolume20, "Volume sesi terakhir / rerata 20 sesi sebelumnya (×)"],
               ["ATR14", report.atr14, "Rentang volatilitas (IDR)"],
               ["Support 20", report.support20, "Low terendah 20 sesi"],
               ["Resistance 20", report.resistance20, "High tertinggi 20 sesi"],
