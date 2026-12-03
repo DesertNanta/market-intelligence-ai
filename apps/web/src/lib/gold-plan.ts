@@ -3,7 +3,7 @@
  * timestamped quote, never from a historical anchor or a static example.
  * A WAIT decision is mandatory whenever quote/candles are stale or conflicting.
  */
-import { calculateIndicators, type Candle } from "./market-csv";
+import { calculateIndicators, type Candle } from "./market-csv.ts";
 import type { GoldQuote } from "./gold-feed";
 
 export type GoldPlan = {
