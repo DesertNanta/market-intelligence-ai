@@ -1,5 +1,6 @@
 import { calculateIndicators, type Candle } from "./market-csv.ts";
 import type { CandleQualityReport } from "./eod-chart-quality.ts";
+import { idxTickPolicy, alignIdxPrice } from "./idx-tick-size.ts";
 
 export type SetupDirection = "BUY" | "SELL";
 export type EodTradeSetup = {
@@ -11,8 +12,9 @@ export type EodTradeSetup = {
   takeProfit1: number;
   takeProfit2: number;
   riskPerUnit: number;
-  rewardRisk1: 1.5;
-  rewardRisk2: 2.5;
+  rewardRisk1: number;
+  rewardRisk2: number;
+  tickSizeIDR: number | null;
   activation: string;
   expiresOn: "NEXT_NEW_EOD_CANDLE";
 };
@@ -53,18 +55,30 @@ const allFinite = (...n: number[]) => n.every(v => Number.isFinite(v) && v > 0);
 function buildSetup(market: "IDX" | "XAUUSD", direction: SetupDirection,
   lastClose: number, highs: number[], lows: number[], atr: number): EodTradeSetup {
   const buffer = 0.1 * atr;
-  const entry = direction === "BUY"
+  const rawEntry = direction === "BUY"
     ? Math.max(lastClose, ...highs) + buffer
     : Math.min(lastClose, ...lows) - buffer;
-  const risk = 1.5 * atr;
-  const stop = direction === "BUY" ? entry - risk : entry + risk;
-  const takeProfit1 = direction === "BUY" ? entry + risk * 1.5 : entry - risk * 1.5;
-  const takeProfit2 = direction === "BUY" ? entry + risk * 2.5 : entry - risk * 2.5;
+  const rawStop = direction === "BUY" ? rawEntry - 1.5 * atr : rawEntry + 1.5 * atr;
+  const tickSizeIDR=market==="IDX"?idxTickPolicy(lastClose).tickSizeIDR:null;
+  // A tick group uses the preceding daily CLOSE throughout the following day.
+  // Round away from entry for the stop so theoretical risk is not understated.
+  const entry=tickSizeIDR===null?r(rawEntry):alignIdxPrice(rawEntry,tickSizeIDR,
+    direction==="BUY"?"UP":"DOWN");
+  const stop=tickSizeIDR===null?r(rawStop):alignIdxPrice(rawStop,tickSizeIDR,
+    direction==="BUY"?"DOWN":"UP");
+  const risk=Math.abs(entry-stop);
+  const rawTp1=direction==="BUY"?entry+risk*1.5:entry-risk*1.5;
+  const rawTp2=direction==="BUY"?entry+risk*2.5:entry-risk*2.5;
+  const tp1=tickSizeIDR===null?r(rawTp1):alignIdxPrice(rawTp1,tickSizeIDR,
+    direction==="BUY"?"UP":"DOWN");
+  const tp2=tickSizeIDR===null?r(rawTp2):alignIdxPrice(rawTp2,tickSizeIDR,
+    direction==="BUY"?"UP":"DOWN");
   return {
     direction, market, type: "CONDITIONAL_STOP_ENTRY_NEXT_SESSION",
-    entry: r(entry), stopLoss: r(stop),
-    takeProfit1: r(takeProfit1), takeProfit2: r(takeProfit2),
-    riskPerUnit: r(risk), rewardRisk1: 1.5, rewardRisk2: 2.5,
+    entry, stopLoss:stop,takeProfit1:tp1,takeProfit2:tp2,
+    riskPerUnit:r(risk),
+    rewardRisk1:r(Math.abs(tp1-entry)/risk),rewardRisk2:r(Math.abs(tp2-entry)/risk),
+    tickSizeIDR,
     activation: direction === "BUY"
       ? "Berlaku hanya jika kuotasi broker berikutnya menembus ke ATAS entry, spread/tick memadai dan risiko telah dicek."
       : "Berlaku hanya jika kuotasi broker berikutnya menembus ke BAWAH entry, spread/tick memadai dan risiko telah dicek.",
@@ -99,11 +113,11 @@ export function generateConditionalEodPlan(
     vetoes: [], rationale: [], cautions: [
       "Angka entry, SL, TP1 dan TP2 adalah level bersyarat dari candle EOD, bukan quote yang dapat dieksekusi saat ini.",
       "Sinyal entry memakai breakout tertinggi/terendah 10 sesi SEBELUM candle terakhir dengan buffer 0,1 × ATR14.",
-      "Jarak stop 1,5 × ATR14; TP1 1,5R dan TP2 2,5R. Belum dikalibrasi dengan backtest out-of-sample.",
+      "Stop teoritis 1,5 × ATR14; TP teoretis 1,5R/2,5R. Untuk BEI, level dibulatkan sesuai fraksi harga berdasar penutupan sebelumnya sehingga R aktual dapat berubah. Belum dikalibrasi out-of-sample.",
       "Stop loss tidak menjamin kerugian maksimum karena spread, slippage, gap, berita dan perubahan likuiditas.",
       "Seluruh level kedaluwarsa saat candle EOD baru tersedia. Periksa ulang spread, kalender ekonomi, dan tanggal data sebelum transaksi.",
       market === "IDX"
-        ? "Saham BEI: SELL artinya mempertimbangkan keluar dari saham yang telah dimiliki. Tidak ada SELL short. Harga belum disesuaikan fraksi tick dan aturan bursa."
+        ? "Saham BEI: SELL artinya keluar dari saham yang dimiliki, bukan short. Level mengikuti fraksi harga 2026 berdasarkan penutupan sebelumnya; papan khusus, ARA/ARB, sesi bursa dan harga fill belum diverifikasi."
         : "XAUUSD.FOREX adalah referensi spot OTC EOD, bukan bid/ask broker; SELL berarti skenario short yang memerlukan dukungan akun/broker.",
       market === "XAUUSD"
         ? "Kalender CPI/NFP/FOMC, DXY, US10Y, sesi London/New York dan spread broker belum diverifikasi otomatis."

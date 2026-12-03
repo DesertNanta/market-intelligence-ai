@@ -29,8 +29,8 @@ function Levels({ setup, secondary = false }: { setup: EodTradeSetup; secondary?
         {[
           ["Entry trigger",setup.entry],
           ["Stop loss",setup.stopLoss],
-          ["Take profit 1 · 1,5R",setup.takeProfit1],
-          ["Take profit 2 · 2,5R",setup.takeProfit2],
+          ["Take profit 1 · "+setup.rewardRisk1.toLocaleString("id-ID",{maximumFractionDigits:2})+"R",setup.takeProfit1],
+          ["Take profit 2 · "+setup.rewardRisk2.toLocaleString("id-ID",{maximumFractionDigits:2})+"R",setup.takeProfit2],
         ].map(([name, price])=>(
           <div key={String(name)} className="rounded-lg border border-white/10 bg-slate-950/20 p-3">
             <p className="text-xs text-slate-400">{String(name)}</p>
@@ -44,6 +44,12 @@ function Levels({ setup, secondary = false }: { setup: EodTradeSetup; secondary?
       <p className="mt-1 text-xs leading-6 text-slate-500">
         Risk/unit: {currency(setup.riskPerUnit,setup.market)} · bukan harga bid/ask broker;
         level wajib dihitung ulang setelah candle EOD baru.
+        {setup.tickSizeIDR !== null && (
+          <span className="block text-cyan-200">
+            Fraksi BEI Rp{setup.tickSizeIDR} berdasarkan kelompok harga penutupan sebelumnya.
+            Harga sudah dibulatkan ke kelipatan tick, belum memeriksa batas ARA/ARB atau papan khusus.
+          </span>
+        )}
       </p>
     </div>
   );

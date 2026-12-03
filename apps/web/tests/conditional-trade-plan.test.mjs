@@ -29,8 +29,22 @@ function safeChronology(plan) {
     assert.ok(side.takeProfit1<side.takeProfit2);
     assert.ok(side.entry>plan.referenceClose);
   }
-  assert.ok(Math.abs((Math.abs(side.takeProfit1-side.entry)/side.riskPerUnit)-1.5)<.0001);
-  assert.ok(Math.abs((Math.abs(side.takeProfit2-side.entry)/side.riskPerUnit)-2.5)<.0001);
+  const actualR1=Math.abs(side.takeProfit1-side.entry)/side.riskPerUnit;
+  const actualR2=Math.abs(side.takeProfit2-side.entry)/side.riskPerUnit;
+  assert.ok(Math.abs(actualR1-side.rewardRisk1)<.0001);
+  assert.ok(Math.abs(actualR2-side.rewardRisk2)<.0001);
+  if(plan.market==="IDX") {
+    const tick=side.tickSizeIDR;
+    assert.ok([1,2,5,10,25].includes(tick));
+    for(const price of [side.entry,side.stopLoss,side.takeProfit1,side.takeProfit2]){
+      assert.equal(price % tick,0);
+    }
+    assert.ok(actualR1>=1.5-.0001 && actualR2>=2.5-.0001);
+  } else {
+    assert.equal(side.tickSizeIDR,null);
+    assert.ok(Math.abs(actualR1-1.5)<.0001);
+    assert.ok(Math.abs(actualR2-2.5)<.0001);
+  }
   assert.equal(side.expiresOn,"NEXT_NEW_EOD_CANDLE");
 }
 
