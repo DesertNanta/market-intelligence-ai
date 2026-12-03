@@ -34,6 +34,7 @@ function snapshot(){
   candles.H1[220].high=3880;
   // Positive M5 fixture confirms with its candle BODY, not a false bearish
   // liquidity sweep caused by an oversized synthetic final-candle high wick.
+  candles.M5[238].high=candles.M5[238].close+.02;
   candles.M5[239].high=candles.M5[239].close+.02;
   const bid=candles.M5.at(-1).close+.15,ask=bid+.34;
   return {
