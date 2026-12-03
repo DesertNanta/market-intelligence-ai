@@ -41,7 +41,7 @@ export function inspectMarketStructure(
     lastEvent:null,lastSwingHigh:null,lastSwingLow:null,
     lastSweep:null,nearestUntouchedFvg:null,
   };
-  if(bars.length<20||bars.some(b=>!valid(b))||
+  if(bars.length<7||bars.some(b=>!valid(b))||
     !Number.isFinite(tickSize)||tickSize<=0)return empty;
   let latestHigh:{price:number;index:number}|null=null;
   let latestLow:{price:number;index:number}|null=null;
