@@ -1,0 +1,301 @@
+"""HFM XAUUSDc MT5 loopback market-data bridge, deliberately READ ONLY.
+
+No order_send, login, account balance, positions, API credentials, or remote writes.
+Windows MT5 terminal and MetaTrader5 Python package are required at runtime.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any
+
+HOST = "127.0.0.1"
+PORT = 8765
+SYMBOL = "XAUUSDc"
+TIMEFRAMES = {"M5": (300, "TIMEFRAME_M5"), "M15": (900, "TIMEFRAME_M15"),
+              "H1": (3600, "TIMEFRAME_H1"), "H4": (14400, "TIMEFRAME_H4")}
+BAR_REQUEST_COUNT = 270
+MAX_BARS = 240
+TICK_MAX_AGE_SECONDS = 15
+ALLOWED_ORIGINS = {
+    "https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+}
+PREVIEW_PATTERN = re.compile(
+    r"^https://market-intelligence-[a-z0-9]+-ashnelmuhammad-5508\.vercel\.app$"
+)
+
+
+def is_allowed_origin(origin: str | None) -> bool:
+    return bool(origin and (origin in ALLOWED_ORIGINS or PREVIEW_PATTERN.fullmatch(origin)))
+
+
+def timestamp_iso(seconds: float) -> str:
+    return datetime.fromtimestamp(seconds, tz=timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def fail_snapshot(reason: str, now: float, status: str = "OFFLINE") -> dict[str, Any]:
+    return {
+        "version": "HFM_MT5_BRIDGE_V1",
+        "broker": "HFM",
+        "platform": "MT5",
+        "symbol": SYMBOL,
+        "mode": "LOCAL_READ_ONLY",
+        "brokerVerified": False,
+        "status": status,
+        "generatedAt": timestamp_iso(now),
+        "quote": None,
+        "specification": None,
+        "timeframes": {},
+        "warnings": [reason],
+    }
+
+
+def is_hfm_broker(account: Any) -> bool:
+    # Never publish account.login, balance, equity, password, or account.server.
+    server = str(getattr(account, "server", "") or "").lower()
+    company = str(getattr(account, "company", "") or "").lower()
+    return any(x in (server + " " + company)
+               for x in ("hfmarkets", "hf markets", "hotforex", "hfm"))
+
+
+def finite_positive(value: Any) -> bool:
+    return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
+
+
+def extract_closed_candles(mt5: Any, symbol: str, name: str, now: float) -> dict[str, Any]:
+    seconds, constant = TIMEFRAMES[name]
+    timeframe = getattr(mt5, constant)
+    raw = mt5.copy_rates_from_pos(symbol, timeframe, 0, BAR_REQUEST_COUNT)
+    if raw is None:
+        raise ValueError(name + ": histori dari terminal belum tersedia")
+    candles: list[dict[str, Any]] = []
+    last_epoch = 0
+    # MT5 start_pos=0 includes forming candle. Require the end of the bar
+    # to precede local UTC now; never let partial bars affect strategies.
+    for row in sorted(raw, key=lambda x: int(x["time"])):
+        t = int(row["time"])
+        if t + seconds > now:
+            continue
+        o, h, l, c = (float(row[k]) for k in ("open", "high", "low", "close"))
+        if (t <= last_epoch or not all(finite_positive(x) for x in (o, h, l, c))
+                or h < max(o, l, c) or l > min(o, h, c)):
+            raise ValueError(name + ": histori OHLC tidak valid")
+        last_epoch = t
+        # FX tick volume is NOT exchange traded volume.
+        tick_volume = int(row["tick_volume"])
+        if tick_volume < 0:
+            raise ValueError(name + ": tick volume tidak valid")
+        candles.append({
+            "time": timestamp_iso(t), "open": o, "high": h,
+            "low": l, "close": c, "tickVolume": tick_volume,
+        })
+    if not candles:
+        raise ValueError(name + ": belum ada candle yang sudah ditutup")
+    recent = candles[-MAX_BARS:]
+    latest_age = now - (datetime.fromisoformat(recent[-1]["time"].replace("Z", "+00:00")).timestamp()
+                        + seconds)
+    return {
+        "intervalSeconds": seconds, "volumeKind": "MT5_TICK_VOLUME_NOT_TRADED_LOTS",
+        "lastCompletedAt": recent[-1]["time"], "lastCompletedAgeSeconds": round(latest_age, 1),
+        "bars": recent,
+    }
+
+
+def read_snapshot(mt5: Any, now: float | None = None) -> dict[str, Any]:
+    """Compute a fresh snapshot with only non-sensitive market data."""
+    now = time.time() if now is None else now
+    terminal = mt5.terminal_info()
+    account = mt5.account_info()
+    if terminal is None or not getattr(terminal, "connected", False) or account is None:
+        return fail_snapshot("MT5 belum terhubung ke server broker.", now)
+    if not is_hfm_broker(account):
+        return fail_snapshot("Terminal MT5 bukan akun/server HFM yang dikenali.", now,
+                             "BROKER_MISMATCH")
+    info = mt5.symbol_info(SYMBOL)
+    if info is None or not getattr(info, "visible", False):
+        return fail_snapshot("Aktifkan simbol XAUUSDc pada Market Watch MT5.", now,
+                             "SYMBOL_UNAVAILABLE")
+    tick = mt5.symbol_info_tick(SYMBOL)
+    if tick is None:
+        return fail_snapshot("Tick XAUUSDc belum tersedia dari HFM.", now, "STALE")
+    bid, ask = float(getattr(tick, "bid", 0)), float(getattr(tick, "ask", 0))
+    stamp_ms = int(getattr(tick, "time_msc", 0) or 0)
+    tick_time = stamp_ms / 1000 if stamp_ms > 0 else float(getattr(tick, "time", 0) or 0)
+    if not finite_positive(bid) or not finite_positive(ask) or ask <= bid or tick_time <= 0:
+        return fail_snapshot("Bid/Ask HFM tidak valid.", now, "STALE")
+    age = now - tick_time
+    status = "LIVE" if -30 <= age <= TICK_MAX_AGE_SECONDS else "STALE"
+    points = float(getattr(info, "point", 0) or 0)
+    size = float(getattr(info, "trade_tick_size", 0) or 0)
+    contract = float(getattr(info, "trade_contract_size", 0) or 0)
+    vol_min = float(getattr(info, "volume_min", 0) or 0)
+    vol_step = float(getattr(info, "volume_step", 0) or 0)
+    stops = int(getattr(info, "trade_stops_level", -1))
+    digits = int(getattr(info, "digits", -1))
+    if (not all(finite_positive(x) for x in (points, size, contract, vol_min, vol_step))
+            or stops < 0 or digits < 0 or digits > 10):
+        return fail_snapshot("Spesifikasi kontrak simbol tidak lengkap.", now,
+                             "SPEC_UNAVAILABLE")
+    result = {
+        "version": "HFM_MT5_BRIDGE_V1",
+        "broker": "HFM",
+        "platform": "MT5",
+        "symbol": SYMBOL,
+        "mode": "LOCAL_READ_ONLY",
+        "brokerVerified": True,
+        "status": status,
+        "generatedAt": timestamp_iso(now),
+        "quote": {
+            "bid": bid, "ask": ask, "spread": round(ask - bid, digits + 2),
+            "tickAt": timestamp_iso(tick_time), "tickAgeSeconds": round(age, 1),
+        },
+        "specification": {
+            "digits": digits, "point": points, "tickSize": size,
+            "stopsLevelPoints": stops, "minimumStopDistancePrice": round(stops * points, 10),
+            "contractSizePerLot": contract, "volumeMin": vol_min, "volumeStep": vol_step,
+        },
+        "timeframes": {},
+        "warnings": [],
+    }
+    # A live tick without full multi-timeframe history is still a quote, but
+    # must NOT be treated as a ready-to-trade signal.
+    for name in TIMEFRAMES:
+        try:
+            result["timeframes"][name] = extract_closed_candles(mt5, SYMBOL, name, now)
+        except (ValueError, TypeError, KeyError, OverflowError, AttributeError) as exc:
+            result["warnings"].append(str(exc)[:160])
+    if len(result["timeframes"]) != len(TIMEFRAMES):
+        result["status"] = "PARTIAL" if status == "LIVE" else "STALE"
+    if status != "LIVE":
+        result["warnings"].append(
+            "Tick HFM sudah kedaluwarsa/masa depan; jangan gunakan untuk entry.")
+    if any(len(result["timeframes"].get(name, {}).get("bars", [])) < 200
+           for name in TIMEFRAMES):
+        result["warnings"].append(
+            "Belum semua timeframe memiliki 200 candle lengkap untuk EMA200.")
+        if result["status"] == "LIVE":
+            result["status"] = "PARTIAL"
+    return result
+
+
+class Mt5Service:
+    def __init__(self, mt5: Any) -> None:
+        self.mt5 = mt5
+        self.lock = threading.Lock()
+        self.initialized = False
+        self.cached_at = 0.0
+        self.cached: dict[str, Any] | None = None
+
+    def get(self) -> dict[str, Any]:
+        with self.lock:
+            now = time.time()
+            if self.cached is not None and now - self.cached_at < 2:
+                return self.cached
+            if not self.initialized:
+                terminal_path = os.environ.get("HFM_MT5_TERMINAL_PATH", "").strip()
+                # No login/password fields are ever passed to initialize().
+                self.initialized = bool(self.mt5.initialize(path=terminal_path)
+                                        if terminal_path else self.mt5.initialize())
+                if not self.initialized:
+                    return fail_snapshot(
+                        "MT5 tidak dapat dihubungkan. Pastikan terminal Windows sudah berjalan.",
+                        now)
+            try:
+                data = read_snapshot(self.mt5, now)
+            except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                data = fail_snapshot("Terminal gagal menyediakan data harga yang valid.", now)
+            if data["status"] == "OFFLINE":
+                self.mt5.shutdown()
+                self.initialized = False
+            self.cached = data
+            self.cached_at = now
+            return data
+
+
+def make_handler(service: Mt5Service) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "HFMMarketReadOnly/1.0"
+        sys_version = ""
+
+        def _valid_host(self) -> bool:
+            return self.headers.get("Host", "") in {f"{HOST}:{PORT}", f"localhost:{PORT}"}
+
+        def _response(self, code: int, payload: dict[str, Any] | None = None) -> None:
+            body = (json.dumps(payload, separators=(",", ":"), allow_nan=False)
+                    if payload is not None else "").encode("utf-8")
+            self.send_response(code)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            self.send_header("Vary", "Origin")
+            origin = self.headers.get("Origin")
+            if is_allowed_origin(origin):
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.end_headers()
+            if body:
+                self.wfile.write(body)
+
+        def do_OPTIONS(self) -> None:
+            if not self._valid_host() or not is_allowed_origin(self.headers.get("Origin")):
+                return self._response(403, {"error": "Origin/Host tidak diizinkan"})
+            return self._response(204)
+
+        def do_GET(self) -> None:
+            if not self._valid_host():
+                return self._response(403, {"error": "Host tidak diizinkan"})
+            origin = self.headers.get("Origin")
+            if origin and not is_allowed_origin(origin):
+                return self._response(403, {"error": "Origin tidak diizinkan"})
+            if self.path == "/v1/health":
+                return self._response(200, {
+                    "version": "HFM_MT5_BRIDGE_V1", "mode": "LOCAL_READ_ONLY",
+                    "symbol": SYMBOL, "health": "LISTENING",
+                })
+            if self.path != "/v1/snapshot":
+                return self._response(404, {"error": "Endpoint tidak tersedia"})
+            return self._response(200, service.get())
+
+        def do_POST(self) -> None:
+            self._response(405, {"error": "Bridge hanya dapat membaca data pasar"})
+
+        def log_message(self, fmt: str, *args: Any) -> None:
+            # Suppress incoming headers and user agent. No account data in logs.
+            return
+
+    return Handler
+
+
+def main() -> None:
+    try:
+        import MetaTrader5 as mt5
+    except ImportError as exc:
+        raise SystemExit("MetaTrader5 belum diinstal. Baca README bridge.") from exc
+    service = Mt5Service(mt5)
+    # Fixed loopback: NEVER listen on 0.0.0.0 or public/private LAN IP.
+    httpd = HTTPServer((HOST, PORT), make_handler(service))
+    print(f"HFM MT5 read-only market bridge: http://{HOST}:{PORT}/v1/health")
+    print("Hanya XAUUSDc; tidak ada order, akun, posisi, token, atau password yang dikirim.")
+    try:
+        httpd.serve_forever(poll_interval=0.4)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+        if service.initialized:
+            mt5.shutdown()
+
+
+if __name__ == "__main__":
+    main()
