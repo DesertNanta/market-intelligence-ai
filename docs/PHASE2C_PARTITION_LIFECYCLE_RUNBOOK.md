@@ -1,6 +1,6 @@
 # Phase 2C.2 — Candle Partition Lifecycle Runbook
 
-**Status:** REVIEW-ONLY. The implementation is draft/tested but **NOT DEPLOYED** to hosted Supabase.
+**Status:** The lifecycle SQL has since been approved and applied (2026-12-03). This is an operational reference only; additional CALL invocations, automation, ingestion, retention, or further phases remain subject to separate QC.
 Project: Market Intelligence AI, `ap-southeast-1`, PostgreSQL 17.
 
 ## Objective
@@ -12,7 +12,7 @@ The Phase 2C parent table has only these partitions on hosted Supabase:
 - 2026-12 [2026-12-01, 2027-01-01) UTC
 - 2027-01 [2027-01-01, 2027-02-01) UTC
 
-The **unapproved** Phase 2C.2 migration `20261203004904_phase2c_candle_partition_lifecycle.sql` would add:
+The **unapproved** Phase 2C.2 migration `20261203005659_phase2c_candle_partition_lifecycle.sql` would add:
 - A private `SECURITY INVOKER` admin procedure with bounded parameters (1–12 calendar months).
 - A **one-time** `CALL ... (DATE '2027-02-01', 3)` to create February, March, April 2027 monthly partitions.
 - Explicit RLS on every new child and REVOKE of direct `PUBLIC`/`anon`/`authenticated` table access.
@@ -74,4 +74,8 @@ The procedure:
 
 ## QC boundary
 
-Nothing in this runbook grants authorization to apply migration `20261203004904_phase2c_candle_partition_lifecycle.sql` to the hosted project, create a scheduled job, populate prices, or advance Phase 2D. Approval must name the exact reviewed migration and permitted follow-up checks.
+Nothing in this runbook grants authorization to apply migration `20261203005659_phase2c_candle_partition_lifecycle.sql` to the hosted project, create a scheduled job, populate prices, or advance Phase 2D. Approval must name the exact reviewed migration and permitted follow-up checks.
+
+## Post-deployment verification
+
+Lifecycle migration `20261203005659` has been applied once, creating Feb–Apr 2027 partitions. All six partitions have RLS and two indexes, and the procedure's EXECUTE privileges deny `anon`, `authenticated` and `PUBLIC`. No job scheduler or ingestion has been activated. See [Phase 2C.2 Deployment Verification](PHASE2C_LIFECYCLE_DEPLOYMENT_VERIFICATION.md). The example administrative calls in this runbook are **not permission** to run additional DDL without approval.
