@@ -1,17 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Activity, AlertTriangle, ArrowRight, BarChart3, CalendarDays,
   CheckCircle2, Clock3, CloudOff, Database, LoaderCircle,
   Search, ShieldCheck,
 } from "lucide-react";
 import type { AutomaticStockAnalysis } from "@/lib/automatic-stock-analysis";
+import type { StockQualityReport } from "@/lib/stock-quality";
 import type { StockCandidate } from "@/lib/eodhd-provider";
 import type { CandleQualityReport, ChartBar, WeeklyBar } from "@/lib/eod-chart-quality";
 
 type QueryResponse =
-  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport }
+  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; selection: StockQualityReport }
   | { ok: false; code: string; message: string; candidates?: StockCandidate[] };
 
 function display(value: number | null | undefined, digits = 2): string {
@@ -116,8 +117,9 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
   const [response, setResponse] = useState<QueryResponse | null>(null);
   const [lastQuery, setLastQuery] = useState("");
   const report = response?.ok ? response.report : null;
+  const started = useRef(false);
 
-  async function run(search: string) {
+  const run = useCallback(async (search: string) => {
     const value = search.trim().slice(0, 70);
     if (!value || loading) return;
     setQuery(value);
@@ -143,7 +145,13 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
     } finally {
       setLoading(false);
     }
-  }
+  }, [loading]);
+
+  useEffect(() => {
+    if (started.current || !initialQuery.trim()) return;
+    started.current = true;
+    void run(initialQuery);
+  }, [initialQuery, run]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -301,6 +309,50 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
           </div>
 
           <section className="work-card p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold tracking-widest text-cyan-300">HASIL SCREENING KUALITAS SAHAM</p>
+                <h2 className="mt-2 text-xl font-bold text-white">
+                  {response.selection.decision === "WATCH_BUY" ? "KANDIDAT BELI · MASUK WATCHLIST" : "WAIT · BELUM MEMENUHI KRITERIA BELI"}
+                </h2>
+              </div>
+              <span className="work-tag">Skor filter: {response.selection.score}%</span>
+            </div>
+            <p className="mt-3 text-sm leading-6 text-slate-400">{response.selection.note}</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-white/10 p-4">
+                <p className="text-xs text-slate-400">Fundamental</p>
+                <p className="mt-2 text-sm font-semibold text-white">{response.selection.fundamentalStatus === "AVAILABLE" ? "Tersedia" : "Belum tersedia"}</p>
+              </div>
+              <div className="rounded-xl border border-white/10 p-4">
+                <p className="text-xs text-slate-400">Estimasi nilai transaksi EOD</p>
+                <p className="mt-2 text-sm font-semibold text-white">
+                  {response.selection.estimatedTurnoverIdr === null ? "–" : "Rp" + display(response.selection.estimatedTurnoverIdr / 1_000_000_000, 1) + " miliar"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-white/10 p-4">
+                <p className="text-xs text-slate-400">Volume / rata-rata 20 hari</p>
+                <p className="mt-2 text-sm font-semibold text-white">{display(response.selection.volumeRatio, 2)}×</p>
+              </div>
+            </div>
+            {response.selection.fundamentals && <p className="mt-4 text-xs leading-6 text-slate-400">
+              Kuartal laporan: {response.selection.fundamentals.recentQuarter ?? "tidak diketahui"} ·
+              ROE {display(response.selection.fundamentals.roePercent)}% ·
+              Profit margin {display(response.selection.fundamentals.profitMarginPercent)}% ·
+              P/E {display(response.selection.fundamentals.peRatio)} ·
+              EPS {display(response.selection.fundamentals.earningsPerShare)}
+            </p>}
+            <div className="mt-5 grid gap-3 md:grid-cols-2">
+              {response.selection.checks.map((check) => <div key={check.name} className="rounded-xl border border-white/10 bg-white/[.025] p-4">
+                <p className={"text-sm font-semibold " + (check.passed ? "text-emerald-300" : "text-amber-200")}>
+                  {check.passed ? "✓" : "×"} {check.name}
+                </p>
+                <p className="mt-1 text-xs leading-5 text-slate-400">{check.detail}</p>
+              </div>)}
+            </div>
+          </section>
+
+          <section className="work-card p-6">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
               <Activity size={18} className="text-cyan-300"/> Ringkasan kondisi teknikal
             </h2>
@@ -370,7 +422,7 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
             </div>
             <p className="mt-5 border-t border-white/10 pt-4 text-xs text-slate-500">
               Diambil: {new Date(report.retrievedAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })} ·
-              Harga EOD tidak real-time. Tidak ada perintah BUY/SELL otomatis atau eksekusi order.
+              Harga EOD tidak real-time. Hasil WATCH BUY adalah kandidat riset, bukan perintah transaksi maupun eksekusi order.
             </p>
           </section>
         </div>
