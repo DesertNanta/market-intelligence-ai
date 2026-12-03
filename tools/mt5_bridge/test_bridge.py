@@ -1,0 +1,188 @@
+"""Unit tests for the HFM bridge with fake MT5 objects; never touch real trades."""
+from __future__ import annotations
+
+import json
+import math
+import unittest
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from bridge import (
+    BAR_REQUEST_COUNT, HOST, PORT, SYMBOL, TIMEFRAMES,
+    Mt5Service, fail_snapshot, is_allowed_origin, read_snapshot,
+)
+
+
+FIXED = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc).timestamp()
+
+
+class FakeMt5:
+    TIMEFRAME_M5 = 5
+    TIMEFRAME_M15 = 15
+    TIMEFRAME_H1 = 60
+    TIMEFRAME_H4 = 240
+
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+        self.tick_stamp = FIXED - 1
+        self.server = "HFMarketsSV-Live Server"
+        self.connected = True
+        self.symbol_visible = True
+        self.candle_corruption = False
+        self.initialized = False
+
+    def initialize(self, **kwargs):
+        self.calls.append(("initialize", kwargs))
+        self.initialized = True
+        return True
+
+    def shutdown(self):
+        self.calls.append(("shutdown",))
+
+    def terminal_info(self):
+        self.calls.append(("terminal_info",))
+        return SimpleNamespace(connected=self.connected)
+
+    def account_info(self):
+        self.calls.append(("account_info",))
+        return SimpleNamespace(server=self.server, company="HF Markets",
+                               login=12345678, balance=99999, equity=1)
+
+    def symbol_info(self, symbol):
+        self.calls.append(("symbol_info", symbol))
+        if symbol != SYMBOL:
+            return None
+        return SimpleNamespace(visible=self.symbol_visible, point=0.01,
+                               trade_tick_size=0.01, trade_stops_level=150,
+                               trade_contract_size=1, volume_min=0.01,
+                               volume_step=0.01, digits=2)
+
+    def symbol_info_tick(self, symbol):
+        self.calls.append(("symbol_info_tick", symbol))
+        return SimpleNamespace(bid=3772.10, ask=3772.25,
+                               time_msc=int(self.tick_stamp * 1000))
+
+    def copy_rates_from_pos(self, symbol, timeframe, start, count):
+        self.calls.append(("copy_rates_from_pos", symbol, timeframe, start, count))
+        assert start == 0 and count == BAR_REQUEST_COUNT
+        seconds = timeframe * 60
+        raw = []
+        for i in range(count):
+            t = int(FIXED - (count-i)*seconds + seconds/2)
+            row = {
+                "time": t,
+                "open": 3760.0 + i * 0.02,
+                "high": 3761.0 + i * 0.02,
+                "low": 3759.0 + i * 0.02,
+                "close": 3760.5 + i * 0.02,
+                "tick_volume": 120+i,
+            }
+            raw.append(row)
+        if self.candle_corruption:
+            raw[4]["high"] = 1.0
+        return raw
+
+    def order_send(self, *_args, **_kwargs):
+        raise AssertionError("Bridge must never send an MT5 order!")
+
+
+class HfmBridgeTests(unittest.TestCase):
+    def test_allowed_web_origins_are_exact_and_reject_unrelated_hosts(self):
+        self.assertTrue(is_allowed_origin(
+            "https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app"))
+        self.assertTrue(is_allowed_origin(
+            "https://market-intelligence-66foi9yxt-ashnelmuhammad-5508.vercel.app"))
+        self.assertTrue(is_allowed_origin("http://localhost:3000"))
+        self.assertFalse(is_allowed_origin(None))
+        self.assertFalse(is_allowed_origin("https://evil.example"))
+        self.assertFalse(is_allowed_origin(
+            "https://market-intelligence-evil-ashnelmuhammad-5508.vercel.app.attacker.io"))
+        self.assertFalse(is_allowed_origin(
+            "https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app.evil.com"))
+        self.assertEqual(HOST, "127.0.0.1")
+        self.assertEqual(PORT, 8765)
+
+    def test_verified_snapshot_contains_only_symbol_market_data(self):
+        mt5 = FakeMt5()
+        snap = read_snapshot(mt5, FIXED)
+        self.assertEqual(snap["status"], "LIVE")
+        self.assertTrue(snap["brokerVerified"])
+        self.assertEqual(snap["symbol"], "XAUUSDc")
+        self.assertEqual(snap["mode"], "LOCAL_READ_ONLY")
+        self.assertEqual(snap["quote"]["bid"], 3772.10)
+        self.assertEqual(snap["quote"]["ask"], 3772.25)
+        self.assertEqual(snap["specification"]["minimumStopDistancePrice"], 1.5)
+        self.assertEqual(set(snap["timeframes"]), set(TIMEFRAMES))
+        for tf in snap["timeframes"].values():
+            self.assertEqual(len(tf["bars"]), 240)
+            self.assertEqual(tf["volumeKind"], "MT5_TICK_VOLUME_NOT_TRADED_LOTS")
+            self.assertLessEqual(
+                datetime.fromisoformat(tf["bars"][-1]["time"].replace("Z", "+00:00")).timestamp()
+                + tf["intervalSeconds"], FIXED)
+        output = json.dumps(snap).lower()
+        for private in ("12345678", "99999", "balance", "login", "position",
+                        "password", "token", "equity", "order_send"):
+            self.assertNotIn(private, output)
+        self.assertFalse(any(name == "order_send" for name, *_ in mt5.calls))
+
+    def test_broker_other_than_hfm_fails_closed(self):
+        mt5 = FakeMt5()
+        mt5.server = "TotallyDifferentBroker"
+        def other():
+            return SimpleNamespace(server=mt5.server, company="Other Brokerage")
+        mt5.account_info = other
+        snap = read_snapshot(mt5, FIXED)
+        self.assertEqual(snap["status"], "BROKER_MISMATCH")
+        self.assertFalse(snap["brokerVerified"])
+        self.assertIsNone(snap["quote"])
+
+    def test_missing_symbol_is_not_guessed_or_automatically_added(self):
+        mt5 = FakeMt5()
+        mt5.symbol_visible = False
+        snap = read_snapshot(mt5, FIXED)
+        self.assertEqual(snap["status"], "SYMBOL_UNAVAILABLE")
+        self.assertIsNone(snap["quote"])
+        self.assertFalse(any(name == "symbol_select" for name, *_ in mt5.calls))
+
+    def test_old_tick_is_not_live(self):
+        mt5 = FakeMt5()
+        mt5.tick_stamp = FIXED - 120
+        snap = read_snapshot(mt5, FIXED)
+        self.assertEqual(snap["status"], "STALE")
+        self.assertGreater(snap["quote"]["tickAgeSeconds"], 15)
+
+    def test_forming_candle_excluded_and_corrupt_ohlc_fails_closed(self):
+        mt5 = FakeMt5()
+        mt5.candle_corruption = True
+        snap = read_snapshot(mt5, FIXED)
+        self.assertEqual(snap["status"], "PARTIAL")
+        self.assertEqual(snap["timeframes"], {})
+        self.assertTrue(snap["warnings"])
+
+    def test_disconnected_terminal_returns_no_quote(self):
+        mt5 = FakeMt5()
+        mt5.connected = False
+        snap = read_snapshot(mt5, FIXED)
+        self.assertEqual(snap["status"], "OFFLINE")
+        self.assertIsNone(snap["quote"])
+
+    def test_bridge_service_never_calls_trade_function(self):
+        mt5 = FakeMt5()
+        service = Mt5Service(mt5)
+        try:
+            first = service.get()
+            self.assertIn(first["status"], ("LIVE", "STALE", "PARTIAL"))
+            self.assertTrue(service.initialized)
+            self.assertFalse(any(name == "order_send" for name, *_ in mt5.calls))
+        finally:
+            mt5.shutdown()
+
+    def test_no_nan_can_escape_json_when_invalid_prices(self):
+        raw = fail_snapshot("Data tidak tersedia", FIXED)
+        self.assertIsNone(raw["quote"])
+        self.assertNotIn("NaN", json.dumps(raw, allow_nan=False))
+        self.assertTrue(math.isfinite(FIXED))
+
+
+if __name__ == "__main__":
+    unittest.main()
