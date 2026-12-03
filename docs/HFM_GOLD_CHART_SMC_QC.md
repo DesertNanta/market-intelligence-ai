@@ -69,3 +69,27 @@ Production deployment, and no broker trade execution** until owner QC.
 3. Current Draft: chart + conservative structural context + data freshness.
 
 Do not merge child branches before their parent and explicit owner QC.
+
+## Owner's exact browser QC sequence (Preview only)
+
+1. Run HFM MT5 and Windows local bridge (manual +2h offset only while
+   verified). Keep PowerShell open and confirm the browser's
+   `http://127.0.0.1:8765/v1/snapshot` reads `LIVE`.
+2. Open the **Preview corresponding to this exact commit**, log in, navigate
+   Gold, click *Hubungkan MT5 lokal*, and grant localhost permission to the
+   trusted Preview domain if prompted.
+3. Verify Bid/Ask against the **same-time** Market Watch, then click
+   M5/M15/H1/H4; note the WITA axes and EMA20/50 lines. No CSV upload.
+4. Confirm WAIT is the default when any H4/H1/M15/M5 validation fails, and
+   that BOS/CHoCH/FVG describe closed bars only (not incoming ticks).
+5. With page still open, stop Python bridge via Ctrl+C. Quote and any old
+   trade plan must stop appearing as current; after restoring bridge,
+   the data must pass fresh validation before levels can reappear.
+6. Switch tabs / suspend for over 15 seconds and return. Any retained
+   stale quote must be WAIT until a fresh snapshot is checked.
+7. Confirm there is no auto-entry button or account credentials, and no
+   private MT5 data are posted to a cloud endpoint.
+
+**Do not substitute an older READY Preview**: it may not contain the latest
+source/chart/safety changes. Where Vercel Free build quota prevents an exact
+Preview, UI QC is pending, not PASS.
