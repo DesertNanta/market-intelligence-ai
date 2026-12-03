@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, CloudOff, Database, ShieldAlert, Sparkles } from "lucide-react";
 import { PageHeading } from "@/components/workspace-shell";
 import { ManualTechnicalScreener } from "@/components/manual-technical-screener";
+import { AutoWatchlistScanner } from "@/components/auto-watchlist-scanner";
 import { loadWorkspaceData } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +12,9 @@ export default async function ScannerPage() {
   return (
     <div className="space-y-6">
       <PageHeading
-        eyebrow="LOCAL MARKET SCREENING"
+        eyebrow="EODHD WATCHLIST SCANNING"
         title="Technical Market Screener"
-        description="Bandingkan tren EMA20/EMA50, RSI14, volatilitas ATR, dan kualitas candle dari beberapa CSV asli. Tidak memerlukan feed pasar atau akun broker."
+        description="Scan otomatis hingga lima saham dari watchlist pribadi memakai EODHD tanpa CSV. Mode analisis CSV lokal tetap tersedia sebagai opsi."
       />
       {loadError && (
         <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
@@ -26,8 +27,8 @@ export default async function ScannerPage() {
             <Database size={16} className="text-cyan-300" /> Instrumen watchlist
           </h2>
           <p className="mt-2 text-sm text-slate-400">
-            {symbols.length} instrumen tersimpan secara pribadi di akunmu. File CSV
-            screener tidak otomatis ditautkan ke simbol watchlist.
+            {symbols.length} instrumen tersimpan secara pribadi di akunmu. Scanner otomatis
+            mengambil lima ticker saham BEI pertama dari daftar ini saat tombol ditekan.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {symbols.length
@@ -45,9 +46,11 @@ export default async function ScannerPage() {
             <CloudOff size={16} className="text-amber-300"/> Status layanan market
           </h2>
           <div className="mt-3 space-y-2 text-xs leading-6 text-slate-400">
-            <p>Analisis multi-CSV: <strong className="text-emerald-300">Tersedia secara lokal</strong></p>
+            <p>Scanner watchlist EODHD (maks. 5): <strong className="text-emerald-300">Satu klik, tanpa CSV</strong></p>
+            <p>Analisis multi-CSV: <strong className="text-emerald-300">Tetap tersedia secara lokal</strong></p>
             <p>Feed harga live BEI / XAUUSD: <strong className="text-amber-300">Belum tersedia</strong></p>
-            <p>AI signals, SMC/ICT dan eksekusi: <strong className="text-amber-300">Belum aktif</strong></p>
+            <p>Bias BUY/SELL/WAIT teknikal: <strong className="text-emerald-300">Tersedia dari EOD</strong></p>
+            <p>Eksekusi broker / sinyal live: <strong className="text-amber-300">Tidak tersedia</strong></p>
           </div>
           <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100">
             <ShieldAlert size={15} className="mt-0.5 shrink-0"/>
@@ -55,9 +58,10 @@ export default async function ScannerPage() {
           </p>
         </section>
       </div>
+      <AutoWatchlistScanner />
       <ManualTechnicalScreener />
       <p className="flex items-center gap-2 text-xs text-slate-500">
-        <Sparkles size={14}/> AI scorer dan trade plan akan dikembangkan setelah data provider, pengujian strategi, dan risk veto disetujui.
+        <Sparkles size={14}/> Scanner ini terbatas pada watchlist akun dan data historis. Belum mencakup seluruh saham BEI, streaming harga, fundamental, atau order otomatis.
       </p>
     </div>
   );
