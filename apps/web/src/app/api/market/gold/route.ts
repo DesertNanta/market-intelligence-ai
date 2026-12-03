@@ -5,6 +5,7 @@ import { analyzeGoldEod } from "@/lib/gold-eod-analysis";
 import { aggregateCalendarWeeks, inspectCandleQuality, toChartBars } from "@/lib/eod-chart-quality";
 import { analyzeSmcStructure } from "@/lib/smc-research";
 import { inspectEodSessionCoverage } from "@/lib/eod-session-coverage";
+import { generateConditionalEodPlan } from "@/lib/conditional-trade-plan";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,12 +21,15 @@ export async function GET() {
   try {
     // Single fixed symbol. No user-supplied provider URLs or trading actions.
     const bars = await fetchXauusdDailyCandles();
+    const quality = inspectCandleQuality(bars);
+    const tradePlan = generateConditionalEodPlan("XAUUSD", "XAUUSD", bars, quality);
     return json({
       ok: true,
       report: analyzeGoldEod(bars),
       dailyBars: toChartBars(bars, 85),
       weeklyBars: aggregateCalendarWeeks(bars).slice(-52),
-      quality: inspectCandleQuality(bars),
+      quality,
+      tradePlan,
       sessionCoverage: inspectEodSessionCoverage(bars),
       structure: analyzeSmcStructure(bars, 2),
     });
