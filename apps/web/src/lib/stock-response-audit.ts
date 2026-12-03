@@ -10,7 +10,7 @@ import type { ChartBar } from "./eod-chart-quality.ts";
 
 export type AuditCheck = {
   id: "provenance" | "candles" | "latest" | "previous_close" | "volume20"
-    | "rvol20" | "prior_range";
+    | "reference_volume20" | "rvol20" | "prior_range";
   status: "PASS" | "REVIEW" | "SKIP";
   description: string;
 };
@@ -75,6 +75,8 @@ export function auditStockResponse(report: AutomaticStockAnalysis, bars: ChartBa
   "Rata-rata volume 20 candle terakhir cocok; volume hilang tidak diisi nol.");
 
   if (bars.length < 21) {
+    add("reference_volume20", report.referenceVolume20 === null ? null : false,
+      "Rerata volume 20 sesi sebelumnya belum tersedia karena riwayat kurang dari 21 candle.");
     add("rvol20", report.relativeVolume20 === null ? null : false,
       "RVOL20 membutuhkan 20 sesi pembanding sebelum candle terakhir.");
     add("prior_range", report.previousHigh20 === null && report.previousLow20 === null
@@ -83,6 +85,8 @@ export function auditStockResponse(report: AutomaticStockAnalysis, bars: ChartBa
   } else {
     const preceding20 = bars.slice(-21, -1);
     const reference = meanVolume(preceding20);
+    add("reference_volume20", equalsNumber(report.referenceVolume20, reference),
+      "Pembanding RVOL20 cocok dengan rata-rata volume 20 sesi sebelumnya.");
     const expectedRvol = reference !== null && reference > 0 && latest.volume !== null
       ? latest.volume / reference : null;
     add("rvol20", equalsNumber(report.relativeVolume20, expectedRvol),
