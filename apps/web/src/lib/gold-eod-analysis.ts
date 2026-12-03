@@ -81,7 +81,7 @@ export function analyzeGoldEod(candles: Candle[], now: Date = new Date()): GoldE
       "EOD harian bukan streaming harga real-time, dan waktu cut-off broker/vendor dapat berbeda.",
       "Spot OTC tidak memiliki volume perdagangan global terkonsolidasi; volume tidak digunakan.",
       "Kalender ekonomi CPI/NFP/FOMC, spread broker, DXY, US10Y dan risk veto belum terintegrasi.",
-      "Tidak menerbitkan sinyal BUY/SELL, entry, stop loss atau take profit.",
+      "Setup BUY/SELL dengan entry, stop loss dan take profit berasal dari modul EOD kondisional terpisah; bukan order broker, sinyal live, atau konfirmasi makro.",
     ],
   };
 }
