@@ -2,6 +2,7 @@
 
 import { ArrowDownRight, ArrowUpRight, ShieldAlert, Target } from "lucide-react";
 import type { ConditionalTradePlan, EodTradeSetup } from "@/lib/conditional-trade-plan";
+import { SaveSignalButton } from "@/components/save-signal-button";
 
 const currency = (value: number | null, market: ConditionalTradePlan["market"]) =>
   value === null ? "–" : (market === "IDX" ? "Rp" : "$") +
@@ -133,6 +134,7 @@ export function ConditionalTradePlanPanel({ plan }: { plan: ConditionalTradePlan
           ))}
         </div>
       )}
+      <SaveSignalButton key={plan.symbol+"-"+plan.referenceDate+"-"+plan.referenceClose} plan={plan}/>
       <div className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/[.03] p-4">
         <p className="flex items-center gap-2 text-sm font-semibold text-amber-100">
           <ShieldAlert size={16}/> Wajib verifikasi sebelum eksekusi
