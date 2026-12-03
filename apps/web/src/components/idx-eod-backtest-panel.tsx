@@ -5,6 +5,8 @@ import { FlaskConical, ShieldAlert } from "lucide-react";
 import type { ChartBar } from "@/lib/eod-chart-quality";
 import { runIdxEmaBacktest, type BacktestResult, type EquityPoint } from "@/lib/idx-eod-backtest";
 import { evaluateIdxEmaHoldout, type BacktestHoldoutReview } from "@/lib/idx-backtest-holdout";
+import { assessEodBacktestReadiness, type EodBacktestProvenance } from "@/lib/idx-backtest-readiness";
+import { createReproducibleBacktestEvidence } from "@/lib/idx-backtest-evidence";
 
 const fmt = (n: number | null, d=2) => n === null ? "–"
   : n.toLocaleString("id-ID",{maximumFractionDigits:d});
@@ -43,7 +45,9 @@ function BacktestEquityTrace({ points }: { points: EquityPoint[] }) {
   );
 }
 
-export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: ChartBar[] }) {
+export function EodBacktestPanel({ symbol, bars, provenance }: {
+  symbol: string; bars: ChartBar[]; provenance: EodBacktestProvenance;
+}) {
   const [equity, setEquity] = useState("");
   const [buyFee, setBuyFee] = useState("");
   const [sellFee, setSellFee] = useState("");
@@ -51,11 +55,26 @@ export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: Chart
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [holdout, setHoldout] = useState<BacktestHoldoutReview | null>(null);
   const [error, setError] = useState("");
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [assumptions, setAssumptions] = useState<{
+    startingCapitalIDR: number; buyFeePercent: number;
+    sellFeePercent: number; slippagePercent: number;
+  } | null>(null);
+  const readiness = assessEodBacktestReadiness(bars, provenance);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setResult(null);
     setHoldout(null);
+    setAssumptions(null);
     setError("");
+    if (readiness.status === "BLOCKED") {
+      setError("Kualitas atau provenance candle belum memenuhi pemeriksaan minimum. Backtest ditolak.");
+      return;
+    }
+    if (readiness.status === "REVIEW" && !acknowledged) {
+      setError("Tinjau temuan harga historis dan centang persetujuan risiko data sebelum simulasi.");
+      return;
+    }
     if ([equity,buyFee,sellFee,slip].some(x=>x.trim().length===0)) {
       setError("Isi modal, komisi beli, komisi jual dan asumsi slippage. Biaya nol harus dimasukkan secara eksplisit.");
       return;
@@ -69,6 +88,7 @@ export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: Chart
       const review = evaluateIdxEmaHoldout(bars, costs);
       setResult(output);
       setHoldout(review);
+      setAssumptions(costs);
     } catch(e) {
       setError(e instanceof Error ? e.message : "Backtest tidak tersedia.");
     }
@@ -83,6 +103,44 @@ export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: Chart
         diketahui setelah candle tutup; transaksi simulasi dilakukan pada <strong className="text-slate-200">
         pembukaan candle berikutnya</strong>, bukan pada harga masa depan yang belum diketahui.
       </p>
+      <div className={readiness.status === "BLOCKED"
+        ? "mt-4 rounded-xl border border-rose-400/25 bg-rose-400/[.05] p-4"
+        : readiness.status === "REVIEW"
+          ? "mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[.04] p-4"
+          : "mt-4 rounded-xl border border-cyan-400/20 bg-cyan-400/[.03] p-4"}>
+        <p className="text-sm font-semibold text-slate-100">
+          Kesiapan data backtest · {readiness.status === "READY" ? "TANPA TEMUAN OTOMATIS"
+            : readiness.status === "REVIEW" ? "PERLU TINJAUAN" : "DITAHAN"}
+        </p>
+        <p className="mt-1 text-xs leading-6 text-slate-400">
+          {readiness.checkedCandles} candle diperiksa · {readiness.totalFindings} temuan.
+          Ini pemeriksaan integritas data dasar, bukan konfirmasi bahwa seluruh corporate action telah disesuaikan.
+        </p>
+        {readiness.findings.map((finding,index)=>(
+          <p key={finding.code + String(index)} className="mt-2 text-xs leading-6 text-amber-100">
+            {finding.severity === "BLOCK" ? "BLOKIR" : "REVIEW"} · {finding.date ?? "Seluruh data"} · {finding.description}
+          </p>
+        ))}
+        {readiness.findingsTruncated && (
+          <p className="mt-2 text-xs text-slate-500">
+            Hanya 16 temuan terakhir ditampilkan; jumlah total tetap dihitung.
+          </p>
+        )}
+        {readiness.status === "REVIEW" && (
+          <label className="mt-4 flex cursor-pointer items-start gap-2 text-xs leading-6 text-slate-200">
+            <input type="checkbox" checked={acknowledged}
+              onChange={event=>{setAcknowledged(event.target.checked);setResult(null);setHoldout(null);setAssumptions(null);}}
+              className="mt-1.5"/>
+            Saya memahami anomali dan risiko corporate action pada data OHLC unadjusted,
+            dan hanya menjalankan simulasi untuk riset; hasil tidak boleh dipakai sebagai validasi profit nyata.
+          </label>
+        )}
+        {readiness.status === "BLOCKED" && (
+          <p className="mt-2 text-xs font-medium text-rose-200">
+            Tidak tersedia opsi menimpa blokir integritas atau provenance data.
+          </p>
+        )}
+      </div>
       <form onSubmit={submit} className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           {label:"Modal simulasi (IDR)",value:equity,update:setEquity,placeholder:"Misal: 4500000"},
@@ -94,14 +152,17 @@ export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: Chart
             <span className="work-label">{label}</span>
             <input className="work-input mt-2" type="number" min="0" step="any" required
               value={value} placeholder={placeholder}
-              onChange={event=>{update(event.target.value);setResult(null);setHoldout(null);setError("");}}/>
+              onChange={event=>{update(event.target.value);setResult(null);setHoldout(null);setAssumptions(null);setError("");}}/>
           </label>
         ))}
         <div className="sm:col-span-2 xl:col-span-4">
-          <button className="work-button" type="submit" disabled={bars.length < 60}>
+          <button className="work-button" type="submit"
+            disabled={readiness.status === "BLOCKED" || (readiness.status === "REVIEW" && !acknowledged)}>
             <FlaskConical size={16}/> Jalankan backtest offline
           </button>
-          {bars.length < 60 && <p className="mt-2 text-xs text-amber-200">Data belum mencapai 60 candle.</p>}
+          {readiness.status === "BLOCKED" && <p className="mt-2 text-xs text-rose-200">Backtest tidak bisa dijalankan sebelum masalah data diperbaiki.</p>}
+          {readiness.status === "REVIEW" && !acknowledged &&
+            <p className="mt-2 text-xs text-amber-200">Tinjau dan setujui risiko data sebelum menjalankan simulasi.</p>}
         </div>
       </form>
       {error && <p role="alert" className="mt-3 text-sm text-rose-300">{error}</p>}
@@ -120,6 +181,37 @@ export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: Chart
               </div>
             ))}
           </div>
+          {holdout && assumptions && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 p-4">
+              <p className="max-w-xl text-xs leading-6 text-slate-400">
+                Arsipkan snapshot hasil, tanggal, asumsi biaya, temuan QC, kurva ekuitas
+                dan transaksi sebagai JSON lokal. <strong className="text-slate-200">Modal simulasi
+                yang Anda isi juga ikut terekspor.</strong> Tidak mengunggah data ke server.
+              </p>
+              <button className="work-button" type="button" onClick={() => {
+                try {
+                  const record = createReproducibleBacktestEvidence(
+                    provenance, assumptions, readiness, result, holdout,
+                  );
+                  const blob = new Blob([JSON.stringify(record, null, 2)], {
+                    type: "application/json",
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const anchor = document.createElement("a");
+                  anchor.href = url;
+                  anchor.download = "market-intelligence-backtest-" + symbol + "-" + result.lastDate + ".json";
+                  document.body.appendChild(anchor);
+                  anchor.click();
+                  anchor.remove();
+                  URL.revokeObjectURL(url);
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : "Ekspor bukti gagal.");
+                }
+              }}>
+                Ekspor bukti QC (JSON)
+              </button>
+            </div>
+          )}
           <BacktestEquityTrace points={result.equityCurve}/>
           <p className="text-xs leading-6 text-amber-100">
             Data {result.firstDate} s.d. {result.lastDate}. Posisi belum ditutup: {fmt(result.openShares,0)} saham;
