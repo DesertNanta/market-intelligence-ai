@@ -432,7 +432,7 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
           </section>
 
           <ResearchEvidencePanel report={report} structure={response.structure} confluence={response.confluence}/>
-          <EodBacktestPanel key={report.symbol} symbol={report.symbol} bars={response.backtestBars}
+          <EodBacktestPanel key={report.symbol + "-" + report.retrievedAt} symbol={report.symbol} bars={response.backtestBars}
             provenance={{ symbol: report.symbol, source: report.source, currency: report.currency,
               pricing: report.pricing, isRealtime: report.isRealtime,
               lastTradingDate: report.lastTradingDate, close: report.close }}/>
