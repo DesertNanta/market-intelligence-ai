@@ -79,6 +79,7 @@ export async function discoverIdxUniverse(
     ["market_capitalization",">",25_000_000],
     ["avgvol_200d",">",1_000_000],
     ["adjusted_close",">",50],
+    ["adjusted_close","<=",5000],
   ]));
   url.searchParams.set("sort","avgvol_200d.desc");
   url.searchParams.set("limit","25");
@@ -131,7 +132,7 @@ export async function discoverIdxUniverse(
     mode:"EODHD_SCREENER",source:"EODHD_SCREENER",
     candidates,candidateUniverseCount,providerCreditsPerDiscovery:5,
     coverageNote:candidates.length
-      ? "Pencarian saham otomatis dari EODHD Screener difilter BEI, kapitalisasi dan volume; hanya delapan saham ber-volume tinggi yang diuji (harga penutupan provider >Rp50), bukan cakupan semua saham atau hasil pasti."
+      ? "Pencarian saham otomatis dari EODHD Screener difilter BEI, kapitalisasi dan volume; hanya delapan saham ber-volume tinggi yang diuji (harga penutupan provider >Rp50 hingga Rp5.000), bukan cakupan semua saham atau hasil pasti."
       : "Screener tidak menemukan saham valid sesuai filter. Tidak ada kandidat BUY yang dibuat-buat.",
   };
 }
