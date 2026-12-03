@@ -15,9 +15,13 @@ export type GoldQuote = {
 };
 
 export class GoldFeedError extends Error {
-  constructor(readonly code: string, message: string, readonly status = 503) {
+  readonly code: string;
+  readonly status: number;
+  constructor(code: string, message: string, status = 503) {
     super(message);
     this.name = "GoldFeedError";
+    this.code = code;
+    this.status = status;
   }
 }
 
