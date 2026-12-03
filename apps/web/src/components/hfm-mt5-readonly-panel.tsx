@@ -9,6 +9,7 @@ import {
 
 import {evaluateHfmTechnicalSetup} from "@/lib/hfm-mt5-technical";
 import {HfmGoldChart} from "@/components/hfm-gold-chart";
+import {HfmGoldBacktestPanel} from "@/components/hfm-gold-backtest-panel";
 import {assessHfmGoldTradingHours} from "@/lib/hfm-gold-trading-hours";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
@@ -316,6 +317,7 @@ export function HfmMt5ReadOnlyPanel(){
                   stopLoss:technical.stopLoss,
                   takeProfit:technical.takeProfit,
                 }:undefined}/>
+              <HfmGoldBacktestPanel enabled={enabled}/>
               <div className="rounded-xl border border-white/10 p-4">
                 <p className="text-sm font-semibold text-slate-100">
                   Ketersediaan candle yang sudah selesai
