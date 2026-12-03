@@ -272,3 +272,37 @@ export async function fetchIdxDailyCandles(
   }
   return candles;
 }
+
+
+/**
+ * Fixed-symbol XAUUSD OTC spot reference, NOT gold futures or PAXG crypto.
+ * EODHD's documented XAUUSD.FOREX daily history may require an additional
+ * provider entitlement. Forex volume is intentionally discarded: there is
+ * no single consolidated spot-gold traded-share volume.
+ */
+export async function fetchXauusdDailyCandles(
+  token: string | undefined = process.env.EODHD_API_TOKEN,
+  fetcher: Fetcher = fetch,
+  today: Date = new Date(),
+): Promise<Candle[]> {
+  const key = ensureToken(token);
+  const from = new Date(today.valueOf() - 750 * 86_400_000).toISOString().slice(0, 10);
+  const to = today.toISOString().slice(0, 10);
+  const url = baseUrl("/api/eod/XAUUSD.FOREX", key);
+  url.searchParams.set("from", from);
+  url.searchParams.set("to", to);
+  url.searchParams.set("period", "d");
+  url.searchParams.set("order", "a");
+  const raw = await providerJson(url, fetcher);
+  if (!Array.isArray(raw)) {
+    throw new MarketDataError("DATA_UNUSABLE", "Riwayat emas tidak tersedia atau tidak berbentuk candle.", 502);
+  }
+  // Do NOT interpret or validate the provider's OTC FX volume as share volume.
+  const withoutVolume = raw.map(item =>
+    typeof item === "object" && item !== null ? { ...item, volume: null } : item);
+  const candles = normalizeEodhdDailyPayload(withoutVolume);
+  if (candles.some(candle => candle.epoch > Date.parse(to + "T00:00:00.000Z"))) {
+    throw new MarketDataError("DATA_UNUSABLE", "Penyedia mengirim tanggal emas di masa depan.", 502);
+  }
+  return candles;
+}
