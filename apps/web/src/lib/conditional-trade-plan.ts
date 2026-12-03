@@ -125,7 +125,7 @@ export function generateConditionalEodPlan(
   }
   if (last) {
     const currentDay = Date.parse(now.toISOString().slice(0, 10) + "T00:00:00.000Z");
-    const lastDay = Date.parse(referenceDate + "T00:00:00.000Z");
+    const lastDay = Date.parse(last.time.slice(0,10) + "T00:00:00.000Z");
     if (!Number.isFinite(lastDay) || lastDay > currentDay) veto("Timestamp candle berada di masa depan/tidak valid.");
     else if ((currentDay-lastDay)/dMs > 7) veto("Candle EOD sudah lebih dari 7 hari kalender yang lalu.");
   }
