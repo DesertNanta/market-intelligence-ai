@@ -12,6 +12,8 @@ import type { SignalOutcomeAudit } from "@/lib/signal-outcome-audit";
 import { SignalOutcomeAuditPanel } from "@/components/signal-outcome-audit-panel";
 import type { RecentSignalQuality } from "@/lib/recent-signal-quality";
 import { GoldManualReadinessPanel } from "@/components/gold-manual-readiness-panel";
+import { GoldOfficialMacroPanel } from "@/components/gold-official-macro-panel";
+import type { OfficialMacroCalendar } from "@/lib/official-macro-calendar";
 
 type Result =
   | { ok: true; report: GoldEodReport; dailyBars: ChartBar[];
@@ -67,10 +69,26 @@ function GoldCandleChart({ bars }: { bars: ChartBar[] }) {
 export function AutomaticGoldLookup() {
   const [loading, setLoading] = useState(false);
   const [state, setState] = useState<Result | null>(null);
+  const [calendar, setCalendar] = useState<OfficialMacroCalendar|null>(null);
+  const [macroError, setMacroError] = useState(false);
+  const [macroLoading, setMacroLoading] = useState(false);
   async function run() {
     if (loading) return;
     setLoading(true);
     setState(null);
+    setCalendar(null);
+    setMacroError(false);
+    setMacroLoading(true);
+    const macroRequest=fetch("/api/market/macro", {
+      method:"GET",credentials:"same-origin",cache:"no-store",
+      headers:{Accept:"application/json"},
+    }).then(async response=>{
+      if(!response.ok)throw Error("Kalender resmi tidak tersedia.");
+      const data=await response.json() as {ok:boolean;calendar?:OfficialMacroCalendar};
+      if(!data.ok||!data.calendar)throw Error("Format kalender tidak sesuai.");
+      return data.calendar;
+    }).then(setCalendar).catch(()=>setMacroError(true))
+      .finally(()=>setMacroLoading(false));
     try {
       const res = await fetch("/api/market/gold", {
         method: "GET", credentials: "same-origin", cache: "no-store",
@@ -86,6 +104,7 @@ export function AutomaticGoldLookup() {
         message: "Tidak dapat membaca data spot emas EOD dari server. Periksa jaringan." });
     } finally {
       setLoading(false);
+      await macroRequest;
     }
   }
   const result = state?.ok ? state : null;
@@ -147,7 +166,9 @@ export function AutomaticGoldLookup() {
             Data berita dan broker belum diverifikasi oleh aplikasi.
           </p>
           <ConditionalTradePlanPanel plan={result.tradePlan}/>
-          <GoldManualReadinessPanel key={result.report.retrievedAt} plan={result.tradePlan}/>
+          <GoldOfficialMacroPanel calendar={calendar} loading={macroLoading} error={macroError}/>
+          <GoldManualReadinessPanel key={result.report.retrievedAt}
+            plan={result.tradePlan} calendar={calendar}/>
           <SignalOutcomeAuditPanel audit={result.signalAudit}/>
           <GoldCandleChart bars={result.dailyBars}/>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -187,7 +208,7 @@ export function AutomaticGoldLookup() {
               <p key={i} className="mt-2 text-xs leading-6 text-slate-300">{line}</p>
             ))}
             <p className="mt-3 text-xs font-semibold text-amber-200">
-              Status validasi makro: BELUM TERSEDIA. Skenario BUY/SELL EOD di atas adalah level teknikal bersyarat, bukan lampu hijau eksekusi sebelum memeriksa CPI/NFP/FOMC, spread, sesi intraday atau live quote.
+              Kalender resmi otomatis di atas adalah pemeriksaan jadwal, bukan pengukuran dampak berita atau persetujuan order. Skenario EOD tidak menjadi sinyal live meskipun tanpa blackout.
             </p>
           </div>
         </div>

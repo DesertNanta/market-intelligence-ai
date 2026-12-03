@@ -5,9 +5,11 @@ import { ClipboardCheck, ShieldAlert, ExternalLink } from "lucide-react";
 import type { ConditionalTradePlan } from "@/lib/conditional-trade-plan";
 import {
   assessManualGoldReadiness,
+  applyOfficialMacroSafety,
   type GoldExecutionReadiness,
   type GoldMacroReview,
 } from "@/lib/gold-manual-readiness";
+import type { OfficialMacroCalendar } from "@/lib/official-macro-calendar";
 
 type Field = "bid" | "ask" | "quoteAt" | "maxSpread" | "slippage"
   | "equity" | "risk" | "ouncesPerLot" | "minimumLot" | "lotStep"
@@ -29,7 +31,7 @@ const iso = (value:string):string|null => {
 const money = (n:number|null):string =>
   n === null ? "–" : "$"+n.toLocaleString("en-US",{maximumFractionDigits:3});
 
-export function GoldManualReadinessPanel({plan}:{plan:ConditionalTradePlan}) {
+export function GoldManualReadinessPanel({plan,calendar}:{plan:ConditionalTradePlan;calendar:OfficialMacroCalendar|null}) {
   const [fields,setFields] = useState<Fields>(initial);
   const [macro,setMacro] = useState<GoldMacroReview>("UNCHECKED");
   const [result,setResult] = useState<GoldExecutionReadiness|null>(null);
@@ -39,7 +41,7 @@ export function GoldManualReadinessPanel({plan}:{plan:ConditionalTradePlan}) {
   };
   function evaluate(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setResult(assessManualGoldReadiness(plan,{
+    const manual=assessManualGoldReadiness(plan,{
       brokerBidUsd:num(fields.bid),brokerAskUsd:num(fields.ask),
       brokerQuoteTimeIso:iso(fields.quoteAt),
       maxAcceptableSpreadUsd:num(fields.maxSpread),
@@ -49,7 +51,8 @@ export function GoldManualReadinessPanel({plan}:{plan:ConditionalTradePlan}) {
       lotStep:num(fields.lotStep),macroReview:macro,
       calendarReviewedAtIso:iso(fields.calendarAt),
       eventTimeIso:macro==="EVENT_TIME_RECORDED"?iso(fields.eventAt):null,
-    }));
+    });
+    setResult(applyOfficialMacroSafety(manual,calendar));
   }
   const fieldsMeta:{field:Field;label:string;placeholder:string;date?:boolean}[]=[
     {field:"bid",label:"Bid broker XAUUSD (USD/oz)",placeholder:"Ketik harga dari broker"},
@@ -78,7 +81,8 @@ export function GoldManualReadinessPanel({plan}:{plan:ConditionalTradePlan}) {
         Rekomendasi dan Entry/SL/TP di atas <strong className="text-slate-100">sudah dihitung otomatis
         dari EODHD tanpa CSV</strong>. Bagian ini terpisah: isi snapshot bid/ask dari broker
         serta pemeriksaan kalender ekonomi secara manual bila ingin menilai batas risikonya.
-        Isian tidak disimpan ataupun dikirim ke server.
+        Isian tidak disimpan ataupun dikirim ke server. Status kalender resmi otomatis dari panel sebelumnya
+        adalah veto tambahan yang tidak dapat dilewati oleh pengakuan manual.
       </p>
       {!plan.mainSetup && (
         <p className="mt-3 rounded-xl border border-amber-400/15 p-3 text-xs leading-6 text-amber-200">
@@ -99,7 +103,8 @@ export function GoldManualReadinessPanel({plan}:{plan:ConditionalTradePlan}) {
       <p className="mt-2 text-xs leading-6 text-amber-100">
         Waktu BLS biasanya ditampilkan dalam Eastern Time, bukan WITA.
         Saat mengisi tanggal/jam di bawah, gunakan <strong>zona waktu lokal perangkat</strong>.
-        Aplikasi belum membaca kalender tersebut secara otomatis dan tidak memverifikasi isian.
+        Aplikasi membaca kalender BLS/FOMC secara terpisah dari server, tetapi isian manual
+        dan jam dari broker tetap tidak diverifikasi secara live.
       </p>
 
       <form className="mt-5 space-y-4" onSubmit={evaluate}>

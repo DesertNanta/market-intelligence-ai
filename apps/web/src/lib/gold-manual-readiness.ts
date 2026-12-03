@@ -1,4 +1,5 @@
 import type { ConditionalTradePlan } from "./conditional-trade-plan.ts";
+import type { OfficialMacroCalendar } from "./official-macro-calendar.ts";
 
 export type GoldMacroReview = "UNCHECKED" | "NO_HIGH_IMPACT_REPORTED" | "EVENT_TIME_RECORDED";
 export type GoldManualRiskInput = {
@@ -18,7 +19,7 @@ export type GoldManualRiskInput = {
 };
 
 export type GoldSafetyFinding = {
-  key: "PLAN" | "QUOTE" | "SPREAD" | "MACRO" | "EVENT" | "POSITION";
+  key: "PLAN" | "QUOTE" | "SPREAD" | "MACRO" | "EVENT" | "POSITION" | "OFFICIAL_CALENDAR";
   verdict: "BLOCK" | "WARN" | "PASS";
   explanation: string;
 };
@@ -201,4 +202,41 @@ export function assessManualGoldReadiness(
   result.clearance = issues.some(item => item.verdict === "BLOCK")
     ? "BLOCKED" : "MANUAL_REVIEW_REQUIRED";
   return result;
+}
+
+
+/**
+ * Official calendar gates manual readiness; manual self-certification can
+ * NEVER override missing, stale, or blackout official feed information.
+ * The maximum clearance remains MANUAL_REVIEW_REQUIRED (never GO).
+ */
+export function applyOfficialMacroSafety(
+  manual: GoldExecutionReadiness,
+  official: OfficialMacroCalendar | null,
+  now: Date = new Date(),
+): GoldExecutionReadiness {
+  if(!Number.isFinite(now.valueOf()))throw Error("Waktu pemeriksaan kalender tidak valid.");
+  const findings=[...manual.findings];
+  const block=(message:string)=>findings.push({
+    key:"OFFICIAL_CALENDAR",verdict:"BLOCK",explanation:message,
+  });
+  const warn=(message:string)=>findings.push({
+    key:"OFFICIAL_CALENDAR",verdict:"WARN",explanation:message,
+  });
+  const fetched=official?Date.parse(official.checkedAt):NaN;
+  if(!official||!Number.isFinite(fetched)||
+    fetched>now.valueOf()+30_000||now.valueOf()-fetched>75*MINUTE){
+    block("Kalender BLS/FOMC resmi belum berhasil diverifikasi atau telah kedaluwarsa. Tidak ada izin transaksi.");
+  }else if(official.risk==="BLACKOUT"){
+    block("BLACKOUT OTOMATIS: jadwal resmi BLS/FOMC menunjukkan peristiwa dalam jendela risiko konservatif.");
+  }else if(official.status!=="AVAILABLE"||official.risk==="UNKNOWN"){
+    block("Satu atau beberapa sumber BLS/FOMC gagal atau tidak lengkap; status berita tidak boleh dianggap aman.");
+  }else{
+    warn("Tidak ada blackout terdeteksi dari jadwal resmi yang berhasil diambil. Kalender bisa direvisi dan tidak menyampaikan besarnya surprise berita.");
+  }
+  return {
+    ...manual,
+    findings,
+    clearance: findings.some(x=>x.verdict==="BLOCK")?"BLOCKED":"MANUAL_REVIEW_REQUIRED",
+  };
 }
