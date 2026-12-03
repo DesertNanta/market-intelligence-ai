@@ -69,3 +69,21 @@ The user subsequently completed the previously pending manual tests against the 
 **QC decision:** add/remove and persistence, and second-account **read isolation** are PASS for the user-observed scenarios. A full reciprocal A ↔ B test of per-account persisted settings/changes and direct unauthorized update attempts remains **NOT TESTED**. This remains an important acceptance item before describing tenant-isolation testing as exhaustive.
 
 This addendum is documentation only. No schema migrations, Supabase DML, auth credentials, Vercel settings, market-data ingestion, or trading signals were changed.
+
+
+## Final closure — reciprocal two-account application test (2026-12-03)
+
+The user independently reported a successful second-account write test: they saved `TLKM.JK` on account B, returned to account A, and did **not** see that account-B symbol in account A. Along with the earlier A → B visibility test, this completes **bidirectional manual UI read-isolation acceptance** for the tested scenarios, plus create/save/refresh and delete behavior.
+
+Fresh metadata-only Supabase verification (no account identifiers, journal text, or private symbols fetched) found:
+- **Two distinct `user_id` owners** with `public.app_settings` data, four settings rows in total.
+- Two `personal_symbols_v1` settings rows (one per owner), one `personal_journal_v1` row, one `workspace_prefs_v1` row.
+- Current aggregate `total_watchlist_symbols` was **0 at audit time**. The earlier user-observed `TLKM.JK` write is therefore recorded as a **successful transient/manual UI test**, *not* a claim that it is still present as of the metadata audit. Test records may have been cleared after testing; the audit did not inspect actual symbol values.
+- `app_settings_owner` remains scoped to authenticated users with `USING` and `WITH CHECK` both equating `auth.uid()` with `user_id`.
+- Four approved migrations unchanged. No schema/data mutation was made during this audit.
+
+**QC verdict: CLOSED / PASS (functional acceptance)** for authenticated workspace, user-owned journal/watchlist/settings persistence, deletion, and bidirectional visual separation of the two test accounts.
+
+**Not a full security penetration test:** we have not demonstrated adversarial direct REST mutations with user B's JWT against account A's known IDs, expired-session race conditions, forged JWTs, or browser automation of two simultaneous sessions. Those remain follow-up hardening tasks. Separately, Supabase's leaked-password-protection warning is still pending.
+
+**Next development:** add client-local multi-file technical market screener based only on manually supplied, validated OHLCV. That work is independent of live market ingestion, real trading signals, database migrations or broker execution.
