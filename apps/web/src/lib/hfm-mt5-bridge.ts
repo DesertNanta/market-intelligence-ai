@@ -75,7 +75,7 @@ function validateQuote(x:unknown){
     ...(x.rawTickAt!==undefined?{rawTickAt:x.rawTickAt}:{}),
     ...(x.rawTickAgeSeconds!==undefined?{rawTickAgeSeconds:x.rawTickAgeSeconds}:{}),
     ...(offset!==undefined?{clockOffsetHours:offset as number|null}:{}),
-    ...(clockBasis!==undefined?{clockBasis}:{}),
+    ...(clockBasis!==undefined?{clockBasis:clockBasis as "RAW_MT5_TICK_TIME"|"EXPLICIT_LOCAL_OFFSET"}:{}),
   };
 }
 function validateSpec(x:unknown){
