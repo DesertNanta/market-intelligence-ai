@@ -169,7 +169,7 @@ export function HfmMt5ReadOnlyPanel(){
                 Sistem memvalidasi kembali timestamp setiap detik,
                 termasuk ketika tab kembali aktif.
               </p>}
-              {data.quote&&data.specification&&(
+              {ready&&data.quote&&data.specification&&(
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {[
                     ["Bid HFM",fmt(data.quote.bid,data.specification.digits)],
@@ -277,6 +277,34 @@ export function HfmMt5ReadOnlyPanel(){
                     </div>
                   ))}
                 </div>
+                <div className="mt-3 grid gap-3 text-xs sm:grid-cols-3">
+                  {[
+                    ["Struktur M15",technical.structure.m15?.lastEvent
+                      ?technical.structure.m15.lastEvent.kind+" "+technical.structure.m15.lastEvent.side+
+                        " ("+technical.structure.m15.lastEvent.barsAgo+" bar lalu)"
+                      :"Belum terkonfirmasi"],
+                    ["Sweep M5",technical.structure.m5?.lastSweep
+                      ?technical.structure.m5.lastSweep.side+
+                        " ("+technical.structure.m5.lastSweep.barsAgo+" bar lalu)"
+                      :"Tidak terdeteksi"],
+                    ["FVG M15",technical.structure.m15?.nearestUntouchedFvg
+                      ?technical.structure.m15.nearestUntouchedFvg.side+" "+
+                        fmt(technical.structure.m15.nearestUntouchedFvg.low)+
+                        "—"+fmt(technical.structure.m15.nearestUntouchedFvg.high)
+                      :"Tidak terdeteksi"],
+                  ].map(([label,value])=>(
+                    <div key={label} className="rounded-lg border border-white/10 p-3">
+                      <p className="text-slate-400">{label}</p>
+                      <p className="mt-1 font-semibold text-slate-100">{value}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs leading-6 text-slate-400">
+                  BOS/CHoCH dihitung dari swing dua candle kiri/kanan
+                  yang sudah terkonfirmasi; FVG hanya zona tiga candle
+                  yang belum disentuh. Definisi konservatif ini tidak
+                  otomatis berarti ada order block yang valid.
+                </p>
                 {technical.status==="TECHNICAL_SETUP"&&(
                   <div className="mt-3 rounded-lg border border-cyan-400/20 p-3">
                     <p className="text-sm font-semibold text-cyan-100">
@@ -313,7 +341,8 @@ export function HfmMt5ReadOnlyPanel(){
                   perencanaan teknikal, bukan instruksi eksekusi; periksa berita,
                   spread dan harga terkini kembali sebelum keputusan manual.
                   Jika WAIT, jangan entry berdasarkan panel ini.
-                  Belum mencakup validasi BOS/CHoCH, order block atau FVG.
+                  BOS/CHoCH dan FVG kini ditampilkan dari candle tertutup,
+                  tetapi order block dan kalender berita belum diverifikasi.
                 </p>
               </div>
               {ready&&<p className="text-xs text-cyan-100">
