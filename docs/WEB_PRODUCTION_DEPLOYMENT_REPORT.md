@@ -68,3 +68,9 @@ This report documents deployment and remaining gates; it is **not** a claim of f
 - Production deployment URL: https://vercel.com/ashnelmuhammad-5508/market-intelligence-ai/HTpdw7bRNiGBypwtsrpmB5Bexto5
 - CI test suite example: https://github.com/DesertNanta/market-intelligence-ai/actions/runs/47013596506
 - Supabase auth redirect documentation: https://supabase.com/docs/guides/auth/redirect-urls
+
+## GitHub CI production-runtime smoke addendum — 2026-12-03
+
+A new test file `apps/web/tests/workspace-runtime-smoke.mjs` launches the **actual compiled Next.js production server** in isolated GitHub Actions with intentionally fake nonworking Supabase public settings and no real credentials. It verifies HTTP 200 for the landing and login pages and HTTP redirect to `/login` for all seven private workspace routes when no session exists.
+
+**CI [SUCCESS](https://github.com/DesertNanta/market-intelligence-ai/actions/runs/47015146817)**: Web Next lint/typecheck/build PASS; 13 client-local CSV parsing and indicator mathematical tests PASS; runtime smoke reports `PASS: homepage, login, and all 7 private workspace routes deny anonymous access.` Backend CI also PASS. The production code in Vercel was deployed before this additional *test-only* GitHub commit, so this test confirms source behavior, **not** externally authenticated browsing of Vercel's SSO-protected deployment. This does not prove signed-in Auth flows, email confirmation, two-account RLS, or user-data persistence in production.
