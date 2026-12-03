@@ -1,0 +1,58 @@
+name: Export web source for a one-time Vercel preview
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/export-vercel-preview-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export-source:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Build UTF-8 file manifest from reviewed web source (no secrets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          src = Path("apps/web")
+          files = []
+          for path in sorted(src.rglob("*")):
+              if not path.is_file():
+                  continue
+              if path.name.startswith(".env") or path.name in {".DS_Store"}:
+                  continue
+              if any(part in {"node_modules", ".next", ".git", ".vercel"} for part in path.parts):
+                  continue
+              content = path.read_text(encoding="utf-8")
+              files.append({"file":path.as_posix(),"data":content,"encoding":"utf-8"})
+          if not 20 <= len(files) <= 50:
+              raise RuntimeError(f"Unexpected number of source files: {len(files)}")
+          if any("service_role" in f["file"].lower() for f in files):
+              raise RuntimeError("Disallowed secret-bearing path")
+          payload={"source_sha":os.environ["GITHUB_SHA"],"files":files}
+          Path("vercel-preview-source.json").write_text(json.dumps(payload, separators=(",",":")),encoding="utf-8")
+          print(f"Bundled {len(files)} source files without .env. No runtime credentials included.")
+          PY
+      - name: Commit package to separate preview-export branch only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B preview-export
+          git add -f vercel-preview-source.json
+          git commit -m "chore(preview): export reviewed web sources for one-time deployment"
+          git push -f origin HEAD:refs/heads/preview-export

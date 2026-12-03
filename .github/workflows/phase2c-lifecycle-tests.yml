@@ -1,0 +1,95 @@
+name: Phase 2C partition lifecycle isolated tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "infra/db-tests/phase2c_lifecycle_smoke.sql"
+      - "infra/db-tests/phase2c_candles_smoke.sql"
+      - ".github/workflows/phase2c-lifecycle-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "infra/db-tests/phase2c_lifecycle_smoke.sql"
+      - "infra/db-tests/phase2c_candles_smoke.sql"
+      - ".github/workflows/phase2c-lifecycle-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres17-lifecycle:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: market_ai_lifecycle_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ephemeral-ci-only-no-production
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d market_ai_lifecycle_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGHOST: "127.0.0.1"
+      PGPORT: "5432"
+      PGDATABASE: "market_ai_lifecycle_ci"
+      PGUSER: "postgres"
+      PGPASSWORD: "ephemeral-ci-only-no-production"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install psql if absent
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-client
+          fi
+          psql --version
+
+      - name: Guard Stage 2C.2 draft against destructive statements
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(supabase/migrations/*_phase2c_candle_partition_lifecycle.sql)
+          test "${#files[@]}" -eq 1
+          test -s "${files[0]}"
+          if grep -Ev '^[[:space:]]*--' "${files[0]}" | grep -Ein 'CREATE EXTENSION|create_hypertable|DROP TABLE|DROP SCHEMA|TRUNCATE|DELETE FROM|CREATE POLICY|SECURITY DEFINER|pg_cron|cron[.]schedule'; then
+            echo "Unsafe Stage 2C.2 DDL found."
+            exit 1
+          fi
+
+      - name: Bootstrap throwaway identity roles and previously approved baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f infra/db-tests/bootstrap.sql
+          for file in supabase/migrations/*_phase2b_*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+          for file in supabase/migrations/*_phase2c_market_candles.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+
+      - name: Prove original Phase 2C candle behavior first
+        run: psql -X -v ON_ERROR_STOP=1 -f infra/db-tests/phase2c_candles_smoke.sql
+
+      - name: Apply lifecycle DRAFT to disposable Postgres 17 ONLY
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in supabase/migrations/*_phase2c_candle_partition_lifecycle.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+
+      - name: Validate coverage, retry idempotency, access and collision safeguards
+        run: psql -X -v ON_ERROR_STOP=1 -f infra/db-tests/phase2c_lifecycle_smoke.sql
