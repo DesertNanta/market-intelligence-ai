@@ -66,6 +66,42 @@ This manual evidence closes only the BBCA authenticated lookup/rendering gate, n
 
 **Release decision:** The authenticated three-ticker UI + *internal-consistency* gate is now **PASS**. The *independent data/coverage* gate is still **OPEN**; do not merge PR #2 to production on the screenshots alone.
 
+## Final three-ticker close/volume benchmark (supersedes earlier partial gates)
+
+**2026-12-03, owner-provided screenshots 1–3 BBCA, 4–6 BBRI, 7–9 TLKM.** All three show last exchange session 2026-12-02; authenticated EODHD response, chart, indicators and the complete eight-check internal consistency audit.
+
+| Input/output | BBCA | BBRI | TLKM |
+| --- | ---: | ---: | ---: |
+| EOD date | 2026-12-02 | 2026-12-02 | 2026-12-02 |
+| EOD close (IDR) | 6,175 | 3,100 | 2,070 |
+| Close change | +1.65% | -0.64% | -4.17% |
+| Latest traded shares | 188,730,100 | 233,606,100 | 244,996,100 |
+| Previous 20-session average traded shares | 197,033,675.75 | 239,951,065 | 173,922,615 |
+| Recomputed RVOL20 | 0.957857 (display 0.96×) | 0.973557 (display 0.97×) | 1.408650 (display 1.41×) |
+| Close vs **preceding** 20-session range | ABOVE, high 6,150 / low 4,830 | WITHIN, high 3,200 / low 2,650 | WITHIN, high 2,250 / low 1,860 |
+| Historical candles used | 239 | 238 | 239 |
+| Audit result | 8/8 PASS | 8/8 PASS | 8/8 PASS |
+
+**Independent authoritative verification — PASS for exact latest close and traded-share volume across all three.**
+
+The **Bursa Efek Indonesia (BEI/IDX)** home page's Saham Teraktif (active equities) table, accessed 3 December 2026, lists exactly these closing prices and volumes for BBCA, BBRI and TLKM:
+- BEI: https://block.idx.id/id
+- BBRI issuer investor relations, updated **2 December 2026 16:14 WIB**: IDR 3,100, -0.64%, **233,606,100** shares; https://www.ir-bri.com/investment_calculator.html
+- Twelve Data independent market listings display exact BBCA **188,730,100**, BBRI **233,606,100**, TLKM **244,996,100** on 2 December 2026, though some displayed OHLC prices are abbreviated: https://twelvedata.com/markets/655306/stock/idx/bbca/historical-data ; https://twelvedata.com/markets/109422/stock/idx/bbri/historical-data ; https://twelvedata.com/markets/218239/stock/idx/tlkm/historical-data
+- **Vendor reconciliation footnote:** stockanalysis.com quotes different traded-share volumes for BBRI (**233,621,900**) and TLKM (**245,150,600**) on the same date. The app matches **BEI + issuer + Twelve Data**, not these alternative values. Do not describe all providers as agreeing.
+
+**Internal mathematics checked by separate arithmetic**: last volume / prior 20 average matches the displayed rounded RVOL20 on each screenshot. The original 8/8 browser PASS means the same downloaded EODHD candles agree with server-calculated values; this is distinct from external validation.
+
+**Calendar note (not an automatic failure)**: all screenshots show nine date intervals **greater than 3× the median day-to-day interval**. Source inspection of `apps/web/src/lib/manual-screener.ts` confirms this check is on **calendar timestamps**, without excluding weekends/official exchange holidays, so the count **cannot** be interpreted as nine missing trading sessions. Official IDX trading calendar 2026 lists numerous non-trading holidays (see announcement Peng-00171/BEI.POP/09-2025, https://www.idxcarbon.co.id/document/share/158/0a901391-a0ad-4ca5-930e-2788cb7eb27f). Without the list of individual gap dates and a full provider-session reconciliation, don't conclude they are all accounted for.
+
+**Remaining non-blocking descriptive limitations to keep visible:** provider EOD values are not intraday live quotes; 20-session high/low and 20 individual historical volumes have **not** been independently recalculated from another licensed session-by-session data feed; latest daily open/high/low is not fully shown numerically in the screenshots (daily close and volume are proven); unadjusted data can be affected by corporate actions, including dividends. No trade-entry signals or broker actions were validated.
+
+**QC verdict by category:**
+- Authenticated real-provider retrieval, last EOD date, three ticker identities and client rendering: **PASS**.
+- Server/browser maths for 8 checks and external latest close + volume (exact matched IDX): **PASS**.
+- External full OHLC/20-session-series reconciliation and holiday-by-holiday gap inspection: **NOT COMPLETE**, documented limits; not evidence of a confirmed price error.
+- Production release: **not authorized by this QC report**; PR #2 remains Draft pending explicit owner release approval.
+
 ## Updated secret/deployment observation
 
 - Following the owner's change on 2026-12-03, Vercel environment **metadata only** confirms `EODHD_API_TOKEN` targets both **Production and Preview**. The owner redeployed commit `a0835fd` successfully; Vercel Preview was READY. No secret values were inspected or logged.
@@ -81,8 +117,8 @@ This manual evidence closes only the BBCA authenticated lookup/rendering gate, n
 
 1. **DONE**: Owner enabled `EODHD_API_TOKEN` for Vercel **Preview** safely through its Secret UI and redeployed. Never reveal the token in chat, GitHub, client files, logs, or screenshots. Preview lookups count against provider quota.
 2. **DONE for all three tickers:** BBCA, BBRI and TLKM authenticated preview screenshots each show `KONSISTEN`, with all **8** current internal checks PASS. They verify integrated rendering and mathematical consistency, not independent provider accuracy.
-3. **OPEN:** Capture the last trading **date**, latest unadjusted OHLC, raw volume and preceding-20-session volume denominator at the top/indicator sections for BBRI and TLKM (and raw BBCA volume). Compare aligned date/unit values with an **independent authorized market source**, accounting for corporate actions. A mathematical internal PASS is insufficient.
-4. **OPEN:** Verify the preview's prior-20-session high/low and RVOL20 manually for at least one asset, using 21 consecutive **trading session** candles, excluding the most recent from the comparison range; review all 9 gap notices against the trading calendar.
+3. **DONE for latest close and volume on all three:** Owner provided full panels and BEI displayed exact matching latest price/volume for 2026-12-02. **PARTIAL for full OHLC and previous 20 individual trading sessions**; keep caution for unadjusted corporate actions.
+4. **PARTIAL:** All three RVOL20 ratios are manually recomputed from the displayed numerator and 20-session denominator and match rounding. The 20 *individual* previous sessions and high/low have not been independently cross-checked; nine calendar-gap notices cannot on their own prove missing trading days.
 5. Do not merge/ship while the preview entitlement gate or independent source validation remains pending.
 
 No database migrations, broker connections, automatic scheduling, or paid subscriptions were performed. The only Vercel environment change was the owner's explicit addition of Preview to the existing production EODHD secret; the production token value was not changed.
