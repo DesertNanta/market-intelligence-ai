@@ -1,0 +1,91 @@
+name: Phase 2C.5 signed monitoring preview (OFFLINE ONLY)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/app/monitoring/attested_preview.py"
+      - "apps/api/tests/test_attested_preview.py"
+      - ".github/workflows/phase2c5-attestation-tests.yml"
+      - "infra/db-tests/fixtures/phase2c4_*.txt"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/api/app/monitoring/attested_preview.py"
+      - "apps/api/tests/test_attested_preview.py"
+      - ".github/workflows/phase2c5-attestation-tests.yml"
+      - "infra/db-tests/fixtures/phase2c4_*.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-attestation-and-previews:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install API test dependencies
+        working-directory: apps/api
+        run: python -m pip install -e ".[dev]"
+      - name: Lint and test signed-report monitoring
+        working-directory: apps/api
+        run: |
+          ruff check app/monitoring tests/test_attested_preview.py
+          pytest -q tests/test_attested_preview.py
+      - name: Generate a throwaway HMAC key (not a Supabase key)
+        shell: bash
+        run: |
+          python -c 'import base64, os, secrets; key=base64.b64encode(secrets.token_bytes(32)).decode(); open(os.environ["GITHUB_ENV"],"a",encoding="utf-8").write("P2C5_REPORT_HMAC_KEY_B64="+key+"\n")'
+      - name: Offline signed HEALTHY email preview
+        shell: bash
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          python -m app.monitoring.attested_preview attest \
+            --report ../../infra/db-tests/fixtures/phase2c4_healthy_dec2026.txt \
+            --as-of 2026-12-03T00:00:00Z \
+            --observed-at 2026-12-03T01:00:00Z \
+            --output signed_healthy.json
+          python -m app.monitoring.attested_preview preview \
+            --report ../../infra/db-tests/fixtures/phase2c4_healthy_dec2026.txt \
+            --attestation signed_healthy.json --channel email \
+            --checked-at 2026-12-03T01:04:00Z > preview_email.json
+          python -c 'import json; r=json.load(open("preview_email.json")); assert r["status"]=="HEALTHY"; assert r["source_verified"] is True; assert r["notification_preview"]["send_enabled"] is False; print("Verified offline email preview; zero deliveries")'
+      - name: Offline signed WARNING Telegram preview (no transport)
+        shell: bash
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          python -m app.monitoring.attested_preview attest \
+            --report ../../infra/db-tests/fixtures/phase2c4_warning_mar2027.txt \
+            --as-of 2027-03-10T00:00:00Z \
+            --observed-at 2027-03-10T00:05:00Z \
+            --output signed_warning.json
+          set +e
+          python -m app.monitoring.attested_preview preview \
+            --report ../../infra/db-tests/fixtures/phase2c4_warning_mar2027.txt \
+            --attestation signed_warning.json --channel telegram \
+            --checked-at 2027-03-10T00:06:00Z > preview_telegram.json
+          rc=$?
+          set -e
+          test "$rc" -eq 2
+          python -c 'import json; r=json.load(open("preview_telegram.json")); assert r["status"]=="WARNING"; assert r["source_verified"] is True; assert r["notification_preview"]["send_enabled"] is False; print("Verified offline Telegram preview; zero deliveries")'
+      - name: Tampered report fails closed
+        shell: bash
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          cp ../../infra/db-tests/fixtures/phase2c4_healthy_dec2026.txt tampered.txt
+          printf 'tampered\n' >> tampered.txt
+          set +e
+          python -m app.monitoring.attested_preview preview \
+            --report tampered.txt --attestation signed_healthy.json \
+            --channel email --checked-at 2026-12-03T01:04:00Z > preview_unverified.json
+          rc=$?
+          set -e
+          test "$rc" -eq 2
+          python -c 'import json; r=json.load(open("preview_unverified.json")); assert r["status"]=="UNKNOWN"; assert r["source_verified"] is False; assert r["notification_preview"]["send_enabled"] is False; print("Tampered report rejected before health assessment")'
