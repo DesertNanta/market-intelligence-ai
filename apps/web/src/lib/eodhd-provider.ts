@@ -13,21 +13,24 @@ export type StockCandidate = {
   currency: "IDR";
 };
 
+export type MarketErrorCode =
+  | "INVALID_QUERY"
+  | "PROVIDER_NOT_CONFIGURED"
+  | "PROVIDER_UNAVAILABLE"
+  | "PROVIDER_QUOTA"
+  | "SYMBOL_NOT_FOUND"
+  | "DATA_UNUSABLE"
+  | "AMBIGUOUS_NAME";
+
 export class MarketDataError extends Error {
-  constructor(
-    public readonly code:
-      | "INVALID_QUERY"
-      | "PROVIDER_NOT_CONFIGURED"
-      | "PROVIDER_UNAVAILABLE"
-      | "PROVIDER_QUOTA"
-      | "SYMBOL_NOT_FOUND"
-      | "DATA_UNUSABLE"
-      | "AMBIGUOUS_NAME",
-    message: string,
-    public readonly status: number,
-  ) {
+  readonly code: MarketErrorCode;
+  readonly status: number;
+
+  constructor(code: MarketErrorCode, message: string, status: number) {
     super(message);
     this.name = "MarketDataError";
+    this.code = code;
+    this.status = status;
   }
 }
 
