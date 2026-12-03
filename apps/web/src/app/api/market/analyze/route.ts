@@ -5,6 +5,7 @@ import {
   searchIdxStocks, type StockCandidate,
 } from "@/lib/eodhd-provider";
 import { analyzeIdxEod } from "@/lib/automatic-stock-analysis";
+import { aggregateCalendarWeeks, inspectCandleQuality, toChartBars } from "@/lib/eod-chart-quality";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,13 +74,14 @@ export async function GET(req: NextRequest) {
     // Prices are retrieved only from EODHD on the server after authentication.
     const candles = await fetchIdxDailyCandles(symbol);
     const report = analyzeIdxEod(symbol, displayName, candles);
+    const quality = inspectCandleQuality(candles);
+    const weekly = aggregateCalendarWeeks(candles);
     return json({
       ok: true,
       report,
-      chart: candles.slice(-70).map((row) => ({
-        date: row.time.slice(0, 10),
-        close: row.close,
-      })),
+      dailyBars: toChartBars(candles, 85),
+      weeklyBars: weekly.slice(-52),
+      quality,
     });
   } catch (e) {
     if (e instanceof MarketDataError) {
