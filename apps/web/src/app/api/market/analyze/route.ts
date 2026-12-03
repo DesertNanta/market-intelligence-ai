@@ -81,6 +81,7 @@ export async function GET(req: NextRequest) {
     const quality = inspectCandleQuality(candles);
     const sessionCoverage = inspectEodSessionCoverage(candles);
     const structure = analyzeSmcStructure(candles, 2);
+    const confluence = evaluateResearchConfluence(report, structure, quality, sessionCoverage);
     const tradePlan = generateConditionalEodPlan("IDX", symbol, candles, quality);
     const weekly = aggregateCalendarWeeks(candles);
     return json({
