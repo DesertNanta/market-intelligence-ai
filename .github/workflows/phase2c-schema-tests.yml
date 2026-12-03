@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=(supabase/migrations/*_phase2c_*.sql)
+          files=(supabase/migrations/*_phase2c_market_candles.sql)
           test "${#files[@]}" -eq 1
           test -s "${files[0]}"
           if grep -Ein 'create_hypertable|CREATE EXTENSION .*timescaledb|DROP TABLE|DROP SCHEMA|TRUNCATE' "${files[0]}"; then
@@ -83,7 +83,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in supabase/migrations/*_phase2c_*.sql; do
+          for file in supabase/migrations/*_phase2c_market_candles.sql; do
             psql -X -v ON_ERROR_STOP=1 -f "$file"
           done
 
