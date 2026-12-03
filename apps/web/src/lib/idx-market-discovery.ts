@@ -17,12 +17,12 @@ export type DiscoveryUniverse={
   providerCreditsPerDiscovery:number;
 };
 const defaultUniverse=[
-  ["BBCA","Bank Central Asia"],["BBRI","Bank Rakyat Indonesia"],
-  ["BMRI","Bank Mandiri"],["BBNI","Bank Negara Indonesia"],
-  ["TLKM","Telkom Indonesia"],["ASII","Astra International"],
-  ["ICBP","Indofood CBP"],["INDF","Indofood Sukses Makmur"],
-  ["UNTR","United Tractors"],["AMRT","Sumber Alfaria Trijaya"],
-  ["KLBF","Kalbe Farma"],["ANTM","Aneka Tambang"],
+  ["BBCA","Bank Central Asia"],["TLKM","Telkom Indonesia"],
+  ["ASII","Astra International"],["ANTM","Aneka Tambang"],
+  ["ICBP","Indofood CBP"],["AMRT","Sumber Alfaria Trijaya"],
+  ["BBRI","Bank Rakyat Indonesia"],["UNTR","United Tractors"],
+  ["KLBF","Kalbe Farma"],["BMRI","Bank Mandiri"],
+  ["INDF","Indofood Sukses Makmur"],["BBNI","Bank Negara Indonesia"],
 ] as const;
 const ticker=/^[A-Z0-9]{2,7}$/;
 const limit=8;
@@ -76,11 +76,12 @@ export async function discoverIdxUniverse(
   url.searchParams.set("fmt","json");
   url.searchParams.set("filters",JSON.stringify([
     ["exchange","=","jk"],
-    ["market_capitalization",">",150_000_000],
+    ["market_capitalization",">",25_000_000],
     ["avgvol_200d",">",1_000_000],
+    ["adjusted_close",">",50],
   ]));
-  url.searchParams.set("sort","market_capitalization.desc");
-  url.searchParams.set("limit","20");
+  url.searchParams.set("sort","avgvol_200d.desc");
+  url.searchParams.set("limit","25");
   let response:Response;
   try{
     response=await fetcher(url.toString(),{
@@ -130,7 +131,7 @@ export async function discoverIdxUniverse(
     mode:"EODHD_SCREENER",source:"EODHD_SCREENER",
     candidates,candidateUniverseCount,providerCreditsPerDiscovery:5,
     coverageNote:candidates.length
-      ? "Pencarian saham otomatis dari EODHD Screener difilter BEI, kapitalisasi dan volume; hanya 8 kandidat terbesar yang diuji teknikal, bukan cakupan semua saham atau hasil pasti."
+      ? "Pencarian saham otomatis dari EODHD Screener difilter BEI, kapitalisasi dan volume; hanya delapan saham ber-volume tinggi yang diuji (harga penutupan provider >Rp50), bukan cakupan semua saham atau hasil pasti."
       : "Screener tidak menemukan saham valid sesuai filter. Tidak ada kandidat BUY yang dibuat-buat.",
   };
 }

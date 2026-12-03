@@ -78,7 +78,7 @@ export function AutomaticBuyDiscovery() {
           <p className="mt-3 text-xs leading-6 text-slate-400">
             {report.coverageNote} Terakhir dihitung: {new Date(report.generatedAt).toLocaleString("id-ID")}.
             Pencarian provider menggunakan {report.providerCreditsPerDiscovery} kredit Screener
-            dan hingga {report.priceHistoryRequests} permintaan histori EOD.
+            hingga {report.priceHistoryRequests} permintaan histori EOD, serta {report.fundamentalRequests} permintaan fundamental (API terpisah).
             Jika cache 30 menit masih berlaku, tombol perbarui mengembalikan snapshot yang sama.
           </p>
           {report.topBuys.length===0?(
@@ -86,7 +86,7 @@ export function AutomaticBuyDiscovery() {
               <p className="font-semibold text-amber-100">Saat ini tidak ada saham yang lolos seluruh filter BUY.</p>
               <p className="mt-2 text-sm leading-6 text-slate-400">
                 Ini adalah hasil WAIT untuk sampel yang diuji, bukan bukti seluruh pasar sedang bearish.
-                Aplikasi tidak akan mengarang rekomendasi ketika tren/likuiditas tidak mendukung.
+                Aplikasi tidak akan mengarang rekomendasi ketika tren, likuiditas, atau data fundamental tidak mendukung. Bila paket Fundamental API belum aktif, tidak ada saham yang dilabeli lolos fundamental.
               </p>
             </div>
           ):(
@@ -125,6 +125,19 @@ export function AutomaticBuyDiscovery() {
                           <p className="mt-1 font-semibold text-slate-100">{value}</p>
                         </div>
                       ))}
+                    </div>
+                    <div className="mt-3 rounded-lg border border-cyan-400/20 bg-cyan-400/[.035] p-3">
+                      <p className="text-xs font-semibold text-cyan-100">
+                        Fundamental EODHD: {item.fundamentals?.status??"BELUM DIVERIFIKASI"}
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-slate-300">
+                        ROE {item.fundamentals?.roePercent?.toFixed(1)??"–"}% ·
+                        Margin bersih {item.fundamentals?.netMarginPercent?.toFixed(1)??"–"}% ·
+                        P/E {item.fundamentals?.peTrailing?.toFixed(1)??"–"}× ·
+                        EPS {item.fundamentals?.epsIDR?.toFixed(2)??"–"} ·
+                        Pertumbuhan laba tahunan {item.fundamentals?.annualNetIncomeGrowthPercent?.toFixed(1)??"–"}%
+                        (laporan {item.fundamentals?.financialYear??"–"}).
+                      </p>
                     </div>
                     <p className="mt-3 text-xs leading-5 text-slate-400">
                       EOD {p.lastTradingDate} · Jarak entry {item.entryDistancePercent?.toFixed(2)??"–"}% · Jarak SL {item.stopDistancePercent?.toFixed(2)??"–"}% · QC {p.recentQuality} ·
@@ -172,8 +185,9 @@ export function AutomaticBuyDiscovery() {
             <div className="mt-3 space-y-2">
               {report.candidates.map(item=>(
                 <p key={item.symbol} className="text-xs leading-6 text-slate-400">
-                  {item.symbol} · {item.eligibleBuy?"BUY bersyarat, skor "+item.score:
-                    "WAIT / tidak lolos: "+item.eligibilityReasons.join("; ")}
+                  {item.symbol} · Fundamental: {item.fundamentals?.status??"BELUM DIPERIKSA"} · {item.eligibleBuy
+                    ?"BUY bersyarat (teknikal + fundamental), skor "+item.score
+                    :"WAIT / tidak lolos: "+item.eligibilityReasons.join("; ")}
                 </p>
               ))}
               {report.errors.map(item=>(

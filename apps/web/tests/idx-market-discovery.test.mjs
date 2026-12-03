@@ -58,9 +58,10 @@ test("automatic discovery asks only fixed EODHD origin and authenticates using s
   assert.equal(u.pathname,"/api/screener");
   assert.equal(u.searchParams.get("api_token"),"secret-test-key");
   assert.deepEqual(JSON.parse(u.searchParams.get("filters")),
-    [["exchange","=","jk"],["market_capitalization",">",150000000],
-    ["avgvol_200d",">",1000000]]);
-  assert.equal(u.searchParams.get("limit"),"20");
+    [["exchange","=","jk"],["market_capitalization",">",25000000],
+    ["avgvol_200d",">",1000000],["adjusted_close",">",50]]);
+  assert.equal(u.searchParams.get("limit"),"25");
+  assert.equal(u.searchParams.get("sort"),"avgvol_200d.desc");
   assert.equal(calls[0].options.redirect,"error");
 });
 
@@ -182,4 +183,14 @@ test("sector concentration cap is two when provider supplies reliable labels",()
   assert.deepEqual(selectIdxBuyCandidates(all).map(x=>x.symbol),
     ["BANKA","BANKB","TELCO","MINER"]);
   assert.equal(selectIdxBuyCandidates(all,2).length,2);
+});
+
+test("real market price screen accepts above Rp50, not equal to Rp50",()=>{
+  const over=fixture(0.6,120,52);
+  const ref=rankIdxCandidate(candidate(),over,now);
+  assert.ok(!ref.eligibilityReasons.some(reason=>reason.includes("Harga harus di atas Rp50")));
+  const lower=fixture(.02,120,45);
+  const atOrBelow=rankIdxCandidate(candidate(),lower,now);
+  assert.equal(atOrBelow.eligibleBuy,false);
+  assert.ok(atOrBelow.eligibilityReasons.some(reason=>reason.includes("Harga harus di atas Rp50")));
 });

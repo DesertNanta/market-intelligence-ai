@@ -1,5 +1,6 @@
 import type { Candle } from "./market-csv.ts";
 import type { DiscoveryCandidate } from "./idx-market-discovery.ts";
+import type { IdxFundamentalEvaluation } from "./idx-fundamentals.ts";
 import {
   summarizeIdxWatchlistCandle,type WatchlistAutoScanSummary,
 } from "./watchlist-auto-scanner.ts";
@@ -11,6 +12,7 @@ export type RankedIdxCandidate={
   sector:string|null;
   score:number;
   eligibleBuy:boolean;
+  fundamentals:IdxFundamentalEvaluation|null;
   eligibilityReasons:string[];
   selectionNotes:string[];
   estimated20DayTurnoverIdr:number|null;
@@ -48,7 +50,7 @@ export function rankIdxCandidate(
     reasons.push("Volume rata-rata 20 sesi di bawah 500 ribu saham atau belum tersedia.");
   if(turnover===null||turnover<1_000_000_000)
     reasons.push("Perkiraan nilai transaksi 20 sesi kurang dari Rp1 miliar/hari.");
-  if(summary.close<100)reasons.push("Harga di bawah Rp100 dikecualikan pada filter ini.");
+  if(summary.close<=50)reasons.push("Harga harus di atas Rp50 (bukan sama dengan Rp50).");
   if(summary.rsi14===null||summary.rsi14<45||summary.rsi14>72)
     reasons.push("RSI14 tidak berada di rentang kerja 45–72.");
   if(summary.relativeVolume20===null||summary.relativeVolume20<0.70)
@@ -83,7 +85,7 @@ export function rankIdxCandidate(
   return {
     symbol:candidate.symbol,name:candidate.name,
     sector:candidate.sector??null,marketCapUsd:candidate.marketCapUsd,
-    score,eligibleBuy,eligibilityReasons:reasons,selectionNotes,
+    score,eligibleBuy,fundamentals:null,eligibilityReasons:reasons,selectionNotes,
     estimated20DayTurnoverIdr:turnover,
     entryDistancePercent:entryDistance,stopDistancePercent:stopDistance,
     summary,

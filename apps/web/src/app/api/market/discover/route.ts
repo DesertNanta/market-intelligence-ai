@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchIdxDailyCandles,MarketDataError } from "@/lib/eodhd-provider";
+import {fetchIdxFundamentals,evaluateIdxFundamentals,unavailableIdxFundamentals} from "@/lib/idx-fundamentals";
 import {
   discoverIdxUniverse,type DiscoveryUniverse,
 } from "@/lib/idx-market-discovery";
@@ -12,17 +13,18 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"} as const;
 const json=(x:unknown,status=200)=>NextResponse.json(x,{status,headers});
-const cacheKey="idx_auto_recommendations_v1";
+const cacheKey="idx_auto_recommendations_v2_fundamentals";
 const cacheTtlMs=30*60_000;
 type CandidateError={symbol:string;code:string;message:string};
 export type AutomaticIdxDiscoveryResponse={
-  version:"IDX_AUTODISCOVERY_V1";
+  version:"IDX_AUTODISCOVERY_V2";
   generatedAt:string;
   mode:DiscoveryUniverse["mode"];
   coverageNote:string;
   source:DiscoveryUniverse["source"];
   providerCreditsPerDiscovery:number;
   priceHistoryRequests:number;
+  fundamentalRequests:number;
   candidateUniverseCount:number;
   testedCount:number;
   candidates:RankedIdxCandidate[];
@@ -34,7 +36,7 @@ function parseCached(value:unknown,now:number):AutomaticIdxDiscoveryResponse|nul
   if(!value||typeof value!=="object"||Array.isArray(value))return null;
   const v=value as Partial<AutomaticIdxDiscoveryResponse>;
   const timestamp=typeof v.generatedAt==="string"?Date.parse(v.generatedAt):NaN;
-  if(v.version!=="IDX_AUTODISCOVERY_V1"||!Number.isFinite(timestamp)
+  if(v.version!=="IDX_AUTODISCOVERY_V2"||!Number.isFinite(timestamp)
     ||timestamp>now||now-timestamp>=cacheTtlMs
     ||!Array.isArray(v.candidates)||!Array.isArray(v.topBuys)
     ||v.candidates.length>8||v.topBuys.length>5||!Array.isArray(v.errors)
@@ -90,18 +92,52 @@ export async function GET(){
       }
       if(errors.some(e=>e.code==="PROVIDER_QUOTA"))break;
     }
+    let fundamentalRequests=0;
+    // A price/volume BUY candidate is NOT published as fundamental-qualified
+    // before real, positive financial statements have been checked.
+    for(const item of rows.filter(row=>row.eligibleBuy)){
+      try{
+        fundamentalRequests++;
+        const financials=await fetchIdxFundamentals(item.symbol);
+        item.fundamentals=evaluateIdxFundamentals(financials,now);
+      }catch(error){
+        const description=error instanceof MarketDataError
+          ?error.message:"Fundamental dari vendor tidak dapat diverifikasi.";
+        item.fundamentals=unavailableIdxFundamentals(description);
+        if(error instanceof MarketDataError&&error.code==="PROVIDER_QUOTA"){
+          // Don't silently use older saved fundamentals after a quota failure.
+          item.eligibleBuy=false;
+          item.eligibilityReasons.push("Fundamental tidak tersedia karena kuota provider.");
+          break;
+        }
+      }
+      if(item.fundamentals.status!=="PASS"){
+        item.eligibleBuy=false;
+        item.eligibilityReasons.push(...item.fundamentals.reasons);
+      }
+    }
+    // Any unverified name remains excluded from the final BUY shortlist.
+    for(const item of rows){
+      if(item.eligibleBuy&&item.fundamentals?.status!=="PASS"){
+        item.eligibleBuy=false;
+        item.fundamentals=unavailableIdxFundamentals("Fundamental belum dapat diverifikasi.");
+        item.eligibilityReasons.push("Fundamental wajib ada sebelum menjadi kandidat BUY.");
+      }
+    }
     const topBuys=selectIdxBuyCandidates(rows);
     const response:AutomaticIdxDiscoveryResponse={
-      version:"IDX_AUTODISCOVERY_V1",generatedAt:now.toISOString(),
+      version:"IDX_AUTODISCOVERY_V2",generatedAt:now.toISOString(),
       mode:universe.mode,source:universe.source,coverageNote:universe.coverageNote,
       providerCreditsPerDiscovery:universe.providerCreditsPerDiscovery,
-      priceHistoryRequests,
+      priceHistoryRequests,fundamentalRequests,
       candidateUniverseCount:universe.candidateUniverseCount,
       testedCount:rows.length,
       candidates:rows,topBuys,errors,
       notes:[
         "Kandidat BUY adalah hasil prioritas teknikal EOD bersyarat, BUKAN instruksi langsung membeli atau probabilitas keuntungan.",
         "Skor 0–100 adalah heuristik pemeringkatan lokal dari EMA/RSI/volume/liquiditas dan tidak dilatih dengan hasil transaksi.",
+        "Screener memfilter penutupan di atas Rp50 dan aktivitas volume, kemudian semua kandidat final harus lolos dua tahun laba, ROE, EPS, margin dan P/E dari API fundamental asli.",
+        "Laba dan valuasi dinilai heuristik dengan laporan tahunan; tidak setara riset mendalam, koreksi corporate action dan rekomendasi finansial personal.",
         "Pencarian awal mengambil maksimal 8 saham dan menampilkan sampai 5 kandidat. Ini bukan pemeriksaan seluruh saham BEI.",
         "Chart pihak ketiga memiliki sumber dan latensi terpisah dari EODHD; harga dapat berbeda.",
         "Jika tidak ada saham yang memenuhi semua syarat, daftar kosong adalah hasil yang benar (WAIT pasar sampel).",
