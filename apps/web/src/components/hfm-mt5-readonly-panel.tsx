@@ -8,6 +8,7 @@ import {
 } from "@/lib/hfm-mt5-bridge";
 
 import {evaluateHfmTechnicalSetup} from "@/lib/hfm-mt5-technical";
+import {HfmGoldChart} from "@/components/hfm-gold-chart";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
 const fmt=(n:number,digits=2)=>n.toLocaleString("en-US",{
@@ -19,6 +20,7 @@ export function HfmMt5ReadOnlyPanel(){
   const [assessment,setAssessment]=useState<HfmBridgeAssessment|null>(null);
   const [error,setError]=useState("");
   const [lastPoll,setLastPoll]=useState<string|null>(null);
+  const [nowMs,setNowMs]=useState(0);
   useEffect(()=>{
     const timer=window.setTimeout(()=>{
       try{if(localStorage.getItem(CONSENT_KEY)==="yes")setEnabled(true);}
@@ -26,6 +28,18 @@ export function HfmMt5ReadOnlyPanel(){
     },0);
     return ()=>window.clearTimeout(timer);
   },[]);
+  useEffect(()=>{
+    if(!enabled)return;
+    const clock=window.setInterval(()=>setNowMs(Date.now()),1000);
+    const sync=()=>setNowMs(Date.now());
+    document.addEventListener("visibilitychange",sync);
+    window.addEventListener("focus",sync);
+    return ()=>{
+      window.clearInterval(clock);
+      document.removeEventListener("visibilitychange",sync);
+      window.removeEventListener("focus",sync);
+    };
+  },[enabled]);
   useEffect(()=>{
     if(!enabled)return;
     let alive=true,active=false;
@@ -56,7 +70,14 @@ export function HfmMt5ReadOnlyPanel(){
     };
     void refresh();
     const timer=window.setInterval(()=>{void refresh();},5000);
-    return ()=>{alive=false;window.clearInterval(timer);};
+    const whenVisible=()=>{if(document.visibilityState==="visible")void refresh();};
+    document.addEventListener("visibilitychange",whenVisible);
+    window.addEventListener("focus",whenVisible);
+    return ()=>{
+      alive=false;window.clearInterval(timer);
+      document.removeEventListener("visibilitychange",whenVisible);
+      window.removeEventListener("focus",whenVisible);
+    };
   },[enabled]);
   const start=()=>{
     try{localStorage.setItem(CONSENT_KEY,"yes");}catch{/* Optional. */}
@@ -69,9 +90,14 @@ export function HfmMt5ReadOnlyPanel(){
     setError("");
     setLastPoll(null);
   };
-  const data=assessment?.snapshot;
-  const ready=assessment?.dataReady===true;
-  const technical=evaluateHfmTechnicalSetup(assessment?.snapshot);
+  const revalidated=enabled&&nowMs>0
+    ?inspectHfmMt5Snapshot(assessment?.snapshot,new Date(nowMs))
+    :null;
+  const data=revalidated?.snapshot??assessment?.snapshot;
+  const ready=revalidated?.dataReady===true;
+  const technical=evaluateHfmTechnicalSetup(
+    ready?data:null,new Date(nowMs>0?nowMs:0),
+  );
   return (
     <section className="work-card p-6" aria-label="HFM MT5 XAUUSDc live read-only bridge">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -118,7 +144,7 @@ export function HfmMt5ReadOnlyPanel(){
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className={"work-tag "+(ready?"text-cyan-200":"text-amber-200")}>
               {ready?<Wifi size={14}/>:<WifiOff size={14}/>}
-              {" "}{data?.status??(error?"BRIDGE OFFLINE":"MENGHUBUNGKAN")}
+              {" "}{!ready?(error?"BRIDGE OFFLINE":"WAIT"):data?.status??"MENGHUBUNGKAN"}
             </span>
             <span className="work-tag">Sumber: HFM MT5 XAUUSDc</span>
             <span className="work-tag">Mode: READ ONLY</span>
@@ -138,6 +164,11 @@ export function HfmMt5ReadOnlyPanel(){
           )}
           {data&&(
             <>
+              {!ready&&<p role="alert" className="rounded-lg border border-amber-400/25 p-3 text-xs text-amber-100">
+                WAIT — kuotasi Gold ini tidak boleh dianggap live untuk entry.
+                Sistem memvalidasi kembali timestamp setiap detik,
+                termasuk ketika tab kembali aktif.
+              </p>}
               {data.quote&&data.specification&&(
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {[
@@ -174,6 +205,12 @@ export function HfmMt5ReadOnlyPanel(){
                   Nilai diambil langsung dari simbol terminal, bukan asumsi akun standar.
                 </p>
               )}
+              <HfmGoldChart snapshot={data??null} fresh={ready}
+                plan={technical.status==="TECHNICAL_SETUP"?{
+                  entry:technical.entry,
+                  stopLoss:technical.stopLoss,
+                  takeProfit:technical.takeProfit,
+                }:undefined}/>
               <div className="rounded-xl border border-white/10 p-4">
                 <p className="text-sm font-semibold text-slate-100">
                   Ketersediaan candle yang sudah selesai
@@ -199,12 +236,12 @@ export function HfmMt5ReadOnlyPanel(){
                   di bursa. Candle aktif tidak diikutsertakan.
                 </p>
               </div>
-              {assessment&&(!ready||data.warnings.length>0)&&(
+              {revalidated&&(!ready||data.warnings.length>0)&&(
                 <div className="rounded-lg border border-amber-400/20 p-4">
                   <p className="text-sm font-semibold text-amber-100">
                     Validasi sumber: {ready?"SIAP UNTUK RISET DATA":"WAIT"}
                   </p>
-                  {[...assessment.blockers,...data.warnings].slice(0,10).map((t,i)=>(
+                  {[...revalidated.blockers,...data.warnings].slice(0,10).map((t,i)=>(
                     <p className="mt-1 text-xs leading-6 text-slate-300" key={i}>{t}</p>
                   ))}
                 </div>
