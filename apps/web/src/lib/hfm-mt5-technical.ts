@@ -8,6 +8,7 @@ import {
   type HfmMt5Snapshot,
   type HfmMt5Bar,
 } from "./hfm-mt5-bridge.ts";
+import {inspectMarketStructure,type MarketStructure} from "./hfm-mt5-structure.ts";
 
 export type HfmTechnicalSignal = {
   status:"WAIT"|"TECHNICAL_SETUP";
@@ -19,6 +20,7 @@ export type HfmTechnicalSignal = {
   riskReward:3|5|null;
   dataSource:"HFM_MT5_XAUUSDc_CLOSED_CANDLES";
   newsRisk:"UNVERIFIED";
+  structure:{m15:MarketStructure|null;m5:MarketStructure|null};
   indicators:{
     h4Trend:"BULLISH"|"BEARISH"|"NEUTRAL";
     h1Trend:"BULLISH"|"BEARISH"|"NEUTRAL";
@@ -37,6 +39,7 @@ const blank=():HfmTechnicalSignal=>({
   status:"WAIT",side:null,orderType:null,entry:null,stopLoss:null,
   takeProfit:null,riskReward:null,
   dataSource:"HFM_MT5_XAUUSDc_CLOSED_CANDLES",newsRisk:"UNVERIFIED",
+  structure:{m15:null,m5:null},
   indicators:{h4Trend:"NEUTRAL",h1Trend:"NEUTRAL",
     m15Rsi:null,m15MacdHistogram:null,m15Atr:null,m5Atr:null,m5Ema20:null},
   reasons:[],
@@ -162,6 +165,9 @@ export function evaluateHfmTechnicalSetup(
   }
   result.indicators.h4Trend=trend(h4);
   result.indicators.h1Trend=trend(h1);
+  const m15Structure=inspectMarketStructure(m15,specification.tickSize);
+  const m5Structure=inspectMarketStructure(m5,specification.tickSize);
+  result.structure={m15:m15Structure,m5:m5Structure};
   const m15Closes=m15.map(x=>x.close),m5Closes=m5.map(x=>x.close);
   const rsi=rsi14(m15Closes),macd=macdHistogram(m15Closes),
     atr15=atr14(m15),atr5=atr14(m5),
@@ -183,6 +189,21 @@ export function evaluateHfmTechnicalSetup(
   }
   const side=result.indicators.h4Trend==="BULLISH"?"BUY":"SELL";
   const bull=side==="BUY";
+  const aligned=side==="BUY"?"BULLISH":"BEARISH";
+  const other=side==="BUY"?"BEARISH":"BULLISH";
+  const recentStructure=m15Structure.lastEvent;
+  if(!recentStructure||recentStructure.barsAgo>16||
+     recentStructure.side!==aligned){
+    result.reasons.push(recentStructure&&recentStructure.side===other
+      ?"Struktur M15 terakhir melawan arah tren H4/H1. WAIT sampai konfirmasi BOS/CHoCH searah."
+      :"Belum ada BOS/CHoCH M15 terkonfirmasi dalam 16 candle tertutup terakhir.");
+    return result;
+  }
+  const opposingSweep=m5Structure.lastSweep;
+  if(opposingSweep&&opposingSweep.barsAgo<=3&&opposingSweep.side===other){
+    result.reasons.push("Sweep likuiditas M5 terbaru melawan arah setup. WAIT konfirmasi lebih kuat.");
+    return result;
+  }
   const m15Ema50=emaSeries(m15Closes,50).at(-1)!;
   const m15Close=m15Closes.at(-1)!;
   const m5Last=m5.at(-1)!;
@@ -269,7 +290,8 @@ export function evaluateHfmTechnicalSetup(
   result.takeProfit=tp;
   result.riskReward=desired;
   result.reasons=[
-    "H4 dan H1 selaras berdasarkan EMA20/50/200; M15 RSI/MACD serta candle M5 mengonfirmasi.",
+    "H4 dan H1 selaras berdasarkan EMA20/50/200; BOS/CHoCH M15 telah terkonfirmasi dengan candle tertutup.",
+    "M15 RSI/MACD dan candle M5 mendukung arah, tanpa sweep likuiditas M5 yang baru melawan setup.",
     "Limit entry berasal dari EMA20 M5 dan berjarak wajar dari quote broker; SL memakai struktur M5 + ATR.",
     "TP dibatasi pivot H1 dengan RR "+desired+":1 sebelum spread/komisi/slippage.",
     "Kalender CPI/NFP/PPI/FOMC belum diperiksa otomatis; cek berita dan aturan trading HFM sebelum menempatkan order.",
