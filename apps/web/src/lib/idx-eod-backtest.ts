@@ -6,6 +6,8 @@ export type BacktestCosts = {
   sellFeePercent: number;
   slippagePercent: number;
 };
+export type BacktestOptions = { tradingStartIndex?: number };
+export type EquityPoint = { date: string; equityIDR: number; cashIDR: number; shares: number };
 export type BacktestTrade = {
   signalEntryDate: string;
   executionEntryDate: string;
@@ -39,6 +41,9 @@ export type BacktestResult = {
   unfilledEndOfSeriesSignal: "ENTER" | "EXIT" | null;
   skippedEntriesForCapital: number;
   trades: BacktestTrade[];
+  equityCurve: EquityPoint[];
+  tradingStartDate: string;
+  warmupBarsUsed: number;
   caveats: string[];
 };
 const notes = [
@@ -98,8 +103,15 @@ function validate(bars: ChartBar[], costs: BacktestCosts): void {
  * Independent historical research. No future-close entry fills.
  * Decisions at daily close[i] are executed only at daily open[i+1].
  */
-export function runIdxEmaBacktest(bars: ChartBar[], costs: BacktestCosts): BacktestResult {
+export function runIdxEmaBacktest(
+  bars: ChartBar[], costs: BacktestCosts, options: BacktestOptions = {},
+): BacktestResult {
   validate(bars, costs);
+  const startIndex = options.tradingStartIndex ?? 0;
+  if (!Number.isInteger(startIndex) || startIndex < 0 || startIndex >= bars.length
+    || (startIndex !== 0 && startIndex < 50)) {
+    throw new Error("Indeks awal simulasi harus valid dan menyediakan minimal 50 candle warmup EMA.");
+  }
   const e20 = emaSeries(bars,20);
   const e50 = emaSeries(bars,50);
   const buyFee = costs.buyFeePercent / 100;
@@ -114,6 +126,7 @@ export function runIdxEmaBacktest(bars: ChartBar[], costs: BacktestCosts): Backt
   let unfilled: BacktestResult["unfilledEndOfSeriesSignal"] = null;
   let skippedEntriesForCapital = 0;
   const trades: BacktestTrade[] = [];
+  const equityCurve: EquityPoint[] = [];
 
   for (let i = 0; i < bars.length; i++) {
     const row = bars[i];
@@ -149,7 +162,7 @@ export function runIdxEmaBacktest(bars: ChartBar[], costs: BacktestCosts): Backt
       pending = null;
     }
 
-    if (i >= 50) {
+    if (i >= 50 && i >= startIndex) {
       const prev20 = e20[i-1], prev50 = e50[i-1], cur20 = e20[i], cur50 = e50[i];
       if (prev20 !== null && prev50 !== null && cur20 !== null && cur50 !== null) {
         if (shares === 0 && prev20 <= prev50 && cur20 > cur50) {
@@ -163,6 +176,9 @@ export function runIdxEmaBacktest(bars: ChartBar[], costs: BacktestCosts): Backt
     peakEquity = Math.max(peakEquity, equityAtClose);
     if (peakEquity > 0) {
       maxDrawdown = Math.max(maxDrawdown, (peakEquity - equityAtClose)/peakEquity * 100);
+    }
+    if (i >= startIndex) {
+      equityCurve.push({ date: row.date, equityIDR: equityAtClose, cashIDR: cash, shares });
     }
   }
   if (pending !== null) unfilled = pending.kind;
@@ -182,6 +198,7 @@ export function runIdxEmaBacktest(bars: ChartBar[], costs: BacktestCosts): Backt
     openShares:shares,
     unrealizedPnlIDR:openTrade !== null ? shares * bars[bars.length-1].close - openTrade.cost : null,
     unfilledEndOfSeriesSignal:unfilled, skippedEntriesForCapital,
-    trades, caveats:notes,
+    trades, equityCurve, tradingStartDate: bars[startIndex].date,
+    warmupBarsUsed: startIndex, caveats:notes,
   };
 }
