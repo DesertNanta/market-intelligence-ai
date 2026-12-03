@@ -18,9 +18,11 @@ import { QuickIdxComparison } from "@/components/quick-idx-comparison";
 import { EodBacktestPanel } from "@/components/idx-eod-backtest-panel";
 import { ConditionalTradePlanPanel } from "@/components/conditional-trade-plan-panel";
 import type { ConditionalTradePlan } from "@/lib/conditional-trade-plan";
+import type { SignalOutcomeAudit } from "@/lib/signal-outcome-audit";
+import { SignalOutcomeAuditPanel } from "@/components/signal-outcome-audit-panel";
 
 type QueryResponse =
-  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan }
+  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan; signalAudit: SignalOutcomeAudit }
   | { ok: false; code: string; message: string; candidates?: StockCandidate[] };
 
 function display(value: number | null | undefined, digits = 2): string {
@@ -434,6 +436,7 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
           </section>
 
           <ConditionalTradePlanPanel plan={response.tradePlan}/>
+          <SignalOutcomeAuditPanel audit={response.signalAudit}/>
           <ResearchEvidencePanel report={report} structure={response.structure} confluence={response.confluence}/>
           <EodBacktestPanel key={report.symbol + "-" + report.retrievedAt} symbol={report.symbol} bars={response.backtestBars}
             provenance={{ symbol: report.symbol, source: report.source, currency: report.currency,
