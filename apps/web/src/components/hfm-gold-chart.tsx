@@ -1,6 +1,6 @@
 "use client";
 
-import {useMemo,useState} from "react";
+import {useState} from "react";
 import {
   HFM_MT5_TIMEFRAMES,
   type HfmMt5Snapshot,type HfmMt5Bar,type HfmTimeframe,
@@ -35,7 +35,7 @@ export function HfmGoldChart({
   snapshot:HfmMt5Snapshot|null;fresh:boolean;plan?:Plan;
 }){
   const [timeframe,setTimeframe]=useState<HfmTimeframe>("M15");
-  const chart=useMemo(()=>{
+  const chart=(()=>{
     const tf=snapshot?.timeframes[timeframe];
     const bars=tf?.bars;
     if(!bars||bars.length<2)return null;
@@ -68,7 +68,7 @@ export function HfmGoldChart({
       overlay.push({name:"TP",value:plan.takeProfit,color:"#86efac"});
     return {visible,first,ema20,ema50,domainHigh,domainLow,step,
       volumeMax,digits,ticks,overlay};
-  },[snapshot,timeframe,fresh,plan?.entry,plan?.stopLoss,plan?.takeProfit]);
+  })();
   const tfButtons=Object.keys(HFM_MT5_TIMEFRAMES) as HfmTimeframe[];
   return (
     <div className="rounded-xl border border-white/10 p-4" aria-label="Chart candlestick XAUUSDc HFM">
