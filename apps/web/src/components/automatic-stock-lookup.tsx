@@ -11,9 +11,12 @@ import type { StockCandidate } from "@/lib/eodhd-provider";
 import type { CandleQualityReport, ChartBar, WeeklyBar } from "@/lib/eod-chart-quality";
 import { auditStockResponse } from "@/lib/stock-response-audit";
 import type { EodSessionCoverage } from "@/lib/eod-session-coverage";
+import type { SmcResearch } from "@/lib/smc-research";
+import type { ConfluenceReport } from "@/lib/research-confluence";
+import { ResearchEvidencePanel } from "@/components/research-evidence-panel";
 
 type QueryResponse =
-  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; sessionCoverage: EodSessionCoverage }
+  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport }
   | { ok: false; code: string; message: string; candidates?: StockCandidate[] };
 
 function display(value: number | null | undefined, digits = 2): string {
@@ -423,6 +426,8 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
               terhadap kalender libur resmi BEI dan tidak ada permintaan API tambahan.
             </p>
           </section>
+
+          <ResearchEvidencePanel report={report} structure={response.structure} confluence={response.confluence}/>
 
           {audit && (
             <section className="work-card p-6" aria-label="Audit konsistensi data historis">
