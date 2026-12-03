@@ -84,9 +84,9 @@ def extract_closed_candles(mt5: Any, symbol: str, name: str, now: float) -> dict
         t = int(row["time"])
         if t + seconds > now:
             continue
-        o, h, l, c = (float(row[k]) for k in ("open", "high", "low", "close"))
-        if (t <= last_epoch or not all(finite_positive(x) for x in (o, h, l, c))
-                or h < max(o, l, c) or l > min(o, h, c)):
+        o, h, low, c = (float(row[k]) for k in ("open", "high", "low", "close"))
+        if (t <= last_epoch or not all(finite_positive(x) for x in (o, h, low, c))
+                or h < max(o, low, c) or low > min(o, h, c)):
             raise ValueError(name + ": histori OHLC tidak valid")
         last_epoch = t
         # FX tick volume is NOT exchange traded volume.
@@ -95,7 +95,7 @@ def extract_closed_candles(mt5: Any, symbol: str, name: str, now: float) -> dict
             raise ValueError(name + ": tick volume tidak valid")
         candles.append({
             "time": timestamp_iso(t), "open": o, "high": h,
-            "low": l, "close": c, "tickVolume": tick_volume,
+            "low": low, "close": c, "tickVolume": tick_volume,
         })
     if not candles:
         raise ValueError(name + ": belum ada candle yang sudah ditutup")
