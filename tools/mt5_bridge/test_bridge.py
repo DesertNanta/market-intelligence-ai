@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -150,6 +152,45 @@ class HfmBridgeTests(unittest.TestCase):
         snap = read_snapshot(mt5, FIXED)
         self.assertEqual(snap["status"], "STALE")
         self.assertGreater(snap["quote"]["tickAgeSeconds"], 15)
+
+    def test_hfm_plus_two_hour_tick_requires_explicit_verified_offset(self):
+        mt5 = FakeMt5()
+        mt5.tick_stamp = FIXED + 7200 - 1
+        with patch.dict(os.environ, {"HFM_MT5_TICK_CLOCK_OFFSET_HOURS": ""}):
+            result = read_snapshot(mt5, FIXED)
+        self.assertEqual(result["status"], "CLOCK_MISMATCH")
+        self.assertEqual(result["quote"]["clockBasis"], "RAW_MT5_TICK_TIME")
+        self.assertIsNone(result["quote"]["clockOffsetHours"])
+        self.assertLess(result["quote"]["rawTickAgeSeconds"], -7190)
+        self.assertTrue(any("+2 jam" in item for item in result["warnings"]))
+        # Do NOT silently approve trades: correction is operator-controlled
+        # and only changes the read-only market data status.
+        with patch.dict(os.environ, {"HFM_MT5_TICK_CLOCK_OFFSET_HOURS": "2"}):
+            corrected = read_snapshot(mt5, FIXED)
+        self.assertEqual(corrected["status"], "LIVE")
+        self.assertEqual(corrected["quote"]["clockOffsetHours"], 2)
+        self.assertEqual(corrected["quote"]["clockBasis"], "EXPLICIT_LOCAL_OFFSET")
+        self.assertAlmostEqual(corrected["quote"]["tickAgeSeconds"], 1, places=1)
+        self.assertGreater(corrected["quote"]["rawTickAgeSeconds"], -7201)
+        self.assertFalse(any("order" in k.lower() for k in corrected))
+
+    def test_wrong_clock_override_never_makes_a_stale_quote_live(self):
+        mt5 = FakeMt5()
+        mt5.tick_stamp = FIXED + 7200 - 60
+        with patch.dict(os.environ, {"HFM_MT5_TICK_CLOCK_OFFSET_HOURS": "2"}):
+            stale = read_snapshot(mt5, FIXED)
+        self.assertEqual(stale["status"], "STALE")
+        self.assertAlmostEqual(stale["quote"]["tickAgeSeconds"], 60, places=1)
+        with patch.dict(os.environ, {"HFM_MT5_TICK_CLOCK_OFFSET_HOURS": "3"}):
+            wrong = read_snapshot(mt5, FIXED)
+        self.assertEqual(wrong["status"], "STALE")
+
+    def test_reject_invalid_offset_configuration(self):
+        mt5 = FakeMt5()
+        for invalid in ("abc", "15", "2.5"):
+            with patch.dict(os.environ, {"HFM_MT5_TICK_CLOCK_OFFSET_HOURS": invalid}):
+                with self.assertRaises(ValueError):
+                    read_snapshot(mt5, FIXED)
 
     def test_forming_candle_excluded_and_corrupt_ohlc_fails_closed(self):
         mt5 = FakeMt5()
