@@ -143,7 +143,8 @@ test("historical audit uses at most 120 completed next-session observations and 
 test("future candles cannot alter an earlier issued plan or its already observed outcome",()=>{
   const rows=fixture(-1.5,120);
   const n1=fixture(-1.5,121).at(-1);
-  const n2={...fixture(-1.5,122).at(-1),close:2500};
+  const originalNext=fixture(-1.5,122).at(-1);
+  const n2={...originalNext,close:originalNext.open,high:originalNext.high+5};
   const prior=auditConditionalPlanHistory("XAUUSD","XAUUSD",[...rows,n1]);
   const later=auditConditionalPlanHistory("XAUUSD","XAUUSD",[...rows,n1,n2]);
   const day=rows.at(-1).time.slice(0,10);
