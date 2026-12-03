@@ -8,10 +8,10 @@ before a later ingestion implementation is authorized.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-import re
 from typing import Literal, Mapping, Self
 
 from pydantic import (
@@ -71,7 +71,7 @@ class CandleCandidate(BaseModel):
             return value
         if isinstance(value, str):
             # An ISO date-only string or offset-free timestamp is ambiguous.
-            if not re.search(r"(?:Z|[+-]\\d{2}:\\d{2})$", value.strip(), flags=re.I):
+            if not re.search(r"(?:Z|[+-][0-9]{2}:[0-9]{2})$", value.strip(), flags=re.I):
                 raise ValueError("ISO timestamp must include an explicit UTC offset")
             return value
         # Pydantic would otherwise silently treat Unix integers as UTC.
