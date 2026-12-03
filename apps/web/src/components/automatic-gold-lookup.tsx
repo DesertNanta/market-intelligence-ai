@@ -137,12 +137,6 @@ export function AutomaticGoldLookup() {
           {loading ? "Mengambil data…" : "Periksa ulang sinyal XAUUSD"}
         </button>
       </div>
-      {result&&(
-        <div className="mt-5">
-          <GoldAutomaticDirectionPanel plan={result.tradePlan}
-            calendar={calendar} macroLoading={macroLoading}/>
-        </div>
-      )}
       <div className="mt-5">
         <MarketStreamingChart market="XAUUSD" symbol="XAUUSD"/>
       </div>
@@ -208,9 +202,25 @@ export function AutomaticGoldLookup() {
               {macroLoading?" Pemeriksaan jadwal masih berlangsung.":""}
             </p>
           </div>
-          <ConditionalTradePlanPanel plan={result.tradePlan}/>
-          <GoldManualReadinessPanel key={result.report.retrievedAt}
-            plan={result.tradePlan} calendar={calendar}/>
+          <details className="rounded-xl border border-amber-400/25 p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-amber-100">
+              Arsip setup EOD harian — BUKAN ENTRY LIVE (buka untuk riset)
+            </summary>
+            <p className="mt-3 text-xs leading-6 text-amber-100">
+              Entry BUY/SELL yang dihitung dari candle harian bisa sangat jauh dari harga
+              yang sekarang terlihat pada chart atau kuotasi broker.
+              Gunakan perencana retest H1 di bagian PALING ATAS halaman untuk
+              memeriksa Sell Limit di atas atau Buy Limit di bawah harga terbaru.
+              Jangan langsung menempatkan order dari setup EOD ini.
+            </p>
+            <div className="mt-4 space-y-4">
+              <GoldAutomaticDirectionPanel plan={result.tradePlan}
+                calendar={calendar} macroLoading={macroLoading}/>
+              <ConditionalTradePlanPanel plan={result.tradePlan}/>
+              <GoldManualReadinessPanel key={result.report.retrievedAt}
+                plan={result.tradePlan} calendar={calendar}/>
+            </div>
+          </details>
           <SignalOutcomeAuditPanel audit={result.signalAudit}/>
           <GoldCandleChart bars={result.dailyBars}/>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
