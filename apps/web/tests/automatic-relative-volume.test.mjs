@@ -21,6 +21,7 @@ test("RVOL20 uses exactly the previous 20 sessions, excluding latest", () => {
   const volumes = [50, ...Array(20).fill(100), 300];
   const report = analyze(volumes);
   assert.equal(report.relativeVolume20, 3);
+  assert.equal(report.referenceVolume20, 100);
   assert.equal(report.averageVolume20, 110);
   assert.ok(report.summary.some((item) => item.includes("3.00×")));
 });
@@ -34,12 +35,14 @@ test("RVOL20 needs 20 prior sessions and a known latest volume", () => {
 test("RVOL20 returns null when reference volume is zero, without infinity", () => {
   const report = analyze([...Array(20).fill(0), 300]);
   assert.equal(report.relativeVolume20, null);
+  assert.equal(report.referenceVolume20, 0);
   assert.ok(report.summary.some((item) => item.includes("tidak tersedia")));
 });
 
 test("RVOL20 retains zero latest volume when reference is positive", () => {
   const report = analyze([...Array(20).fill(100), 0]);
   assert.equal(report.relativeVolume20, 0);
+  assert.equal(report.referenceVolume20, 100);
 });
 
 test("prior 20 range excludes the latest session and describes upside close", () => {
