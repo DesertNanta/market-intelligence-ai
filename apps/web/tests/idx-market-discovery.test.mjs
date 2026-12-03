@@ -35,8 +35,8 @@ test("exchange-specific EODHD screener normalization rejects foreign/invalid/dup
   assert.deepEqual(x.map(v=>v.symbol),["BBCA","BMRI"]);
   assert.equal(x[0].name,"Bank Central Asia");
   assert.ok(x.every(v=>v.marketCapUsd>0 && v.avgVolume200>0));
-  assert.throws(()=>normalizeIdxScreenerResponse({notData:true}),/daftar/);
-  assert.throws(()=>normalizeIdxScreenerResponse({data:Array.from({length:101},()=>sample.data[0])}),/tidak valid/);
+  assert.throws(()=>normalizeIdxScreenerResponse({notData:true}),/daftar/i);
+  assert.throws(()=>normalizeIdxScreenerResponse({data:Array.from({length:101},()=>sample.data[0])}),/tidak valid/i);
 });
 
 test("automatic discovery asks only fixed EODHD origin and authenticates using server-side token",async()=>{
