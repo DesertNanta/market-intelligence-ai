@@ -82,6 +82,12 @@ test("120d replay produces honest ZERO trades on flat synthetic bars; never fake
   assert.equal(result.source,"LOCAL_HFM_MT5_HISTORICAL_OHLC");
   assert.equal(result.isTickAccurate,false);
   assert.equal(result.checkedClosedBars>0,true);
+  assert.ok(result.firstEligibleAt===null||
+    Date.parse(result.firstEligibleAt)>=Date.parse(result.start));
+  assert.ok(result.chronologicalSplitAt===null||
+    Date.parse(result.chronologicalSplitAt)>=Date.parse(result.firstEligibleAt));
+  assert.equal(result.first70Pct.trades+result.last30Pct.trades,
+    result.all.trades);
   assert.equal(result.signals,0);
   assert.equal(result.all.trades,0);
   assert.equal(result.all.winRate,null);
