@@ -42,7 +42,13 @@ function validTicker(ticker: string): boolean {
 }
 
 export function parseIdxQuery(input: string): { kind: "TICKER" | "NAME"; term: string } {
-  const normalized = input.trim().replace(/\s+/g, " ");
+  const normalized = input.trim()
+    .replace(/\s+/g, " ")
+    .replace(/[?!]+$/, "")
+    .replace(/^(tolong\s+)?(analisis|analisa|cek|lihat|bagaimana|tampilkan)\s+(harga\s+)?(saham\s+|emiten\s+)?/i, "")
+    .replace(/^(saham|emiten)\s+/i, "")
+    .replace(/\s+(hari ini|sekarang)$/i, "")
+    .trim();
   if (/^[A-Za-z0-9]{4}$/.test(normalized)) {
     return { kind: "TICKER", term: normalized.toUpperCase() };
   }
