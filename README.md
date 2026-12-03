@@ -1,44 +1,61 @@
 # Market Intelligence AI
 
-Personal market-intelligence platform for Indonesian equities (BEI) and XAUUSD. The initial release is an analysis and decision-support system; it does not place broker orders.
+Personal-use market research workspace for Indonesian equities (BEI) and Gold XAUUSD. The web MVP now supports **private watchlists, an analysis journal, preferences, and client-local OHLCV CSV analysis**; it does **not** trade or fabricate market prices or AI signals.
 
-## Phase 1 scope
-- Modular-monolith repository foundation.
-- Next.js + TypeScript frontend and Python + FastAPI backend.
-- Local PostgreSQL and Redis development services.
-- Environment templates, health checks, and basic tests.
-- Legacy 47-table SQL remains under review and is not applied unchanged.
+## Current release status (2026-12-03)
 
-## Repository layout
+- ✅ Supabase Auth login/signup/email confirmation, private workspace routes.
+- ✅ Responsive landing page, market dashboard, watchlist, journal, stock/gold CSV analytical workbenches, settings, scanner readiness page.
+- ✅ Candlestick viewer and deterministic SMA20, EMA20, EMA50, RSI14, ATR14.
+- ✅ User-owned Supabase `app_settings` with RLS; no production migrations needed for these MVP features.
+- ✅ Frontend build, typecheck, lint and 13 market-data parsing/math tests; API and isolated database security tests in GitHub Actions.
+- ⏳ Vercel project created but public deployment **blocked** until the account owner connects GitHub Login Connection. No `READY` production URL is verified.
+- ⏳ Live BEI/XAUUSD feeds, engine-based signals, AI scanner, macro events, order flow, risk veto, backtesting and full original PRD are **not yet implemented**.
+
+**Do not treat the existing manual CSV workbench as a live trading signal service.**
+
+## Project
+
 ```text
-apps/api/       FastAPI application
-apps/web/       Next.js application
-infra/          Local development services
-docs/           Phase status and technical notes
+apps/web/                 Next.js + Supabase Auth + user workspaces
+apps/api/                 FastAPI validation/monitoring research modules
+supabase/migrations/      Reviewed and applied PostgreSQL 17 schema migrations
+infra/db-tests/           Disposable PostgreSQL schema/security tests
+docs/                     Design, evidence, release and QC reports
 ```
 
-## Requirements
-- Node.js 22+
-- Python 3.12+
-- Docker Engine/Desktop with Compose
+## Use locally
 
-## Local development
-1. Copy the root `.env.example` to `.env` for local services, and copy `apps/web/.env.example` to `apps/web/.env.local` for the web app. Fill the Supabase publishable key locally; never commit it.
-2. Start infrastructure: `docker compose -f infra/docker-compose.yml up -d`.
-3. API: `cd apps/api && python -m venv .venv`; activate it, then `pip install -e ".[dev]" && uvicorn app.main:app --reload --port 8000`.
-4. Web: `cd apps/web && npm install && npm run dev`.
+1. Install Node.js **22+**, clone the repo, and open `apps/web`.
+2. Copy `apps/web/.env.example` to `apps/web/.env.local`. Fill **only** the Supabase *publishable key* from your project's dashboard; never put the service-role or database password into browser variables.
+3. Run:
 
-Web: http://localhost:3000 · Login: http://localhost:3000/login · API: http://localhost:8000 · Health: http://localhost:8000/health
+```bash
+cd apps/web
+npm ci
+npm run test:market
+npm run dev
+```
 
-For Supabase email authentication, follow [AUTH_SETUP.md](docs/AUTH_SETUP.md).
+4. Open http://localhost:3000, log in to your verified Supabase account, visit `/workspace`.
+5. For stock or gold analysis, upload a genuine CSV with columns `Date,Open,High,Low,Close,Volume`. Date may be `YYYY-MM-DD`, and intraday rows must have an explicit ISO timezone. The file is processed in the browser and is **not** automatically uploaded or saved.
+6. Watchlist and journal are persisted to Supabase per user; verify login and RLS with a second account before production release.
 
-## Security and data integrity
-- Never commit `.env`, API keys, Supabase secret/service-role keys, broker credentials, or private certificates.
-- Browser code may use only a Supabase publishable key with correctly configured RLS.
-- Numeric entry, stop-loss, and take-profit levels must come from the quantitative engine, not an LLM.
-- Stock SELL means exit/reduce/close a long position; stock short-selling is out of scope.
-- Preserve source, observed time, ingestion time, and algorithm/model/prompt versions.
-- Missing market-data providers must be represented as unavailable, never fabricated.
+For the optional FastAPI foundation, follow [apps/api/README.md](apps/api/README.md).
 
-## Status
-Phase 1 foundation is in progress. Live market ingestion, trading signals, and public deployment are not enabled yet. See `docs/PHASE1_STATUS.md`.
+## Deployment and production gates
+
+**[MVP release instructions and outstanding Vercel/GitHub connection blocker](docs/MVP_WEB_RELEASE_AND_DEPLOYMENT.md)**
+
+The connected Vercel team contains a `market-intelligence-ai` project with root directory `apps/web` and Supabase public variables configured, but Vercel rejected linking the GitHub repo due to a missing **GitHub Login Connection**. The repo cannot automatically deploy until the account owner completes the OAuth link. After connecting, update `NEXT_PUBLIC_SITE_URL` to the actual deployed HTTPS URL and add `https://<domain>/auth/confirm` to Supabase Auth allowed redirect URLs.
+
+## Security and integrity
+
+- Browser uses only Supabase publishable key and RLS; never commit `.env`, service keys, private CA keys, broker credentials or HMAC secrets.
+- User CSV must pass timestamp/price bounds checks. No synthetic candles, price proxies or false market freshness claims.
+- Spot XAUUSD is **not** interchangeable with Binance PAXG.
+- Stock SELL means closing/reducing an existing position; stock short-selling is not supported.
+- Backend monitoring research code does not connect to production Supabase, send notifications or schedule jobs without an explicit approved deployment.
+- No direct broker order execution.
+
+See `docs/PHASE2C7_TLS_SECURITY_QC_REPORT.md` for security research tests and `docs/MVP_WEB_RELEASE_AND_DEPLOYMENT.md` for accurate shipping scope.
