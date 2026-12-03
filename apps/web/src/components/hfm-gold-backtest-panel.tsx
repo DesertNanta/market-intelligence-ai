@@ -38,6 +38,7 @@ function StatGroup({name,stats}:{name:string;stats:HfmBacktestStats}){
 
 export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
   const [running,setRunning]=useState(false);
+  const [spreadFloor,setSpreadFloor]=useState<34|50|70|100>(50);
   const [progress,setProgress]=useState<HfmBacktestProgress|null>(null);
   const [error,setError]=useState("");
   const [report,setReport]=useState<HfmBacktestReport|null>(null);
@@ -60,7 +61,7 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
       const raw:unknown=await response.json();
       const history=parseHfmHistory(raw);
       const result=await runHfmHistoricalBacktest(
-        history,updated=>setProgress(updated),
+        history,updated=>setProgress(updated),{spreadFloorPoints:spreadFloor},
       );
       setReport(result);
     }catch(cause){
@@ -102,6 +103,25 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         className="work-button-secondary disabled:cursor-not-allowed disabled:opacity-50">
         {running?"Mengolah riwayat HFM...":"Jalankan backtest 120 hari"}
       </button>
+    </div>
+    <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-200">
+      <label htmlFor="hfm-spread-floor" className="font-semibold">
+        Minimum spread asumsi (points)
+      </label>
+      <select id="hfm-spread-floor" value={spreadFloor}
+        onChange={event=>setSpreadFloor(Number(event.target.value) as 34|50|70|100)}
+        disabled={running}
+        className="rounded-md border border-white/20 bg-slate-950 px-3 py-2 text-white">
+        <option value={34}>34 · nominal historis</option>
+        <option value={50}>50 · baseline konservatif</option>
+        <option value={70}>70 · stress spread</option>
+        <option value={100}>100 · stress ekstrem</option>
+      </select>
+      <p className="text-slate-400">
+        Menggunakan max(spread historis pada candle, minimum pilihan).
+        Jalankan ulang untuk membandingkan hasil. Jangan memilih biaya hanya
+        karena menghasilkan win rate tertinggi.
+      </p>
     </div>
     <p className="mt-3 text-xs leading-6 text-amber-100">
       Backtest bisa dijalankan saat Gold tutup selama MT5 masih
@@ -160,10 +180,21 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
           {" · "}{report.filled} terisi
           {" · "}{report.expired} pending kedaluwarsa.
         </p>
+        <p className="text-xs leading-6 text-slate-300">
+          Awal evaluasi efektif (setelah warm-up H4):{" "}
+          {report.firstEligibleAt?new Date(report.firstEligibleAt).toLocaleString("id-ID",{
+            timeZone:"Asia/Makassar",day:"2-digit",month:"2-digit",year:"numeric",
+            hour:"2-digit",minute:"2-digit",
+          })+" WITA":"Tidak ada candle eligible"}.
+          {" "}Batas 70/30 periode evaluasi:{" "}
+          {report.chronologicalSplitAt?new Date(report.chronologicalSplitAt).toLocaleDateString("id-ID",{
+            timeZone:"Asia/Makassar",day:"2-digit",month:"long",year:"numeric",
+          }):"—"}. Bukan 70/30 dari tanggal awal file.
+        </p>
         <StatGroup name="Seluruh histori" stats={report.all}/>
         <div className="grid gap-3 lg:grid-cols-2">
-          <StatGroup name="70% periode awal" stats={report.first70Pct}/>
-          <StatGroup name="30% periode akhir (holdout waktu)" stats={report.last30Pct}/>
+          <StatGroup name="70% periode evaluasi awal" stats={report.first70Pct}/>
+          <StatGroup name="30% periode evaluasi akhir (holdout waktu)" stats={report.last30Pct}/>
         </div>
         {report.topWaitReasons.length>0&&(
           <div className="rounded-xl border border-white/10 p-4">
