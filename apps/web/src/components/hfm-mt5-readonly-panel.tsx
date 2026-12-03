@@ -95,9 +95,19 @@ export function HfmMt5ReadOnlyPanel(){
     :null;
   const data=revalidated?.snapshot??assessment?.snapshot;
   const ready=revalidated?.dataReady===true;
+  // Preserve specific failures (STALE, missing H4, invalid clock) rather than
+  // replacing all rejected snapshots with a misleading "not connected" error.
   const technical=evaluateHfmTechnicalSetup(
-    ready?data:null,new Date(nowMs>0?nowMs:0),
+    data,new Date(nowMs>0?nowMs:0),
   );
+  const sourceLabel=error?"OFFLINE":ready?"LIVE":data?.status??"MENGHUBUNGKAN";
+  const sourceReason=error
+    ?"Koneksi browser ke bridge lokal gagal: "+error
+    :revalidated?.blockers[0]??(
+      !ready?"Memeriksa kuotasi dan candle HFM secara lokal.":null
+    );
+  const strategyReason=technical.reasons[0]??"Belum ada konfirmasi teknikal.";
+  const waitingForSource=!ready;
   return (
     <section className="work-card p-6" aria-label="HFM MT5 XAUUSDc live read-only bridge">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -152,6 +162,57 @@ export function HfmMt5ReadOnlyPanel(){
               Dicek: {new Date(lastPoll).toLocaleTimeString("id-ID")}
             </span>}
           </div>
+          <div className="grid gap-3 sm:grid-cols-2" aria-label="Status terpisah data HFM dan analisis teknikal">
+            <div className={"rounded-xl border p-4 "+
+              (ready?"border-cyan-400/25":"border-amber-400/25")}>
+              <p className="text-xs uppercase tracking-wide text-slate-400">
+                1. Koneksi harga broker
+              </p>
+              <p className={"mt-1 text-xl font-bold "+
+                (ready?"text-cyan-100":"text-amber-100")}>
+                {sourceLabel}
+              </p>
+              <p className="mt-2 text-xs leading-5 text-slate-300">
+                {ready
+                  ?"HFM XAUUSDc terverifikasi, quote dan empat timeframe valid."
+                  :sourceReason}
+              </p>
+            </div>
+            <div className={"rounded-xl border p-4 "+
+              (technical.status==="TECHNICAL_SETUP"?
+                "border-cyan-400/25":"border-amber-400/25")}>
+              <p className="text-xs uppercase tracking-wide text-slate-400">
+                2. Penyaringan setup trading
+              </p>
+              <p className={"mt-1 text-xl font-bold "+
+                (technical.status==="TECHNICAL_SETUP"?
+                  "text-cyan-100":"text-amber-100")}>
+                {waitingForSource?"WAIT · DATA":
+                  technical.status==="TECHNICAL_SETUP"
+                    ?technical.orderType+" · RISET":"WAIT · TEKNIKAL"}
+              </p>
+              <p className="mt-2 text-xs leading-5 text-slate-300">
+                {waitingForSource
+                  ?"Belum boleh menghitung rencana entry dari data yang tidak lolos QC."
+                  :strategyReason}
+              </p>
+            </div>
+          </div>
+          {ready&&technical.status==="WAIT"&&(
+            <div role="status" className="rounded-lg border border-amber-400/25 p-4">
+              <p className="text-sm font-semibold text-amber-100">
+                Penyebab utama WAIT meskipun harga HFM LIVE
+              </p>
+              <p className="mt-2 text-sm leading-6 text-slate-200">
+                {strategyReason}
+              </p>
+              <p className="mt-2 text-xs leading-5 text-slate-400">
+                Ini bukan rekomendasi SELL atau BUY. Sistem menunggu
+                konfirmasi valid pada candle tertutup, bukan membuat
+                harga entry yang jauh dari Bid/Ask aktual.
+              </p>
+            </div>
+          )}
           {error&&(
             <div role="alert" className="rounded-lg border border-amber-400/25 p-4">
               <p className="text-sm font-semibold text-amber-100">Bridge offline · WAIT</p>
@@ -346,8 +407,9 @@ export function HfmMt5ReadOnlyPanel(){
                 </p>
               </div>
               {ready&&<p className="text-xs text-cyan-100">
-                Kuotasi dan empat timeframe valid untuk pengembangan analisis berikutnya.
-                Ini bukan persetujuan entry atau sinyal trading.
+                Kuotasi dan empat timeframe sudah valid untuk riset data.
+                Status sumber LIVE tidak otomatis berarti sinyal entry siap.
+                Panel riset EODHD di bawah menggunakan sumber tertunda yang terpisah.
               </p>}
             </>
           )}
