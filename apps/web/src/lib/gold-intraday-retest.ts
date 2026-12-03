@@ -159,8 +159,11 @@ export function analyzeGoldRetest(
     reasons.push("Swing TP1/SL tidak menghasilkan minimal 1,2R setelah retest, atau struktur harga tidak masuk akal.");
     return bare;
   }
-  const second=(sell?supportLevels.filter(x=>x<tp1):
-    resistanceLevels.filter(x=>x>tp1))[0];
+  // Compare at the SAME displayed precision. Raw pivot can be 3773.366
+  // while rounded TP1 is 3773.37, otherwise the identical pivot gets
+  // selected again as TP2 and incorrectly rejects a valid SELL.
+  const second=(sell?supportLevels.filter(x=>round(x)<tp1):
+    resistanceLevels.filter(x=>round(x)>tp1))[0];
   const tp2=round(second??(sell?entry-Math.max(2.4*risk,1.6*atr14):
     entry+Math.max(2.4*risk,1.6*atr14)));
   if(tp2<=0||!(sell?tp2<tp1:tp2>tp1)){
