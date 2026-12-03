@@ -11,11 +11,11 @@ Stage 2A architectural QC approved Supabase PostgreSQL 17 with native range part
 
 CLI generated **two versioned migration files** (not hand-invented timestamps):
 
-1. `supabase/migrations/20261203003250_phase2b_market_master.sql`
+1. `supabase/migrations/20261203003730_phase2b_market_master.sql`
    - `exchanges`, `data_providers`, `instruments`, `provider_instruments`, `instrument_aliases`, `timeframes`.
    - Partial unique indexes handle instruments with a NULL exchange (e.g., spot gold XAUUSD); distinguishes calendar-aligned D1/W1/MN1 timeframes from fixed-second M1–H4.
    - RLS on every table. Only `exchanges`, `instruments`, `timeframes` allow authenticated reads. Other reference/market-master tables are backend-restricted. None can be written through anonymous or authenticated roles.
-2. `supabase/migrations/20261203003253_phase2b_user_workspace.sql`
+2. `supabase/migrations/20261203003740_phase2b_user_workspace.sql`
    - `profiles`, `watchlists`, `watchlist_items`, `app_settings`.
    - Owner identity is `auth.users(id)` (no `app_users.password_hash` or duplicate password store).
    - Explicit SELECT/INSERT/UPDATE/DELETE grants only to `authenticated`, combined with RLS `USING` and `WITH CHECK` ownership predicates.
@@ -73,3 +73,7 @@ CLI generated **two versioned migration files** (not hand-invented timestamps):
 **Proposed QC decision:** `READY FOR MIGRATION APPROVAL REVIEW`.
 
 Approval, if given, should permit a separately controlled application of these *specific two reviewed migrations* to the hosted Supabase project, followed immediately by schema, RLS, role-access and API integration verification. **No authorization is implied by the earlier Phase 2A approval or by this document itself.**
+
+## Post-QC deployment note — 2026-12-03
+
+The user separately approved applying only the two tested Phase 2B SQL drafts to the hosted project. Both migrations were applied successfully. Supabase recorded versions `20261203003730` and `20261203003740`; repository filenames were aligned to those versions **without changing any SQL content**, so future CLI migration checks do not mistake deployed SQL for unapplied work. See `docs/PHASE2B_DEPLOYMENT_VERIFICATION.md` for the live checks and open findings. Stage 2C remains blocked by QC.
