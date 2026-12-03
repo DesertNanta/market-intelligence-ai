@@ -1,5 +1,5 @@
-import { calculateIndicators, type Candle } from "./market-csv";
-import { evaluateTechnicalSnapshot } from "./manual-screener";
+import { calculateIndicators, type Candle } from "./market-csv.ts";
+import { evaluateTechnicalSnapshot } from "./manual-screener.ts";
 
 export type AutomaticStockAnalysis = {
   symbol: string;
