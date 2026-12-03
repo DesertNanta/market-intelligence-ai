@@ -65,7 +65,13 @@ async function smoke() {
     assert.match(redirectTo, /\/login/, page + " must require login");
   }
 
-  console.log("PASS: homepage, login, and all 7 private workspace routes deny anonymous access.");
+  const marketAnalysis = await request("/api/market/analyze?q=BBCA");
+  assert.equal(marketAnalysis.status, 401, "Market data API must deny anonymous users before provider lookup");
+  const marketJson = await marketAnalysis.json();
+  assert.equal(marketJson.ok, false);
+  assert.equal(marketJson.code, "AUTH_REQUIRED");
+
+  console.log("PASS: homepage, login, 7 workspace routes, and market API require authentication.");
 }
 
 let success = false;
