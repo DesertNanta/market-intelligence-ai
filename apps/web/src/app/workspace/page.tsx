@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { logout } from "@/app/login/actions";
 import { createClient } from "@/lib/supabase/server";
 
+// Authenticated workspace must render per request, never during build-time prerendering.
+export const dynamic = "force-dynamic";
+
 export default async function WorkspacePage() {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
