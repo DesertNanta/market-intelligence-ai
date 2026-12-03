@@ -8,10 +8,10 @@ import {
 } from "lucide-react";
 import type { AutomaticStockAnalysis } from "@/lib/automatic-stock-analysis";
 import type { StockCandidate } from "@/lib/eodhd-provider";
+import type { CandleQualityReport, ChartBar, WeeklyBar } from "@/lib/eod-chart-quality";
 
-type QuotePoint = { date: string; close: number };
 type QueryResponse =
-  | { ok: true; report: AutomaticStockAnalysis; chart: QuotePoint[] }
+  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport }
   | { ok: false; code: string; message: string; candidates?: StockCandidate[] };
 
 function display(value: number | null | undefined, digits = 2): string {
@@ -33,38 +33,79 @@ const momentumLabel: Record<AutomaticStockAnalysis["momentum"], string> = {
   INSUFFICIENT: "RSI tidak tersedia",
 };
 
-function PriceHistoryChart({ points }: { points: QuotePoint[] }) {
-  if (points.length < 2) return null;
-  const width = 820, height = 260, inset = 22;
-  const low = Math.min(...points.map((point) => point.close));
-  const high = Math.max(...points.map((point) => point.close));
+function PriceHistoryChart({
+  dailyBars,
+  weeklyBars,
+}: {
+  dailyBars: ChartBar[];
+  weeklyBars: WeeklyBar[];
+}) {
+  const [period, setPeriod] = useState<"daily" | "weekly">("daily");
+  const bars = period === "daily" ? dailyBars : weeklyBars;
+  if (bars.length < 2) return <p className="text-sm text-slate-400">Data belum cukup untuk grafik.</p>;
+  const width = 820, height = 284, padding = 22, right = 78;
+  const low = Math.min(...bars.map((bar) => bar.low));
+  const high = Math.max(...bars.map((bar) => bar.high));
   const range = Math.max(high - low, Math.abs(high) * 0.002, 0.01);
-  const x = (i: number) => inset + i * (width - 2 * inset) / (points.length - 1);
   const y = (value: number) =>
-    height - inset - ((value - low + range * 0.06) / (range * 1.12)) * (height - 2 * inset);
-  const path = points.map((point, i) =>
-    (i === 0 ? "M" : "L") + x(i).toFixed(2) + " " + y(point.close).toFixed(2)
-  ).join(" ");
+    height - padding - ((value - low + range * 0.06) / (range * 1.12)) * (height - 2 * padding);
+  const step = (width - padding - right) / bars.length;
+  const x = (i: number) => padding + (i + 0.5) * step;
+  const bodyWidth = Math.max(2, Math.min(12, step * 0.63));
+  const currentWeek = period === "weekly" && weeklyBars[weeklyBars.length - 1]?.currentCalendarWeek;
+
   return (
     <div className="w-full">
-      <svg role="img" aria-label="Grafik penutupan EOD berdasarkan data provider" viewBox={`0 0 ${width} ${height}`} className="h-auto w-full">
-        <title>Riwayat penutupan harian EOD dari EODHD</title>
-        {Array.from({ length: 4 }, (_, i) => {
-          const value = low + i * range / 3;
-          return (
-            <g key={i}>
-              <line x1={inset} x2={width - inset} y1={y(value)} y2={y(value)} stroke="#334155" strokeWidth=".75" strokeDasharray="5 7"/>
-              <text x={width - inset - 5} y={y(value) - 5} fill="#94a3b8" fontSize="11" textAnchor="end">{display(value)}</text>
-            </g>
-          );
-        })}
-        <path fill="none" stroke="#57d5e5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" d={path}/>
-        <circle r="4.5" cx={x(points.length - 1)} cy={y(points[points.length - 1].close)} fill="#7ff0d6"/>
-      </svg>
-      <div className="flex justify-between text-[11px] text-slate-500">
-        <span>{points[0].date}</span>
-        <span>{points[points.length - 1].date}</span>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs leading-5 text-slate-400">
+          Candlestick OHLC · {period === "daily" ? "harian dari EODHD" : "mingguan dari agregasi EOD harian"}
+        </p>
+        <div className="flex rounded-xl border border-white/10 bg-black/20 p-1" role="group" aria-label="Pilih periode candle">
+          <button type="button" aria-pressed={period === "daily"} onClick={() => setPeriod("daily")}
+            className={period === "daily" ? "rounded-lg bg-cyan-300/15 px-3 py-1.5 text-xs font-semibold text-cyan-200" : "rounded-lg px-3 py-1.5 text-xs text-slate-400"}>
+            1D · Harian
+          </button>
+          <button type="button" aria-pressed={period === "weekly"} onClick={() => setPeriod("weekly")}
+            className={period === "weekly" ? "rounded-lg bg-cyan-300/15 px-3 py-1.5 text-xs font-semibold text-cyan-200" : "rounded-lg px-3 py-1.5 text-xs text-slate-400"}>
+            1W · Mingguan
+          </button>
+        </div>
       </div>
+      <svg role="img" aria-label={"Grafik candlestick " + (period === "daily" ? "harian" : "mingguan") + " berdasarkan OHLC EOD"} viewBox={"0 0 " + width + " " + height} className="h-auto w-full">
+        <title>Harga asli EOD: hijau penutupan naik, merah penutupan turun dari pembukaan</title>
+        {Array.from({ length: 5 }, (_, i) => {
+          const price = low + range * i / 4;
+          return <g key={i}>
+            <line x1={padding} x2={width - right + 8} y1={y(price)} y2={y(price)} stroke="#334155" strokeWidth=".75" strokeDasharray="5 7"/>
+            <text x={width - right + 15} y={y(price) + 4} fill="#94a3b8" fontSize="12">{display(price)}</text>
+          </g>;
+        })}
+        {bars.map((bar, i) => {
+          const rise = bar.close >= bar.open;
+          const color = rise ? "#39d6bb" : "#f9768d";
+          const bodyTop = y(Math.max(bar.open, bar.close));
+          const bodyHeight = Math.max(1.5, Math.abs(y(bar.open) - y(bar.close)));
+          return <g key={bar.date}>
+            <title>{bar.date + " · O " + display(bar.open) + " · H " + display(bar.high) + " · L " + display(bar.low) + " · C " + display(bar.close)}</title>
+            <line x1={x(i)} x2={x(i)} y1={y(bar.high)} y2={y(bar.low)} stroke={color} strokeWidth="1.3"/>
+            <rect x={x(i) - bodyWidth / 2} y={bodyTop} width={bodyWidth} height={bodyHeight} rx=".5" fill={color}/>
+          </g>;
+        })}
+      </svg>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <span>{bars[0].date}</span>
+        <span>{bars[bars.length - 1].date}</span>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-400">
+        <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-emerald-400"/>Close ≥ Open</span>
+        <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-rose-400"/>Close &lt; Open</span>
+      </div>
+      {period === "weekly" && (
+        <p className="mt-3 text-xs leading-6 text-amber-100">
+          Mingguan (1W) dihitung dari candle harian EOD, bukan data feed mingguan terpisah.
+          {currentWeek ? " Minggu berjalan belum tentu lengkap." : " Periksa kelengkapan sesi bursa pada setiap minggu."}
+        </p>
+      )}
     </div>
   );
 }
@@ -233,7 +274,9 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
                 <span className="flex items-center gap-2"><Clock3 size={15}/> {report.candlesUsed} candle historis</span>
               </div>
             </div>
-            {response.chart?.length > 1 && <div className="border-t border-white/10 px-6 py-5"><PriceHistoryChart points={response.chart}/></div>}
+            {response.dailyBars?.length > 1 && <div className="border-t border-white/10 px-6 py-5">
+              <PriceHistoryChart dailyBars={response.dailyBars} weeklyBars={response.weeklyBars}/>
+            </div>}
           </section>
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -291,6 +334,29 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
                 </p>
               ))}
             </div>
+          </section>
+
+          <section className="work-card p-6">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <AlertTriangle size={18} className={response.quality.status === "REVIEW" ? "text-amber-300" : "text-emerald-300"}/>
+              Pemeriksaan anomali harga historis
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              {response.quality.status === "REVIEW"
+                ? String(response.quality.totalFlags) + " kondisi perlu ditinjau dalam data OHLC tidak disesuaikan."
+                : "Tidak ditemukan kondisi sesuai ambang pemeriksaan otomatis. Keaslian data tetap perlu diverifikasi."}
+            </p>
+            {response.quality.flags.length > 0 && <div className="mt-4 space-y-3">
+              {response.quality.flags.map((flag, i) => <div key={flag.date + flag.code + i} className="rounded-xl border border-amber-400/10 bg-amber-400/[.035] p-3 text-xs leading-6">
+                <p className="font-semibold text-amber-200">{flag.date} · {flag.code.replaceAll("_", " ")}</p>
+                <p className="text-slate-400">{flag.detail}</p>
+                {flag.magnitudePct !== null && <p className="text-slate-300">Perubahan absolut: {display(flag.magnitudePct)}%</p>}
+              </div>)}
+              {response.quality.truncated && <p className="text-xs text-slate-500">Hanya 20 penanda terakhir ditampilkan.</p>}
+            </div>}
+            <p className="mt-4 text-xs leading-6 text-slate-500">
+              Pergerakan ≥20% bukan bukti harga salah. Suspensi, aksi korporasi, volatilitas, dan keterbatasan data harus diperiksa terhadap sumber independen. Candle tidak diubah atau dihapus.
+            </p>
           </section>
 
           <section className="work-card p-6">
