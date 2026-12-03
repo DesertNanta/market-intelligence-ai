@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback,useEffect,useRef,useState, type FormEvent } from "react";
 import {
   Activity, AlertTriangle, ArrowRight, BarChart3, CalendarDays,
   CheckCircle2, Clock3, CloudOff, Database, LoaderCircle,
@@ -128,13 +128,15 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<QueryResponse | null>(null);
   const [lastQuery, setLastQuery] = useState("");
+  const isBusy=useRef(false);
   const report = response?.ok ? response.report : null;
   // Browser-only recalculation of returned data; no additional provider request.
   const audit = response?.ok ? auditStockResponse(response.report, response.dailyBars) : null;
 
-  async function run(search: string) {
+  const run=useCallback(async (search: string) => {
     const value = search.trim().slice(0, 70);
-    if (!value || loading) return;
+    if (!value || isBusy.current) return;
+    isBusy.current=true;
     setQuery(value);
     setLoading(true);
     setResponse(null);
@@ -156,9 +158,18 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
         message: "Tidak dapat menghubungi server analisis. Periksa koneksi atau coba lagi.",
       });
     } finally {
+      isBusy.current=false;
       setLoading(false);
     }
-  }
+  },[]);
+
+  // Clicking a ranked market candidate opens the complete analysis directly.
+  // Defer from the effect body to avoid synchronous React state cascades.
+  useEffect(()=>{
+    if(!/^[A-Z0-9]{2,7}$/i.test(initialQuery))return;
+    const timer=window.setTimeout(()=>{void run(initialQuery);},0);
+    return ()=>window.clearTimeout(timer);
+  },[initialQuery,run]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
