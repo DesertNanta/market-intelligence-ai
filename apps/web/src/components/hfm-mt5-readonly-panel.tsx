@@ -83,7 +83,7 @@ export function HfmMt5ReadOnlyPanel(){
           <p className="mt-2 text-sm leading-6 text-slate-300">
             Mengambil bid, ask, spread, spesifikasi kontrak, serta candle
             M5/M15/H1/H4 yang telah selesai dari MT5 HFM di komputer ini.
-            <strong> Tidak membaca saldo, akun, posisi atau mengirim transaksi.</strong>
+            <strong> Hanya memeriksa identitas server broker secara lokal; tidak mengirim nomor akun, saldo, posisi atau transaksi.</strong>
           </p>
         </div>
         {enabled?(
