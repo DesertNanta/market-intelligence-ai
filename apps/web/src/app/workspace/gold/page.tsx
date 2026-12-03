@@ -1,13 +1,22 @@
 import { PageHeading } from "@/components/workspace-shell";
 import { MarketCsvWorkbench } from "@/components/market-csv-workbench";
+import { AutomaticGoldLookup } from "@/components/automatic-gold-lookup";
+import { GoldTradingViewSignalPanel } from "@/components/gold-tradingview-signal-panel";
+import { GoldIntradayRetestPanel } from "@/components/gold-intraday-retest-panel";
+import { HfmMt5ReadOnlyPanel } from "@/components/hfm-mt5-readonly-panel";
 
 export const metadata = { title: "Gold XAUUSD | Market Intelligence AI" };
 
 export default function GoldAnalysisPage() {
   return (
     <div className="space-y-6">
-      <PageHeading eyebrow="PRECIOUS METALS" title="Gold · XAUUSD" description="Analisis candle XAUUSD yang berasal dari ekspor data spot emasmu. Tidak menggabungkan PAXG atau aset kripto sebagai pengganti spot XAUUSD." />
-      <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-6 text-amber-100">Spread broker, kalender CPI/NFP/FOMC, tick streaming, dan veto risiko otomatis belum terhubung. Jangan menganggap hasil indikator CSV ini sebagai arahan transaksi pada saat berita.</div>
+      <PageHeading eyebrow="PRECIOUS METALS" title="Gold · HFM XAUUSDc" description="Integrasi read-only MT5 HFM untuk Bid/Ask dan candle M5, M15, H1, H4. Panel riset EODHD dan rating TradingView masih berdiri sendiri; sinyal broker multi-timeframe belum dinyatakan siap eksekusi." />
+      <HfmMt5ReadOnlyPanel />
+      <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-6 text-amber-100">Harga broker HFM XAUUSDc hanya berasal dari bridge lokal ketika aktif. Panel retest berikut masih menggunakan EODHD XAUUSD.FOREX yang tertunda, BUKAN quote broker, dan belum menerima data bridge sebagai input. Sinyal dan level pada panel lama bersifat riset indikatif; jangan langsung menempatkan order. Kalender makro mungkin tidak lengkap.</div>
+      <GoldIntradayRetestPanel />
+      <GoldTradingViewSignalPanel />
+      <AutomaticGoldLookup />
+      <div className="rounded-xl border border-white/10 bg-white/[.025] p-4 text-xs leading-6 text-slate-400">Mode CSV tetap tersedia bila ingin menguji candle spot broker milikmu. Data EODHD.FOREX dan CSV broker memiliki cut-off dan karakteristik berbeda; jangan menggabungkan kedua sumber secara diam-diam.</div>
       <MarketCsvWorkbench market="GOLD" />
     </div>
   );
