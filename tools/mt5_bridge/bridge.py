@@ -11,7 +11,7 @@ import os
 import re
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
@@ -236,6 +236,71 @@ def read_snapshot(mt5: Any, now: float | None = None) -> dict[str, Any]:
     return result
 
 
+def read_historical_research_bars(
+    mt5: Any, specification: dict[str, Any], now: float, days: int = 120
+) -> dict[str, Any]:
+    """HFM-only local OHLC with MT5 recorded bar spreads, no account fields.
+
+    The historical spread is a bar-level observation, not bid/ask ticks.
+    A bar with missing/zero spread must use an explicit price-cost floor
+    in the browser simulation. No quote status is changed by this export.
+    """
+    if days != 120:
+        raise ValueError("Rentang backtest harus 120 hari.")
+    start = datetime.fromtimestamp(now, tz=timezone.utc) - timedelta(days=days)
+    end = datetime.fromtimestamp(now, tz=timezone.utc)
+    out: dict[str, Any] = {
+        "version": "HFM_MT5_HISTORY_V1",
+        "broker": "HFM", "platform": "MT5", "symbol": SYMBOL,
+        "mode": "LOCAL_READ_ONLY", "brokerVerified": True,
+        "status": "HISTORICAL_ONLY", "generatedAt": timestamp_iso(now),
+        "daysRequested": days, "from": timestamp_iso(start.timestamp()),
+        "to": timestamp_iso(now), "specification": specification,
+        "timeframes": {}, "warnings": [
+            "Spread historical berasal dari field candle MT5, BUKAN tick Bid/Ask asli.",
+            "Jam broker/DST, news gap, fill limit, komisi, slippage dan tick path tidak dijamin oleh OHLC."
+        ],
+    }
+    max_rows = {"M5": 45000, "M15": 16000, "H1": 4000, "H4": 1300}
+    for name, (seconds, constant) in TIMEFRAMES.items():
+        rows = mt5.copy_rates_range(SYMBOL, getattr(mt5, constant), start, end)
+        if rows is None:
+            raise ValueError(name + ": histori MT5 gagal: periksa Max. bars in chart.")
+        if len(rows) > max_rows[name]:
+            raise ValueError(name + ": histori terlalu panjang untuk endpoint lokal terbatas.")
+        candle_list: list[dict[str, Any]] = []
+        last_time = 0
+        for row in sorted(rows, key=lambda v: int(v["time"])):
+            epoch = int(row["time"])
+            if epoch + seconds > now:
+                # Forming bars are NEVER used in backtests.
+                continue
+            o, h, low, close = (float(row[k]) for k in
+                                ("open", "high", "low", "close"))
+            vol = int(row["tick_volume"])
+            spread = int(row["spread"])
+            if (epoch <= last_time or not all(finite_positive(v) for v in
+                                             (o, h, low, close)) or
+                    h < max(o, low, close) or low > min(o, h, close) or
+                    vol < 0 or spread < 0):
+                raise ValueError(name + ": candle OHLC/volume/spread tidak valid.")
+            last_time = epoch
+            candle_list.append({
+                "time": timestamp_iso(epoch), "open": o, "high": h,
+                "low": low, "close": close, "tickVolume": vol,
+                "spreadPoints": spread,
+            })
+        # Prevent falsely reporting an extensive backtest from a few bars.
+        minimum = {"M5": 3500, "M15": 1000, "H1": 300, "H4": 230}[name]
+        if len(candle_list) < minimum:
+            raise ValueError(
+                f"{name}: hanya {len(candle_list)} candle historis. "
+                "Buka chart MT5 dan tingkatkan Tools > Options > Charts > "
+                "Max. bars in chart; histori server mungkin terbatas.")
+        out["timeframes"][name] = candle_list
+    return out
+
+
 class Mt5Service:
     def __init__(self, mt5: Any) -> None:
         self.mt5 = mt5
@@ -243,6 +308,16 @@ class Mt5Service:
         self.initialized = False
         self.cached_at = 0.0
         self.cached: dict[str, Any] | None = None
+
+    def get_history(self) -> dict[str, Any]:
+        # Force HFM read-only authentication/symbol checks before reading history.
+        snapshot = self.get()
+        if (not snapshot.get("brokerVerified") or
+                not snapshot.get("specification")):
+            raise ValueError("Terminal HFM XAUUSDc belum terverifikasi.")
+        with self.lock:
+            return read_historical_research_bars(
+                self.mt5, snapshot["specification"], time.time(), days=120)
 
     def get(self) -> dict[str, Any]:
         with self.lock:
@@ -313,6 +388,13 @@ def make_handler(service: Mt5Service) -> type[BaseHTTPRequestHandler]:
                     "version": "HFM_MT5_BRIDGE_V1", "mode": "LOCAL_READ_ONLY",
                     "symbol": SYMBOL, "health": "LISTENING",
                 })
+            if self.path == "/v1/history":
+                try:
+                    return self._response(200, service.get_history())
+                except (ValueError, TypeError, KeyError, AttributeError,
+                        OverflowError, MemoryError) as exc:
+                    # Sanitized errors only, no account or terminal credentials.
+                    return self._response(422, {"error": str(exc)[:240]})
             if self.path != "/v1/snapshot":
                 return self._response(404, {"error": "Endpoint tidak tersedia"})
             return self._response(200, service.get())
