@@ -49,7 +49,8 @@ export default async function ScannerPage() {
           <div className="mt-3 space-y-2 text-xs leading-6 text-slate-400">
             <p>Scanner watchlist EODHD (maks. 5): <strong className="text-emerald-300">Satu klik, tanpa CSV</strong></p>
             <p>Analisis multi-CSV: <strong className="text-emerald-300">Tetap tersedia secara lokal</strong></p>
-            <p>Feed harga live BEI / XAUUSD: <strong className="text-amber-300">Belum tersedia</strong></p>
+            <p>Chart TradingView (real-time / tertunda): <strong className="text-emerald-300">Tersedia sebagai sumber terpisah</strong></p>
+            <p>Feed broker live terverifikasi untuk sinyal: <strong className="text-amber-300">Belum tersedia</strong></p>
             <p>Bias BUY/SELL/WAIT teknikal: <strong className="text-emerald-300">Tersedia dari EOD</strong></p>
             <p>Eksekusi broker / sinyal live: <strong className="text-amber-300">Tidak tersedia</strong></p>
           </div>
