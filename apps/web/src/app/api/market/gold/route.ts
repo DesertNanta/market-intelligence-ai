@@ -6,6 +6,7 @@ import { aggregateCalendarWeeks, inspectCandleQuality, toChartBars } from "@/lib
 import { analyzeSmcStructure } from "@/lib/smc-research";
 import { inspectEodSessionCoverage } from "@/lib/eod-session-coverage";
 import { generateConditionalEodPlan } from "@/lib/conditional-trade-plan";
+import { auditConditionalPlanHistory } from "@/lib/signal-outcome-audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export async function GET() {
     const bars = await fetchXauusdDailyCandles();
     const quality = inspectCandleQuality(bars);
     const tradePlan = generateConditionalEodPlan("XAUUSD", "XAUUSD", bars, quality);
+    const signalAudit = auditConditionalPlanHistory("XAUUSD", "XAUUSD", bars);
     return json({
       ok: true,
       report: analyzeGoldEod(bars),
@@ -30,6 +32,7 @@ export async function GET() {
       weeklyBars: aggregateCalendarWeeks(bars).slice(-52),
       quality,
       tradePlan,
+      signalAudit,
       sessionCoverage: inspectEodSessionCoverage(bars),
       structure: analyzeSmcStructure(bars, 2),
     });
