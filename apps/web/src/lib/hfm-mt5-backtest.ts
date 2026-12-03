@@ -40,6 +40,7 @@ export type HfmBacktestReport={
   limitExpiryBars:number;maxHoldBars:number;chronologicalSplit:0.7;
   all:HfmBacktestStats;first70Pct:HfmBacktestStats;last30Pct:HfmBacktestStats;
   trades:HfmBacktestTrade[];warnings:string[];
+  topWaitReasons:Array<{reason:string;count:number}>;
 };
 export type HfmBacktestProgress={processed:number;total:number;signals:number;trades:number};
 
@@ -223,6 +224,8 @@ export async function runHfmHistoricalBacktest(
     ])) as Record<HfmTimeframe,number[]>;
   let pending:Pending|null=null,open:Open|null=null;
   let signals=0,filled=0,expired=0,checked=0;
+  const waitReasons=new Map<string,number>();
+  const noteWait=(reason:string)=>waitReasons.set(reason,(waitReasons.get(reason)??0)+1);
   const trades:HfmBacktestTrade[]=[];
   function complete(
     current:Open,exitAt:string,exit:number,
@@ -317,7 +320,8 @@ export async function runHfmHistoricalBacktest(
           specification:history.specification,timeframes:tfPayload,warnings:[],
         };
         checked++;
-        if(inspectHfmMt5Snapshot(payload,new Date(closeTime)).dataReady){
+        const source=inspectHfmMt5Snapshot(payload,new Date(closeTime));
+        if(source.dataReady){
           const signal:HfmTechnicalSignal=evaluateHfmTechnicalSetup(
             payload,new Date(closeTime));
           if(signal.status==="TECHNICAL_SETUP"&&
@@ -330,7 +334,11 @@ export async function runHfmHistoricalBacktest(
               entry:signal.entry,stopLoss:signal.stopLoss,
               takeProfit:signal.takeProfit,signaledAt:isoTime,
             }};
+          }else if(signal.status==="WAIT"){
+            noteWait(signal.reasons[0]??"Tanpa konfirmasi setup yang valid.");
           }
+        }else{
+          noteWait(source.blockers[0]??"Sumber candle historis belum valid.");
         }
       }
     }
@@ -354,7 +362,10 @@ export async function runHfmHistoricalBacktest(
     commissionPrice:fee,limitExpiryBars:expiry,maxHoldBars:hold,
     chronologicalSplit:0.7,
     all:summarize(trades),first70Pct:summarize(first),last30Pct:summarize(last),
-    trades,warnings:[
+    trades,
+    topWaitReasons:[...waitReasons.entries()].sort((a,b)=>b[1]-a[1])
+      .slice(0,8).map(([reason,count])=>({reason,count})),
+    warnings:[
       ...history.warnings,
       "Backtest historis OHLC HFM, bukan simulasi tick Bid/Ask lengkap.",
       "Spread per M5 = maksimum spread Points MT5 pada bar dan floor asumsi "+
