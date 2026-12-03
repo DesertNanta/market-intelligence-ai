@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-03  
 **Scope:** Future monthly OHLCV partition provisioning in PostgreSQL 17.  
-**QC STATUS:** **DESIGN & ISOLATED TESTS PASS / HOSTED SQL NOT DEPLOYED**.  
+**ORIGINAL QC STATUS (before deployment):** **DESIGN & ISOLATED TESTS PASS**. **POST-APPROVAL STATUS:** migration applied; see the deployment verification report linked below.  
 **Change authority:** The user requested continuation after Phase 2C's table-only deployment. This authorizes development/testing but not new database DDL, ingestion, schedule activation or Phase 2D.
 
 ## Why this stage is needed
@@ -11,7 +11,7 @@ The hosted `market_data.market_candles` table currently has only three explicit 
 
 ## Deliverables
 
-- Draft migration: `supabase/migrations/20261203004904_phase2c_candle_partition_lifecycle.sql` (filename generated with Supabase CLI).
+- Draft migration: `supabase/migrations/20261203005659_phase2c_candle_partition_lifecycle.sql` (filename generated with Supabase CLI).
 - Isolated test: `infra/db-tests/phase2c_lifecycle_smoke.sql`.
 - CI workflow: `.github/workflows/phase2c-lifecycle-tests.yml`.
 - Operator runbook: `docs/PHASE2C_PARTITION_LIFECYCLE_RUNBOOK.md`.
@@ -75,7 +75,7 @@ Initial CI checks needed repair because an old base migration test selected all 
 
 **PASS for Phase 2C.2 design and isolated database tests.** **Deployment to Supabase is BLOCKED** until the user explicitly approves the exact reviewed SQL file.
 
-If subsequently approved, apply **only** `supabase/migrations/20261203004904_phase2c_candle_partition_lifecycle.sql`, verify procedure EXECUTE ACL, six child partitions and UTC bounds, parent/child RLS, role privileges, indexes, migration history and that no candles were inserted. Reconcile file version with actual migration version without modifying SQL. Continue to block ingestion, signals, scheduler and Stage 2D until a separate QC.
+If subsequently approved, apply **only** `supabase/migrations/20261203005659_phase2c_candle_partition_lifecycle.sql`, verify procedure EXECUTE ACL, six child partitions and UTC bounds, parent/child RLS, role privileges, indexes, migration history and that no candles were inserted. Reconcile file version with actual migration version without modifying SQL. Continue to block ingestion, signals, scheduler and Stage 2D until a separate QC.
 
 ## Documentation links
 
@@ -83,3 +83,7 @@ If subsequently approved, apply **only** `supabase/migrations/20261203004904_pha
 - https://supabase.com/docs/guides/database/partitions
 - https://supabase.com/docs/guides/database/extensions/pg_partman
 - https://supabase.com/docs/guides/database/functions
+
+## Post-approval addendum — 2026-12-03
+
+The user subsequently approved applying the exact tested lifecycle SQL to Supabase. It was applied successfully as version `20261203005659`, with six partitions and restricted administrative routine privileges verified. GitHub filename was aligned with the remote migration version without changing SQL text. The earlier statements in this report about no hosted deployment describe the **pre-approval state**, not the current state. Full evidence: [Phase 2C.2 Deployment Verification](PHASE2C_LIFECYCLE_DEPLOYMENT_VERIFICATION.md). Scheduler, ingestion, backfill, signals and Phase 2D remain blocked.
