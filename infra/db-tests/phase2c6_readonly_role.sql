@@ -14,8 +14,12 @@ ALTER ROLE market_monitor_ro SET default_transaction_read_only = on;
 REVOKE CONNECT, TEMPORARY, CREATE ON DATABASE market_ai_collector_ci FROM PUBLIC;
 GRANT CONNECT ON DATABASE market_ai_collector_ci TO market_monitor_ro;
 
--- Avoid inherited public-schema access. Catalogue introspection is available
--- through PostgreSQL's pg_catalog without any market_data SELECT grant.
+-- Schema USAGE permits resolving named market_data relations and the
+-- administrative routine in pg_catalog. It DOES NOT grant table SELECT,
+-- procedure EXECUTE, or any write privilege.
+GRANT USAGE ON SCHEMA market_data TO market_monitor_ro;
+
+-- Avoid inherited public-schema access.
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 
 DO $$
@@ -29,7 +33,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Collector test role has excessive privileges';
   END IF;
-  IF has_schema_privilege('market_monitor_ro', 'market_data', 'USAGE')
+  IF NOT has_schema_privilege('market_monitor_ro', 'market_data', 'USAGE')
      OR has_table_privilege('market_monitor_ro', 'market_data.market_candles', 'SELECT')
      OR has_table_privilege('market_monitor_ro', 'market_data.market_candles', 'INSERT')
      OR has_table_privilege('market_monitor_ro', 'public.exchanges', 'INSERT')
