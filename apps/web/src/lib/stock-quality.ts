@@ -41,7 +41,7 @@ export function evaluateStockQuality(
   check("Harga > Rp50", close > 50, `Penutupan EOD Rp${close.toLocaleString("id-ID")} (tidak termasuk Rp50).`);
   check("Data bursa masih wajar", !technical.staleByCalendarDays && technical.lastTradeDateAgeDays <= 7,
     `Usia candle terakhir: ${technical.lastTradeDateAgeDays} hari kalender.`);
-  check("Riwayat dan kualitas OHLC", technical.candlesUsed >= 100 && candleQuality.status === "PASS",
+  check("Riwayat dan kualitas OHLC", technical.candlesUsed >= 100 && candleQuality.status === "NO_FLAGS",
     `${technical.candlesUsed} candle; status anomali ${candleQuality.status}.`);
   check("Tren chart", technical.trend === "UP" && technical.ema200 !== null && close > technical.ema200,
     "Close > EMA20 > EMA50 dan di atas EMA200.");
