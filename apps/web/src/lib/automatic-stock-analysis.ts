@@ -31,6 +31,7 @@ export type AutomaticStockAnalysis = {
   averageVolume20: number | null;
   latestVolume: number | null;
   relativeVolume20: number | null;
+  referenceVolume20: number | null;
   previousHigh20: number | null;
   previousLow20: number | null;
   priceRangePosition: "ABOVE" | "BELOW" | "WITHIN" | "INSUFFICIENT";
@@ -182,6 +183,7 @@ export function analyzeIdxEod(
     averageVolume20: vol20,
     latestVolume: latest.volume,
     relativeVolume20,
+    referenceVolume20: referenceVolume,
     previousHigh20,
     previousLow20,
     priceRangePosition,
