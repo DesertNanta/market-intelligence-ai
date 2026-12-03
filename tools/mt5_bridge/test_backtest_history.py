@@ -64,8 +64,10 @@ class HfmHistoryTests(unittest.TestCase):
         self.assertEqual(len(hist["timeframes"]["M5"]),4000)
         self.assertFalse(any(name=="order_send" for name,*_ in mt5.calls))
         data = json.dumps(hist).lower()
-        for secret in ("12345678","99999","account", "password",
-                       "balance","equity","order_send","position"):
+        # Financial numeric strings can naturally occur in OHLC, volume,
+        # timestamps or spreads; assert sensitive JSON FIELD names instead.
+        for secret in ("account", "password", "balance", "equity",
+                       "order_send", "position", '"login"'):
             self.assertNotIn(secret, data)
 
     def test_fails_closed_on_short_history_or_invalid_spread(self):
