@@ -88,6 +88,13 @@ test("120d replay produces honest ZERO trades on flat synthetic bars; never fake
     Date.parse(result.chronologicalSplitAt)>=Date.parse(result.firstEligibleAt));
   assert.equal(result.first70Pct.trades+result.last30Pct.trades,
     result.all.trades);
+  if(result.firstEligibleAt!==null){
+    const expected=new Date(Date.parse(result.firstEligibleAt)+
+      .7*(Date.parse(history.to)-Date.parse(result.firstEligibleAt)))
+      .toISOString();
+    assert.equal(result.chronologicalSplitAt,expected,
+      "Split must ignore all four-timeframe indicator warm-up candles.");
+  }
   assert.equal(result.signals,0);
   assert.equal(result.all.trades,0);
   assert.equal(result.all.winRate,null);
