@@ -4,7 +4,7 @@ export const HFM_MT5_TIMEFRAMES={
 } as const;
 export type HfmTimeframe=keyof typeof HFM_MT5_TIMEFRAMES;
 export type HfmBridgeStatus=
-  "LIVE"|"STALE"|"PARTIAL"|"OFFLINE"|"BROKER_MISMATCH"|
+  "LIVE"|"STALE"|"CLOCK_MISMATCH"|"PARTIAL"|"OFFLINE"|"BROKER_MISMATCH"|
   "SPEC_UNAVAILABLE"|"SYMBOL_UNAVAILABLE";
 export type HfmMt5Bar={
   time:string;open:number;high:number;low:number;close:number;tickVolume:number;
@@ -22,6 +22,8 @@ export type HfmMt5Snapshot={
   brokerVerified:boolean;status:HfmBridgeStatus;generatedAt:string;
   quote:null|{
     bid:number;ask:number;spread:number;tickAt:string;tickAgeSeconds:number;
+    rawTickAt?:string;rawTickAgeSeconds?:number;clockOffsetHours?:number|null;
+    clockBasis?:"RAW_MT5_TICK_TIME"|"EXPLICIT_LOCAL_OFFSET";
   };
   specification:null|{
     digits:number;point:number;tickSize:number;stopsLevelPoints:number;
@@ -37,7 +39,7 @@ export type HfmBridgeAssessment={
   blockers:string[];
 };
 const statuses=new Set<string>([
-  "LIVE","STALE","PARTIAL","OFFLINE","BROKER_MISMATCH",
+  "LIVE","STALE","CLOCK_MISMATCH","PARTIAL","OFFLINE","BROKER_MISMATCH",
   "SPEC_UNAVAILABLE","SYMBOL_UNAVAILABLE",
 ]);
 const record=(x:unknown):x is Record<string,unknown>=>(
@@ -53,8 +55,27 @@ function validateQuote(x:unknown){
   if(!record(x)||!positive(x.bid)||!positive(x.ask)||x.ask<=x.bid||
     !n(x.spread)||x.spread<0||!iso(x.tickAt)||!n(x.tickAgeSeconds)||
     Math.abs(x.spread-(x.ask-x.bid))>0.1)return null;
+  const offset=x.clockOffsetHours;
+  if(offset!==undefined&&offset!==null&&
+    (!Number.isInteger(offset)||!n(offset)||offset< -12||offset>14))return null;
+  const clockBasis=x.clockBasis;
+  if(clockBasis!==undefined&&clockBasis!=="RAW_MT5_TICK_TIME"&&
+    clockBasis!=="EXPLICIT_LOCAL_OFFSET")return null;
+  if(x.rawTickAt!==undefined&&!iso(x.rawTickAt))return null;
+  if(x.rawTickAgeSeconds!==undefined&&!n(x.rawTickAgeSeconds))return null;
+  if(clockBasis==="EXPLICIT_LOCAL_OFFSET"){
+    if(!n(offset)||!iso(x.rawTickAt)||!n(x.rawTickAgeSeconds)||
+      Math.abs(Date.parse(x.rawTickAt)-Date.parse(x.tickAt)-offset*3600_000)>2000)
+      return null;
+  }else if(clockBasis==="RAW_MT5_TICK_TIME"&&offset!==null&&offset!==undefined){
+    return null;
+  }
   return {
     bid:x.bid,ask:x.ask,spread:x.spread,tickAt:x.tickAt,tickAgeSeconds:x.tickAgeSeconds,
+    ...(x.rawTickAt!==undefined?{rawTickAt:x.rawTickAt}:{}),
+    ...(x.rawTickAgeSeconds!==undefined?{rawTickAgeSeconds:x.rawTickAgeSeconds}:{}),
+    ...(offset!==undefined?{clockOffsetHours:offset as number|null}:{}),
+    ...(clockBasis!==undefined?{clockBasis}:{}),
   };
 }
 function validateSpec(x:unknown){
