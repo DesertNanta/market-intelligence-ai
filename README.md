@@ -9,7 +9,8 @@ Personal-use market research workspace for Indonesian equities (BEI) and Gold XA
 - ✅ Candlestick viewer and deterministic SMA20, EMA20, EMA50, RSI14, ATR14.
 - ✅ User-owned Supabase `app_settings` with RLS; no production migrations needed for these MVP features.
 - ✅ Frontend build, typecheck, lint and 13 market-data parsing/math tests; API and isolated database security tests in GitHub Actions.
-- ⏳ Vercel project created but public deployment **blocked** until the account owner connects GitHub Login Connection. No `READY` production URL is verified.
+- ✅ Vercel production deployment built with status **READY** at https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app. **Deployment Protection still active**. Live auth/email confirmation and per-user E2E are not yet verified.
+- ⏳ Automatic Git-based deploy is blocked until the account owner connects GitHub Login Connection to Vercel; current deployment was created from a reviewed source bundle.
 - ⏳ Live BEI/XAUUSD feeds, engine-based signals, AI scanner, macro events, order flow, risk veto, backtesting and full original PRD are **not yet implemented**.
 
 **Do not treat the existing manual CSV workbench as a live trading signal service.**
@@ -47,7 +48,7 @@ For the optional FastAPI foundation, follow [apps/api/README.md](apps/api/README
 
 **[MVP release instructions and outstanding Vercel/GitHub connection blocker](docs/MVP_WEB_RELEASE_AND_DEPLOYMENT.md)**
 
-The connected Vercel team contains a `market-intelligence-ai` project with root directory `apps/web` and Supabase public variables configured, but Vercel rejected linking the GitHub repo due to a missing **GitHub Login Connection**. The repo cannot automatically deploy until the account owner completes the OAuth link. After connecting, update `NEXT_PUBLIC_SITE_URL` to the actual deployed HTTPS URL and add `https://<domain>/auth/confirm` to Supabase Auth allowed redirect URLs.
+The Vercel project now has a **READY** production build and a stable HTTPS URL, but remains behind Deployment Protection. Git auto-deploy is still blocked until the owner connects a **GitHub Login Connection**. The production `NEXT_PUBLIC_SITE_URL` was configured; the account owner must also set Supabase Auth **Site URL** and allow `https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app/auth/confirm` before signup email verification can work reliably. See [production deployment verification](docs/WEB_PRODUCTION_DEPLOYMENT_REPORT.md).
 
 ## Security and integrity
 
