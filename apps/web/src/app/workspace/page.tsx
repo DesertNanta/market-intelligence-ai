@@ -6,7 +6,7 @@ import { loadWorkspaceData } from "./actions";
 export const dynamic = "force-dynamic";
 
 const workspaces = [
-  { href: "/workspace/stock", icon: BarChart3, label: "Stock Analysis", text: "Analisis indikator dari file OHLCV saham BEI.", chip: "CSV INPUT" },
+  { href: "/workspace/stock", icon: BarChart3, label: "Cari Saham BEI", text: "Masukkan kode atau nama saham; ambil data EOD otomatis setelah API diaktifkan.", chip: "AUTO EOD API" },
   { href: "/workspace/gold", icon: TrendingUp, label: "Gold XAUUSD", text: "Analisis spot emas dari CSV XAUUSD milikmu.", chip: "CSV INPUT" },
   { href: "/workspace/watchlist", icon: Eye, label: "My Watchlist", text: "Daftar simbol pribadi yang tersimpan di akun.", chip: "PERSISTENT" },
   { href: "/workspace/history", icon: BookOpenText, label: "Analysis Journal", text: "Catatan dan observasi trading pribadi.", chip: "PERSISTENT" },
@@ -22,7 +22,7 @@ export default async function WorkspaceHome() {
         eyebrow="YOUR TRADING DESK"
         title="Market Overview"
         description="Satu ruang kerja untuk memantau daftar instrumen dan mencatat analisis berdasarkan sumber data nyata."
-        action={<Link href="/workspace/stock" className="work-button"><FileUp size={16} /> Mulai analisis <ArrowUpRight size={15} /></Link>}
+        action={<Link href="/workspace/stock" className="work-button"><FileUp size={16} /> Cari saham <ArrowUpRight size={15} /></Link>}
       />
       {loadError && <div role="alert" className="rounded-xl border border-rose-500/25 bg-rose-500/10 p-4 text-sm text-rose-200">{loadError}</div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -52,9 +52,9 @@ export default async function WorkspaceHome() {
             <div className="pointer-events-none absolute inset-0 opacity-25" style={{ backgroundImage: "linear-gradient(rgba(100,116,139,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(100,116,139,.16) 1px,transparent 1px)", backgroundSize: "44px 44px" }} />
             <div className="relative z-10 mx-auto flex max-w-md flex-col items-center justify-center py-9 text-center">
               <span className="grid h-16 w-16 place-items-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300"><FileUp size={30} /></span>
-              <h3 className="mt-5 text-xl font-bold">Harga asli, bukan ilustrasi</h3>
-              <p className="mt-3 text-sm leading-6 text-slate-400">Unggah file OHLCV dari sumber yang kamu miliki untuk menampilkan grafik serta indikator teknikal. Data tidak disimpan otomatis dan tidak menggantikan feed pasar langsung.</p>
-              <Link href="/workspace/stock" className="work-button mt-5">Impor data OHLCV <ArrowRight size={16} /></Link>
+              <h3 className="mt-5 text-xl font-bold">Analisis saham tanpa CSV</h3>
+              <p className="mt-3 text-sm leading-6 text-slate-400">Ketik kode BBCA, BBRI, atau nama perusahaan untuk meminta analisis harga harian dari API EODHD setelah token server dikonfigurasi. Mode CSV tetap tersedia jika layanan belum aktif.</p>
+              <Link href="/workspace/stock" className="work-button mt-5">Cari saham BEI <ArrowRight size={16} /></Link>
             </div>
           </div>
         </section>
@@ -66,8 +66,8 @@ export default async function WorkspaceHome() {
               { label: "Autentikasi", value: "Aktif", icon: ShieldCheck, yes: true },
               { label: "Workspace pribadi", value: "Aktif", icon: LockKeyhole, yes: true },
               { label: "Watchlist & jurnal", value: "Aktif", icon: Database, yes: true },
-              { label: "CSV technical indicators", value: "Manual", icon: Layers3, yes: true },
-              { label: "Live market feed", value: "Belum tersedia", icon: CloudOff, yes: false },
+              { label: "Indikator & CSV", value: "Aktif", icon: Layers3, yes: true },\n              { label: "EODHD provider", value: "Menunggu token server", icon: CloudOff, yes: false },
+              { label: "Streaming harga live", value: "Belum tersedia", icon: CloudOff, yes: false },
               { label: "AI signals", value: "Belum tersedia", icon: Sparkles, yes: false },
             ].map(({ label, value, icon: Icon, yes }) => (
               <div key={label} className="flex items-center justify-between gap-3">
@@ -99,7 +99,7 @@ export default async function WorkspaceHome() {
           <EmptyState icon={Eye} title="Mulai dengan watchlist pertamamu" description="Simpan simbol seperti BBCA.JK atau XAUUSD secara pribadi. Tanpa feed, simbol tidak akan diberi angka harga yang tidak terverifikasi." action={<Link href="/workspace/watchlist" className="work-button">Buka watchlist <ArrowRight size={16}/></Link>} />
         </section>
       )}
-      <p className="flex items-center gap-2 text-xs text-slate-500"><Clock3 size={14} /> Data historis yang diimpor dari file bukan harga real-time. Verifikasi sumber sebelum membuat keputusan.</p>
+      <p className="flex items-center gap-2 text-xs text-slate-500"><Clock3 size={14} /> Analisis EOD otomatis menggunakan data historis setelah aktivasi API; harga streaming real-time belum tersedia.</p>
     </div>
   );
 }
