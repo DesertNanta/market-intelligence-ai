@@ -83,6 +83,7 @@ def _parse_tls_and_health(output: str, checked_at: datetime) -> dict[str, Any]:
         not isinstance(tls, dict)
         or set(tls) != {"encrypted", "protocol", "cipher_present"}
         or tls["encrypted"] is not True
+        or not isinstance(tls["protocol"], str)
         or tls["protocol"] not in ALLOWED_PROTOCOLS
         or tls["cipher_present"] is not True
     ):
