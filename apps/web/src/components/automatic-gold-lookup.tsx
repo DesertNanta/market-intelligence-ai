@@ -6,10 +6,12 @@ import type { GoldEodReport } from "@/lib/gold-eod-analysis";
 import type { ChartBar, CandleQualityReport } from "@/lib/eod-chart-quality";
 import type { SmcResearch } from "@/lib/smc-research";
 import type { EodSessionCoverage } from "@/lib/eod-session-coverage";
+import { ConditionalTradePlanPanel } from "@/components/conditional-trade-plan-panel";
+import type { ConditionalTradePlan } from "@/lib/conditional-trade-plan";
 
 type Result =
   | { ok: true; report: GoldEodReport; dailyBars: ChartBar[];
-      quality: CandleQualityReport; structure: SmcResearch; sessionCoverage: EodSessionCoverage }
+      quality: CandleQualityReport; structure: SmcResearch; sessionCoverage: EodSessionCoverage; tradePlan: ConditionalTradePlan }
   | { ok: false; code: string; message: string };
 
 const fmt = (x: number | null, digits = 2): string => x === null ? "–"
@@ -132,6 +134,7 @@ export function AutomaticGoldLookup() {
               </p>
             </div>
           </div>
+          <ConditionalTradePlanPanel plan={result.tradePlan}/>
           <GoldCandleChart bars={result.dailyBars}/>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {[
