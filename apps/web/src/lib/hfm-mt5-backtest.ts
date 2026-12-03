@@ -34,6 +34,7 @@ export type HfmBacktestReport={
   engine:"HFM_MTF_CLOSED_BAR_V1";symbol:"XAUUSDc";
   source:"LOCAL_HFM_MT5_HISTORICAL_OHLC";isTickAccurate:false;
   start:string;end:string;daysRequested:120;barsM5:number;
+  firstEligibleAt:string|null;chronologicalSplitAt:string|null;
   signals:number;filled:number;expired:number;
   pendingAtEnd:number;openAtEnd:number;checkedClosedBars:number;
   spreadFloorPoints:number;slippagePrice:number;commissionPrice:number;
@@ -224,6 +225,7 @@ export async function runHfmHistoricalBacktest(
     ])) as Record<HfmTimeframe,number[]>;
   let pending:Pending|null=null,open:Open|null=null;
   let signals=0,filled=0,expired=0,checked=0;
+  let firstEligibleAt:string|null=null;
   const waitReasons=new Map<string,number>();
   const noteWait=(reason:string)=>waitReasons.set(reason,(waitReasons.get(reason)??0)+1);
   const trades:HfmBacktestTrade[]=[];
@@ -322,6 +324,7 @@ export async function runHfmHistoricalBacktest(
         checked++;
         const source=inspectHfmMt5Snapshot(payload,new Date(closeTime));
         if(source.dataReady){
+          if(firstEligibleAt===null)firstEligibleAt=isoTime;
           const signal:HfmTechnicalSignal=evaluateHfmTechnicalSetup(
             payload,new Date(closeTime));
           if(signal.status==="TECHNICAL_SETUP"&&
@@ -348,8 +351,12 @@ export async function runHfmHistoricalBacktest(
       await new Promise<void>(resolve=>setTimeout(resolve,0));
     }
   }
-  const splitTime=Date.parse(history.from)+.7*(
-    Date.parse(history.to)-Date.parse(history.from));
+  // Ignore warm-up history (not enough H4/H1 EMA200 samples). Divide the
+  // actually eligible historical evaluation window, not the entire file.
+  const eligibleStartMs=firstEligibleAt?Date.parse(firstEligibleAt):
+    Date.parse(history.to);
+  const splitTime=eligibleStartMs+.7*(
+    Date.parse(history.to)-eligibleStartMs);
   const first=trades.filter(t=>Date.parse(t.entryAt)<splitTime);
   const last=trades.filter(t=>Date.parse(t.entryAt)>=splitTime);
   onProgress?.({processed:m5.length,total:m5.length,signals,trades:trades.length});
@@ -357,6 +364,8 @@ export async function runHfmHistoricalBacktest(
     engine:"HFM_MTF_CLOSED_BAR_V1",symbol:"XAUUSDc",
     source:"LOCAL_HFM_MT5_HISTORICAL_OHLC",isTickAccurate:false,
     start:history.from,end:history.to,daysRequested:120,barsM5:m5.length,
+    firstEligibleAt,chronologicalSplitAt:firstEligibleAt
+      ?new Date(splitTime).toISOString():null,
     signals,filled,expired,pendingAtEnd:pending?1:0,openAtEnd:open?1:0,
     checkedClosedBars:checked,spreadFloorPoints:floor,slippagePrice:slip,
     commissionPrice:fee,limitExpiryBars:expiry,maxHoldBars:hold,
@@ -377,6 +386,7 @@ export async function runHfmHistoricalBacktest(
       "Kalender CPI/NFP/PPI/FOMC, server DST, financing dan antrean limit "+
         "tidak dimodelkan; hasil tidak memprediksi profit mendatang.",
       "Tidak ada penyesuaian parameter: 70/30 hanya laporan split kronologis.",
+      "Pembagian 70/30 dihitung dari waktu candle pertama yang lolos kesiapan empat timeframe; histori sebelumnya hanya warm-up EMA200 H4.",
     ],
   };
 }
