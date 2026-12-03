@@ -80,6 +80,30 @@ test("owner's bridge LIVE schema can support a close-to-market read-only MTF LIM
   assert.equal("orderSend" in result,false);
 });
 
+test("symmetric bearish HFM closed candles create near-bid SELL_LIMIT with structural >=3R",()=>{
+  const base=snapshot();
+  const center=3759;
+  const reflect=v=>2*center-v;
+  const flipped=Object.fromEntries(Object.entries(base.timeframes).map(([key,tf])=>[
+    key,{...tf,bars:tf.bars.map(b=>({
+      ...b,open:reflect(b.open),high:reflect(b.low),
+      low:reflect(b.high),close:reflect(b.close),
+    }))},
+  ]));
+  const raw={...base,timeframes:flipped,quote:{
+    ...base.quote,bid:reflect(base.quote.ask),ask:reflect(base.quote.bid),
+  }};
+  assert.equal(inspectHfmMt5Snapshot(raw,now).dataReady,true);
+  const result=evaluateHfmTechnicalSetup(raw,now);
+  assert.equal(result.status,"TECHNICAL_SETUP",JSON.stringify(result));
+  assert.equal(result.side,"SELL");
+  assert.equal(result.orderType,"SELL_LIMIT");
+  assert.ok(result.entry>raw.quote.bid);
+  assert.ok(result.stopLoss>result.entry);
+  assert.ok(result.takeProfit<result.entry);
+  assert.ok((result.entry-result.takeProfit)/(result.stopLoss-result.entry)>=3);
+});
+
 test("missing, stale and +2h unnormalized live data remain WAIT, no entry prices",()=>{
   const base=snapshot();
   for(const raw of [
