@@ -88,7 +88,7 @@ CREATE TABLE public.timeframes (
   display_order SMALLINT NOT NULL DEFAULT 0,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   CHECK (
-    (bucket_kind = 'FIXED' AND duration_seconds > 0)
+    (bucket_kind = 'FIXED' AND duration_seconds IS NOT NULL AND duration_seconds > 0)
     OR (bucket_kind = 'CALENDAR' AND duration_seconds IS NULL)
   )
 );
