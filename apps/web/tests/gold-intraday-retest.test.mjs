@@ -128,3 +128,43 @@ test("server-side Gold vendor calls use fixed XAUUSD.FOREX paths only, no URL fr
   assert.equal(new URL(urls[1]).searchParams.get("interval"),"1h");
   assert.ok(urls.every(x=>new URL(x).host==="eodhd.com"));
 });
+
+
+test("validated bearish H1 pivots issue SELL LIMIT ABOVE actual reference, with lower support TP",()=>{
+  const rows=fixture(-.1,.75).map((bar,i)=>{
+    const c=3772-.1*(i-149)+3*Math.sin(i*.18+.75);
+    return {...bar,open:c-.15,high:c+1.3,low:c-1.3,close:c};
+  });
+  const data=parseGoldHourlyCandles(rows,now);
+  const reference=data.at(-1).close;
+  const p=analyzeGoldRetest(data,delayed(reference),now);
+  assert.equal(p.decision,"SELL");
+  assert.equal(p.orderType,"SELL_LIMIT");
+  assert.equal(p.status,"INDICATIVE_ONLY");
+  assert.ok(p.entry>reference);
+  assert.ok(p.stopLoss>p.entry);
+  assert.ok(p.takeProfit1<reference);
+  assert.ok(p.takeProfit2<p.takeProfit1);
+  assert.ok(p.distanceFromReferencePercent<=1);
+  assert.ok(p.rewardRisk1>=1.2);
+  assert.equal(p.action,"NO_AUTOMATED_ORDER");
+});
+
+test("validated bullish H1 pivots issue BUY LIMIT BELOW reference, not a buy-stop above market",()=>{
+  const rows=fixture(.1,3.75).map((bar,i)=>{
+    const c=3772+.1*(i-149)+3*Math.sin(i*.18+3.75);
+    return {...bar,open:c-.15,high:c+1.3,low:c-1.3,close:c};
+  });
+  const data=parseGoldHourlyCandles(rows,now);
+  const reference=data.at(-1).close;
+  const p=analyzeGoldRetest(data,delayed(reference),now);
+  assert.equal(p.decision,"BUY");
+  assert.equal(p.orderType,"BUY_LIMIT");
+  assert.ok(p.entry<reference);
+  assert.ok(p.stopLoss<p.entry);
+  assert.ok(p.takeProfit1>reference);
+  assert.ok(p.takeProfit2>p.takeProfit1);
+  assert.ok(p.distanceFromReferencePercent<=1);
+  assert.ok(p.rewardRisk1>=1.2);
+  assert.equal(p.action,"NO_AUTOMATED_ORDER");
+});
