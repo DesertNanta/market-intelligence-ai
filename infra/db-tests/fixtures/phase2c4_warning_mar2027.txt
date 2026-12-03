@@ -1,0 +1,9 @@
+Output format is unaligned.
+BEGIN
+SET
+month=2027-03-01,state=PASS
+month=2027-04-01,state=PASS
+month=2027-05-01,state=MISSING_OR_UNSAFE
+month=2027-06-01,state=MISSING_OR_UNSAFE
+partition_preflight=FAIL,months_checked=4
+COMMIT
