@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback,useEffect,useRef,useState } from "react";
 import { BarChart3, LoaderCircle, ShieldAlert } from "lucide-react";
 import type { GoldEodReport } from "@/lib/gold-eod-analysis";
 import type { ChartBar, CandleQualityReport } from "@/lib/eod-chart-quality";
@@ -15,6 +15,7 @@ import { GoldManualReadinessPanel } from "@/components/gold-manual-readiness-pan
 import { GoldOfficialMacroPanel } from "@/components/gold-official-macro-panel";
 import type { OfficialMacroCalendar } from "@/lib/official-macro-calendar";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
+import { GoldAutomaticDirectionPanel } from "@/components/gold-automatic-direction-panel";
 
 type Result =
   | { ok: true; report: GoldEodReport; dailyBars: ChartBar[];
@@ -68,13 +69,15 @@ function GoldCandleChart({ bars }: { bars: ChartBar[] }) {
 }
 
 export function AutomaticGoldLookup() {
+  const runningRef=useRef(false);
   const [loading, setLoading] = useState(false);
   const [state, setState] = useState<Result | null>(null);
   const [calendar, setCalendar] = useState<OfficialMacroCalendar|null>(null);
   const [macroError, setMacroError] = useState(false);
   const [macroLoading, setMacroLoading] = useState(false);
-  async function run() {
-    if (loading) return;
+  const run=useCallback(async () => {
+    if(runningRef.current)return;
+    runningRef.current=true;
     setLoading(true);
     setState(null);
     setCalendar(null);
@@ -104,10 +107,17 @@ export function AutomaticGoldLookup() {
       setState({ ok: false, code: "NETWORK_ERROR",
         message: "Tidak dapat membaca data spot emas EOD dari server. Periksa jaringan." });
     } finally {
+      runningRef.current=false;
       setLoading(false);
       await macroRequest;
     }
-  }
+  },[]);
+  // Run the EODHD + official-calendar research once when the Gold page opens.
+  // Deferring the call avoids synchronous state updates inside React effects.
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>{void run();},0);
+    return ()=>window.clearTimeout(timer);
+  },[run]);
   const result = state?.ok ? state : null;
   return (
     <section className="work-card p-6" aria-label="Analisis otomatis XAUUSD tanpa CSV">
@@ -117,16 +127,22 @@ export function AutomaticGoldLookup() {
             <BarChart3 size={18} className="text-cyan-300"/> XAUUSD · Analisis otomatis tanpa CSV
           </h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            Ambil candle historis EODHD <strong>XAUUSD.FOREX</strong> secara otomatis.
+            Candle EODHD <strong>XAUUSD.FOREX</strong> diambil otomatis ketika halaman dibuka.
             Ini referensi harga spot emas OTC dalam USD/troy ounce, bukan PAXG, gold futures,
             kuotasi broker MT5, ataupun harga streaming.
           </p>
         </div>
         <button type="button" onClick={() => void run()} disabled={loading} className="work-button">
           {loading ? <LoaderCircle size={16} className="animate-spin"/> : <BarChart3 size={16}/>}
-          {loading ? "Mengambil data…" : "Analisis XAUUSD EOD"}
+          {loading ? "Mengambil data…" : "Periksa ulang sinyal XAUUSD"}
         </button>
       </div>
+      {result&&(
+        <div className="mt-5">
+          <GoldAutomaticDirectionPanel plan={result.tradePlan}
+            calendar={calendar} macroLoading={macroLoading}/>
+        </div>
+      )}
       <div className="mt-5">
         <MarketStreamingChart market="XAUUSD" symbol="XAUUSD"/>
       </div>
@@ -135,7 +151,11 @@ export function AutomaticGoldLookup() {
           <p className="text-sm font-semibold text-amber-200">{state.code}</p>
           <p className="mt-2 text-xs leading-6 text-slate-300">{state.message}</p>
           <p className="mt-2 text-xs text-slate-500">
-            Ketersediaan riwayat XAUUSD.FOREX bergantung pada izin paket EODHD. Tidak ada data simulasi sebagai pengganti.
+            Ketersediaan riwayat XAUUSD.FOREX bergantung pada izin paket EODHD.
+            Jika sumber ini menolak akses, mesin Market Intelligence AI tidak dapat
+            menghitung Entry/SL/TP yang tervalidasi. Penilaian BUY/SELL TradingView
+            pada panel di atas tetap tersedia sebagai sumber teknikal <strong>terpisah</strong>.
+            Periksa izin paket Forex EODHD, bukan menganggap chart TradingView sebagai data EODHD.
           </p>
         </div>
       )}
