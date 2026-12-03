@@ -7,6 +7,8 @@ import {
 import { analyzeIdxEod } from "@/lib/automatic-stock-analysis";
 import { aggregateCalendarWeeks, inspectCandleQuality, toChartBars } from "@/lib/eod-chart-quality";
 import { inspectEodSessionCoverage } from "@/lib/eod-session-coverage";
+import { analyzeSmcStructure } from "@/lib/smc-research";
+import { evaluateResearchConfluence } from "@/lib/research-confluence";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -77,6 +79,8 @@ export async function GET(req: NextRequest) {
     const report = analyzeIdxEod(symbol, displayName, candles);
     const quality = inspectCandleQuality(candles);
     const sessionCoverage = inspectEodSessionCoverage(candles);
+    const structure = analyzeSmcStructure(candles, 2);
+    const confluence = evaluateResearchConfluence(report, structure, quality, sessionCoverage);
     const weekly = aggregateCalendarWeeks(candles);
     return json({
       ok: true,
@@ -85,6 +89,8 @@ export async function GET(req: NextRequest) {
       weeklyBars: weekly.slice(-52),
       quality,
       sessionCoverage,
+      structure,
+      confluence,
     });
   } catch (e) {
     if (e instanceof MarketDataError) {
