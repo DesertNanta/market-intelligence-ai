@@ -3,11 +3,45 @@
 import { useState, type FormEvent } from "react";
 import { FlaskConical, ShieldAlert } from "lucide-react";
 import type { ChartBar } from "@/lib/eod-chart-quality";
-import { runIdxEmaBacktest, type BacktestResult } from "@/lib/idx-eod-backtest";
+import { runIdxEmaBacktest, type BacktestResult, type EquityPoint } from "@/lib/idx-eod-backtest";
+import { evaluateIdxEmaHoldout, type BacktestHoldoutReview } from "@/lib/idx-backtest-holdout";
 
 const fmt = (n: number | null, d=2) => n === null ? "–"
   : n.toLocaleString("id-ID",{maximumFractionDigits:d});
 const money = (n: number | null) => n === null ? "–" : "Rp"+fmt(n,2);
+
+function BacktestEquityTrace({ points }: { points: EquityPoint[] }) {
+  if (points.length < 2) return null;
+  const width = 800, height = 174, padding = 16;
+  const visible = points.filter((_, i) => i % Math.max(1, Math.ceil(points.length / 160)) === 0);
+  const last = points[points.length - 1];
+  if (visible[visible.length - 1].date !== last.date) visible.push(last);
+  const values = visible.map(p => p.equityIDR);
+  const min = Math.min(...values), max = Math.max(...values);
+  const range = Math.max(max - min, 1);
+  const plotted = visible.map((p, i) =>
+    (padding + i / Math.max(visible.length - 1, 1) * (width - 2 * padding)) + "," +
+    (height - padding - (p.equityIDR - min) / range * (height - 2 * padding))
+  ).join(" ");
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[.025] p-4">
+      <p className="mb-3 text-xs font-semibold text-slate-300">Kurva ekuitas historis (mark-to-close)</p>
+      <svg role="img" aria-label="Kurva ekuitas simulasi historis sesudah biaya yang diberikan pengguna"
+        className="h-auto w-full" viewBox={"0 0 " + width + " " + height}>
+        <title>Kurva ekuitas backtest historis; bukan ramalan harga atau return</title>
+        <line x1={padding} x2={width-padding} y1={height-padding} y2={height-padding}
+          stroke="#475569" strokeWidth="1"/>
+        <polyline points={plotted} fill="none" stroke="#67e8f9" strokeWidth="2"
+          strokeLinejoin="round" strokeLinecap="round"/>
+      </svg>
+      <div className="mt-2 flex justify-between gap-2 text-xs text-slate-500">
+        <span>{points[0].date}</span>
+        <span>Min {money(min)} · Max {money(max)}</span>
+        <span>{last.date}</span>
+      </div>
+    </div>
+  );
+}
 
 export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: ChartBar[] }) {
   const [equity, setEquity] = useState("");
@@ -15,21 +49,26 @@ export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: Chart
   const [sellFee, setSellFee] = useState("");
   const [slip, setSlip] = useState("");
   const [result, setResult] = useState<BacktestResult | null>(null);
+  const [holdout, setHoldout] = useState<BacktestHoldoutReview | null>(null);
   const [error, setError] = useState("");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setResult(null);
+    setHoldout(null);
     setError("");
     if ([equity,buyFee,sellFee,slip].some(x=>x.trim().length===0)) {
       setError("Isi modal, komisi beli, komisi jual dan asumsi slippage. Biaya nol harus dimasukkan secara eksplisit.");
       return;
     }
     try {
-      const output = runIdxEmaBacktest(bars, {
+      const costs = {
         startingCapitalIDR: Number(equity), buyFeePercent: Number(buyFee),
         sellFeePercent: Number(sellFee), slippagePercent: Number(slip),
-      });
+      };
+      const output = runIdxEmaBacktest(bars, costs);
+      const review = evaluateIdxEmaHoldout(bars, costs);
       setResult(output);
+      setHoldout(review);
     } catch(e) {
       setError(e instanceof Error ? e.message : "Backtest tidak tersedia.");
     }
@@ -55,7 +94,7 @@ export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: Chart
             <span className="work-label">{label}</span>
             <input className="work-input mt-2" type="number" min="0" step="any" required
               value={value} placeholder={placeholder}
-              onChange={event=>{update(event.target.value);setResult(null);setError("");}}/>
+              onChange={event=>{update(event.target.value);setResult(null);setHoldout(null);setError("");}}/>
           </label>
         ))}
         <div className="sm:col-span-2 xl:col-span-4">
@@ -81,12 +120,64 @@ export function EodBacktestPanel({ symbol, bars }: { symbol: string; bars: Chart
               </div>
             ))}
           </div>
+          <BacktestEquityTrace points={result.equityCurve}/>
           <p className="text-xs leading-6 text-amber-100">
             Data {result.firstDate} s.d. {result.lastDate}. Posisi belum ditutup: {fmt(result.openShares,0)} saham;
             hasil belum terealisasi {money(result.unrealizedPnlIDR)}.
             {result.unfilledEndOfSeriesSignal ? " Sinyal "+result.unfilledEndOfSeriesSignal+" pada candle terakhir tidak dieksekusi tanpa candle berikutnya." : ""}
             {result.skippedEntriesForCapital ? " "+result.skippedEntriesForCapital+" entry dibatalkan karena modal tidak cukup satu lot." : ""}
           </p>
+          {holdout?.status === "INSUFFICIENT" && (
+            <p className="text-xs leading-6 text-amber-100">{holdout.message}</p>
+          )}
+          {holdout?.status === "AVAILABLE" && (
+            <div className="rounded-xl border border-white/10 bg-white/[.025] p-4">
+              <h3 className="text-sm font-semibold text-white">Evaluasi 70/30 kronologis · tanpa optimasi parameter</h3>
+              <p className="mt-2 text-xs leading-6 text-slate-400">
+                Awal periode holdout: {holdout.splitDate}. EMA20/50 pada holdout hanya
+                dipanaskan dari candle sebelumnya; **posisi dan hasil perdagangan periode awal
+                tidak dibawa ke holdout**. Ini evaluasi retrospektif, bukan uji live.
+              </p>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-xs">
+                  <thead className="border-b border-white/10 text-slate-400">
+                    <tr><th className="p-3">Periode</th><th className="p-3">Candle diuji</th>
+                    <th className="p-3">Return EMA</th><th className="p-3">Pembanding pasif</th>
+                    <th className="p-3">Selisih pp</th><th className="p-3">Max DD</th>
+                    <th className="p-3">Trade tutup</th></tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ["70% awal (in-sample)",holdout.inSample],
+                      ["30% akhir (holdout)",holdout.holdout],
+                    ].map(([label, segment]) => {
+                      const item = segment as typeof holdout.inSample;
+                      return (
+                        <tr key={String(label)} className="border-b border-white/5 text-slate-300">
+                          <th className="p-3">{String(label)}<span className="block text-slate-500">
+                            {item.firstDate} – {item.lastDate}</span></th>
+                          <td className="p-3">{fmt(item.tradingSessions, 0)}</td>
+                          <td className="p-3">{fmt(item.strategy.totalReturnPct)}%</td>
+                          <td className="p-3">{item.passiveReference.returnPct === null
+                            ? "Modal kurang 1 lot" : fmt(item.passiveReference.returnPct) + "%"}</td>
+                          <td className="p-3">{item.strategyMinusPassivePctPoints === null
+                            ? "–" : fmt(item.strategyMinusPassivePctPoints) + " pp"}</td>
+                          <td className="p-3">{fmt(item.strategy.maxDrawdownPct)}%</td>
+                          <td className="p-3">{fmt(item.strategy.closedTrades, 0)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-xs leading-6 text-amber-100">
+                Pembanding pasif mensimulasikan pembelian setelah awal sesi yang layak untuk
+                sinyal (OPEN hari berikutnya), memakai modal, biaya beli, dan slippage sama,
+                tetapi tidak menjual paksa pada candle terakhir. Tanpa model likuiditas/aksi korporasi,
+                hasil tidak bisa dianggap return eksekusi aktual.
+              </p>
+            </div>
+          )}
           {result.trades.length>0 && (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[730px] text-left text-xs">
