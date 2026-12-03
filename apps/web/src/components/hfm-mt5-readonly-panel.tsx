@@ -100,7 +100,7 @@ export function HfmMt5ReadOnlyPanel(){
   const technical=evaluateHfmTechnicalSetup(
     data,new Date(nowMs>0?nowMs:0),
   );
-  const sourceLabel=error?"OFFLINE":ready?"LIVE":data?.status??"MENGHUBUNGKAN";
+  const sourceLabel=error?"OFFLINE":ready?"LIVE":data?"WAIT · DATA TIDAK VALID":"MENGHUBUNGKAN";
   const sourceReason=error
     ?"Koneksi browser ke bridge lokal gagal: "+error
     :revalidated?.blockers[0]??(
