@@ -112,10 +112,13 @@ function trend(bars:HfmMt5Bar[]):"BULLISH"|"BEARISH"|"NEUTRAL"{
   return "NEUTRAL";
 }
 
-function priceToTick(value:number,tick:number,mode:"UP"|"DOWN"):number{
+function priceToTick(
+  value:number,tick:number,digits:number,mode:"UP"|"DOWN",
+):number{
   const n=value/tick;
-  // Avoid floating-point rounding in the wrong direction at tick boundaries.
-  return round2((mode==="UP"?Math.ceil(n-1e-8):Math.floor(n+1e-8))*tick);
+  // Do not hardcode two decimals: obey MT5 digits/tick size after rounding.
+  const quantized=(mode==="UP"?Math.ceil(n-1e-8):Math.floor(n+1e-8))*tick;
+  return Number(quantized.toFixed(digits));
 }
 
 function nearestH1Barrier(
@@ -208,7 +211,7 @@ export function evaluateHfmTechnicalSetup(
     result.reasons.push("Harga Bid/Ask sudah terlalu jauh dari candle M15 selesai.");
     return result;
   }
-  const entry=priceToTick(ema5,specification.tickSize,bull?"DOWN":"UP");
+  const entry=priceToTick(ema5,specification.tickSize,specification.digits,bull?"DOWN":"UP");
   const market=bull?quote.ask:quote.bid;
   const distance=Math.abs(market-entry);
   const minDistance=Math.max(specification.minimumStopDistancePrice,
@@ -225,7 +228,7 @@ export function evaluateHfmTechnicalSetup(
   const sl=priceToTick(bull?
     Math.min(swing,entry-atr5*.8)-buffer:
     Math.max(swing,entry+atr5*.8)+buffer,
-    specification.tickSize,bull?"DOWN":"UP");
+    specification.tickSize,specification.digits,bull?"DOWN":"UP");
   const risk=bull?entry-sl:sl-entry;
   if(risk<Math.max(specification.minimumStopDistancePrice,
     quote.spread*2,specification.tickSize*5)||risk>atr15*2.5){
@@ -251,7 +254,7 @@ export function evaluateHfmTechnicalSetup(
   }
   const desired:3|5=room>=5*risk?5:3;
   const tp=priceToTick(entry+(bull?1:-1)*desired*risk,
-    specification.tickSize,bull?"UP":"DOWN");
+    specification.tickSize,specification.digits,bull?"UP":"DOWN");
   const actualRR=Math.abs(tp-entry)/risk;
   if(!finite(actualRR)||actualRR+0.00001<desired||
      (bull?tp>=barrier:tp<=barrier)){
