@@ -33,6 +33,7 @@ export type AutomaticStockAnalysis = {
   trend: "UP" | "DOWN" | "MIXED" | "INSUFFICIENT";
   momentum: "HIGH" | "LOW" | "MID" | "INSUFFICIENT";
   observations: string[];
+  summary: string[];
   dataNotes: string[];
 };
 
@@ -89,6 +90,33 @@ export function analyzeIdxEod(
   if (candles.length < 200) {
     dataNotes.push("EMA200 belum tersedia jika data historis kurang dari 200 candle.");
   }
+  const summary: string[] = [];
+  if (snapshot.trend === "UP") {
+    summary.push("Struktur historis menguat: close > EMA20 > EMA50.");
+  } else if (snapshot.trend === "DOWN") {
+    summary.push("Struktur historis melemah: close < EMA20 < EMA50.");
+  } else if (snapshot.trend === "MIXED") {
+    summary.push("Susunan close, EMA20, dan EMA50 belum membentuk tren yang konsisten.");
+  } else {
+    summary.push("Riwayat data belum cukup untuk menilai struktur EMA50.");
+  }
+  if (indicators.rsi14 === null) {
+    summary.push("RSI14 belum tersedia karena jumlah candle kurang.");
+  } else if (indicators.rsi14 >= 70) {
+    summary.push("RSI14 di area tinggi (≥70), menggambarkan momentum historis kuat; bukan kepastian koreksi.");
+  } else if (indicators.rsi14 <= 30) {
+    summary.push("RSI14 di area rendah (≤30), menggambarkan momentum historis lemah; bukan kepastian rebound.");
+  } else {
+    summary.push("RSI14 berada pada rentang 30–70.");
+  }
+  if (last20.length >= 20) {
+    summary.push("Rentang harga 20 sesi: low terendah " +
+      Math.min(...last20.map((row) => row.low)) +
+      " IDR, high tertinggi " + Math.max(...last20.map((row) => row.high)) + " IDR.");
+  }
+  if (stale) {
+    summary.push("Data berumur lebih dari 7 hari kalender; analisis mungkin tidak mencerminkan kondisi terbaru.");
+  }
   return {
     symbol: ticker,
     displayName,
@@ -121,6 +149,7 @@ export function analyzeIdxEod(
     trend: snapshot.trend,
     momentum: snapshot.momentum,
     observations: snapshot.observations,
+    summary,
     dataNotes,
   };
 }
