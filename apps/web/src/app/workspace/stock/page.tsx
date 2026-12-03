@@ -1,5 +1,6 @@
 import { PageHeading } from "@/components/workspace-shell";
 import { AutomaticStockLookup } from "@/components/automatic-stock-lookup";
+import { StockDiscovery } from "@/components/stock-discovery";
 import { MarketCsvWorkbench } from "@/components/market-csv-workbench";
 
 export const metadata = { title: "Analisis Saham Otomatis BEI | Market Intelligence AI" };
@@ -16,8 +17,9 @@ export default async function StockAnalysisPage({
       <PageHeading
         eyebrow="IDX · AUTOMATIC EOD ANALYSIS"
         title="Analisis Saham Otomatis"
-        description="Cukup ketik kode atau nama emiten BEI. Aplikasi mengambil harga historis secara otomatis dari penyedia API EODHD independen, lalu menghitung indikator tanpa mengunggah CSV. Akses memerlukan aktivasi API token di server."
+        description="Temukan saham di atas Rp50 yang lolos filter likuiditas, tren chart, volume dan fundamental. Semua angka berasal dari data EODHD yang diverifikasi; data harian EOD bukan eksekusi real-time."
       />
+      <StockDiscovery />
       <AutomaticStockLookup initialQuery={initialQuery} />
       <details className="work-card group p-6">
         <summary className="cursor-pointer font-semibold text-slate-200">
