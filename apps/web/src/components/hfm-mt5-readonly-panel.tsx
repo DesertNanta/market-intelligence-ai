@@ -150,6 +150,16 @@ export function HfmMt5ReadOnlyPanel(){
                   ))}
                 </div>
               )}
+              {data.quote&&data.quote.rawTickAt&&(
+                <p className="text-xs leading-6 text-slate-300">
+                  Timestamp mentah MT5: {new Date(data.quote.rawTickAt).toLocaleString("id-ID")}
+                  {" · "}Timestamp quote yang dipakai untuk pemeriksaan UTC:
+                  {" "}{new Date(data.quote.tickAt).toLocaleString("id-ID")}.
+                  {data.quote.clockBasis==="EXPLICIT_LOCAL_OFFSET"
+                    ?" Offset tick dikoreksi manual "+String(data.quote.clockOffsetHours)+" jam; periksa ulang saat jam server broker berubah."
+                    :" Tidak ada koreksi waktu otomatis; jika status CLOCK_MISMATCH, data tetap WAIT."}
+                </p>
+              )}
               {data.specification&&(
                 <p className="text-xs leading-6 text-slate-300">
                   Digits: {data.specification.digits} · Point: {data.specification.point} ·
