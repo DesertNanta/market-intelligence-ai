@@ -1,0 +1,183 @@
+"use client";
+
+import { useCallback,useEffect,useState } from "react";
+import Link from "next/link";
+import { ArrowRight,BarChart3,RefreshCw,ShieldAlert,Sparkles } from "lucide-react";
+import type { AutomaticIdxDiscoveryResponse } from "@/app/api/market/discover/route";
+import { MarketStreamingChart } from "@/components/market-streaming-chart";
+
+type Payload={ok:boolean;cached?:boolean;data?:AutomaticIdxDiscoveryResponse;message?:string};
+const rupiah=(n:number|null,digits=0)=>n===null?"–":
+  "Rp"+n.toLocaleString("id-ID",{maximumFractionDigits:digits});
+export function AutomaticBuyDiscovery() {
+  const [report,setReport]=useState<AutomaticIdxDiscoveryResponse|null>(null);
+  const [cached,setCached]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [selected,setSelected]=useState<string|null>(null);
+  const load=useCallback(async()=>{
+    setLoading(true);setError("");
+    try{
+      const response=await fetch("/api/market/discover",{
+        method:"GET",credentials:"same-origin",cache:"no-store",
+        headers:{Accept:"application/json"},
+      });
+      const body=await response.json() as Payload;
+      if(!response.ok||!body.ok||!body.data)
+        throw Error(body.message??"Rekomendasi pasar belum tersedia.");
+      setReport(body.data);
+      setCached(Boolean(body.cached));
+      setSelected(current=>current&&body.data!.candidates.some(x=>x.symbol===current)
+        ?current:body.data!.topBuys[0]?.symbol??body.data!.candidates[0]?.symbol??null);
+    }catch(cause){
+      setError(cause instanceof Error?cause.message:"Gagal memuat kandidat pasar.");
+    }finally{setLoading(false);}
+  },[]);
+  // Start after the effect callback returns. React 19 forbids a synchronous
+  // setState cascade triggered directly from the effect body.
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>{void load();},0);
+    return ()=>window.clearTimeout(timer);
+  },[load]);
+  return (
+    <section className="work-card p-6" aria-label="Penemuan otomatis saham BEI yang memenuhi filter BUY">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-3xl">
+          <p className="text-xs font-bold uppercase tracking-widest text-cyan-200">MARKET DISCOVERY · IDX</p>
+          <h2 className="mt-2 flex items-center gap-2 text-xl font-semibold text-white">
+            <Sparkles size={20} className="text-cyan-200"/>
+            Kandidat saham BUY otomatis · tanpa kode ticker
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-slate-300">
+            Aplikasi mencari saham dari EODHD Screener bila paket mendukung,
+            lalu memeriksa candle asli, EMA, RSI, volume, likuiditas dan risiko.
+            Hanya setup BUY yang memenuhi seluruh filter muncul sebagai kandidat prioritas.
+            <strong className="text-slate-100"> Tidak ada kewajiban membeli saham yang muncul.</strong>
+          </p>
+        </div>
+        <button type="button" disabled={loading} onClick={()=>void load()}
+          className="work-button">
+          <RefreshCw size={16} className={loading?"animate-spin":""}/>
+          {loading?"Menyaring pasar…":"Perbarui daftar"}
+        </button>
+      </div>
+      {loading&&!report&&<p className="mt-5 text-sm text-cyan-200" role="status">
+        Membaca kandidat pasar dan mengecek histori EODHD. Jumlah permintaan dibatasi.
+      </p>}
+      {error&&<p role="alert" className="mt-5 rounded-lg border border-rose-300/20 p-3 text-sm text-rose-200">{error}</p>}
+      {report&&(
+        <>
+          <div className="mt-5 flex flex-wrap items-center gap-2 text-xs">
+            <span className="work-tag">{report.mode==="EODHD_SCREENER"
+              ?"Screener EODHD aktif":"Sampel saham BEI terbatas"}</span>
+            <span className="work-tag">{report.testedCount} riwayat dianalisis</span>
+            <span className="work-tag">{report.topBuys.length} kandidat BUY</span>
+            <span className="work-tag">{cached?"Cache akun, maks. 30 menit":"Dihitung dari provider"}</span>
+          </div>
+          <p className="mt-3 text-xs leading-6 text-slate-400">
+            {report.coverageNote} Terakhir dihitung: {new Date(report.generatedAt).toLocaleString("id-ID")}.
+            Pencarian provider menggunakan {report.providerCreditsPerDiscovery} kredit Screener
+            dan hingga {report.priceHistoryRequests} permintaan histori EOD.
+            Jika cache 30 menit masih berlaku, tombol perbarui mengembalikan snapshot yang sama.
+          </p>
+          {report.topBuys.length===0?(
+            <div className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/[.03] p-5">
+              <p className="font-semibold text-amber-100">Saat ini tidak ada saham yang lolos seluruh filter BUY.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-400">
+                Ini adalah hasil WAIT untuk sampel yang diuji, bukan bukti seluruh pasar sedang bearish.
+                Aplikasi tidak akan mengarang rekomendasi ketika tren/likuiditas tidak mendukung.
+              </p>
+            </div>
+          ):(
+            <div className="mt-5 grid gap-4 xl:grid-cols-2">
+              {report.topBuys.map((item,index)=>{
+                const p=item.summary;
+                return (
+                  <article key={item.symbol}
+                    className={"rounded-xl border p-5 "+(selected===item.symbol
+                      ?"border-cyan-300/40 bg-cyan-300/[.045]":"border-white/10 bg-white/[.02]")}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-cyan-200">KANDIDAT #{index+1}</p>
+                        <p className="mt-1 text-xl font-bold text-white">{item.symbol}.JK</p>
+                        <p className="mt-1 text-xs text-slate-400">{item.name}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-slate-400">Skor filter teknikal</p>
+                        <p className="mt-1 text-2xl font-bold text-cyan-200">{item.score}/100</p>
+                        <p className="text-[11px] text-amber-100">Bukan peluang profit</p>
+                      </div>
+                    </div>
+                    <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                      {[
+                        ["Close EOD",rupiah(p.close)],
+                        ["Entry BUY bersyarat",rupiah(p.entry)],
+                        ["Stop Loss",rupiah(p.stopLoss)],
+                        ["Take Profit 1",rupiah(p.takeProfit1)],
+                        ["Take Profit 2",rupiah(p.takeProfit2)],
+                        ["RSI14 / RVOL20",
+                          (p.rsi14?.toFixed(1)??"–")+" / "+(p.relativeVolume20?.toFixed(2)??"–")+"×"],
+                      ].map(([label,value])=>(
+                        <div key={label} className="rounded-lg border border-white/10 bg-slate-950/20 p-3">
+                          <p className="text-xs text-slate-500">{label}</p>
+                          <p className="mt-1 font-semibold text-slate-100">{value}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-xs leading-5 text-slate-400">
+                      EOD {p.lastTradingDate} · QC {p.recentQuality} ·
+                      estimasi nilai transaksi 20 sesi {rupiah(item.estimated20DayTurnoverIdr)} / hari.
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button type="button" onClick={()=>setSelected(item.symbol)}
+                        className="work-button-secondary">
+                        <BarChart3 size={14}/> Tampilkan chart
+                      </button>
+                      <Link href={"/workspace/stock?q="+encodeURIComponent(item.symbol)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/20 px-3 py-2 text-xs font-semibold text-cyan-200">
+                        Analisis lengkap <ArrowRight size={14}/>
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          {selected&&(
+            <div className="mt-5">
+              <MarketStreamingChart market="IDX" symbol={selected}/>
+            </div>
+          )}
+          <details className="mt-4 rounded-xl border border-white/10 p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-200">
+              Transparansi universe, hasil WAIT dan kegagalan data
+            </summary>
+            <p className="mt-3 text-xs leading-6 text-slate-400">
+              Hanya {report.testedCount} saham dengan histori valid dari
+              {report.candidateUniverseCount} kandidat awal terhitung. Peringkat tidak
+              merepresentasikan probabilitas kemenangan atau penyaringan semua saham BEI.
+            </p>
+            <div className="mt-3 space-y-2">
+              {report.candidates.map(item=>(
+                <p key={item.symbol} className="text-xs leading-6 text-slate-400">
+                  {item.symbol} · {item.eligibleBuy?"BUY bersyarat, skor "+item.score:
+                    "WAIT / tidak lolos: "+item.eligibilityReasons.join("; ")}
+                </p>
+              ))}
+              {report.errors.map(item=>(
+                <p key={item.symbol} className="text-xs text-amber-200">
+                  {item.symbol} · {item.code}: {item.message}
+                </p>
+              ))}
+            </div>
+          </details>
+          <div className="mt-4 flex items-start gap-2 text-xs leading-6 text-amber-100">
+            <ShieldAlert size={16} className="mt-1 shrink-0"/>
+            {report.notes.join(" ")} Periksa spread, fraksi BEI, corporate action,
+            batas ARA/ARB, berita emiten dan risiko pribadi sebelum membuat keputusan.
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
