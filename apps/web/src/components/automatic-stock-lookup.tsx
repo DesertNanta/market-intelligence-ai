@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import {
   Activity, AlertTriangle, ArrowRight, BarChart3, CalendarDays,
   CheckCircle2, Clock3, CloudOff, Database, LoaderCircle,
-  Search, ShieldCheck, TrendingUp,
+  Search, ShieldCheck,
 } from "lucide-react";
 import type { AutomaticStockAnalysis } from "@/lib/automatic-stock-analysis";
 import type { StockCandidate } from "@/lib/eodhd-provider";
