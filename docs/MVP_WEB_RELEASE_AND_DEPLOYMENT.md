@@ -11,17 +11,17 @@
 - Responsive market dashboard, with true counts of personal symbols and journal entries.
 - Stock and XAUUSD analytical workbenches: **client-local CSV OHLCV** with candle chart, SMA(20), EMA(20), EMA(50), RSI(14), ATR(14), and prior-close change. Data from a user-selected file; **no fictional sample prices**.
 - User-owned watchlist, journal and preferences stored in `public.app_settings`, secured by existing RLS policies. No fresh database migrations are needed.
-- Scanner page explicitly reports UNAVAILABLE until validated live market sources, signal logic, risk veto and provenance are implemented; no BUY/SELL signal fabrication.
+- Multi-CSV technical screener processes up to 8 client-local OHLCV files, classifying descriptive EMA20/EMA50 trends, RSI, ATR% and data-quality gaps. Live AI signals remain unavailable; no BUY/SELL trade instructions are produced.
 - UTC candle timestamp preservation and configurable journal display timezone. Gold spot label XAUUSD is not treated as PAXG.
 
 The web MVP can be useful for **personal manual historical CSV analysis and journaling**, but is NOT a live professional-grade market scanner and does not connect to any broker. The original 55 PRD items are NOT all implemented.
 
 ## Testing
 
-- Node 22 CI performs Next lint, typecheck, 13 deterministic OHLCV/indicators tests, Next production build.
+- Node 22 CI performs Next lint, typecheck, **27 deterministic OHLCV, indicators and technical-screener tests**, Next production build and a protected-route runtime smoke.
 - Python 3.12 FastAPI CI runs Ruff and 175 backend/monitoring tests (current baseline).
 - Existing PostgreSQL 17 disposable tests validate database RLS, partitioning, status preflights, and TLS labs.
-- Current gap: full live two-user Supabase Auth/Data API read-write test, deployed login/logout redirect E2E, mobile usability smoke, real provider contract/licensing, historical candle persistence, live data freshness, data-engine benchmark and scanner/signal tests.
+- Signed-in user testing confirmed login, journal/watchlist save+refresh, deletion, preferences and reciprocal read isolation of two accounts. Next gaps: deliberate adversarial cross-account REST mutation tests, signup email confirmation, mobile usability, genuine CSV screener acceptance, provider licensing/contracts, historical candle persistence, feed freshness, validated strategies/backtesting and automated signal tests.
 
 ## Operator CSV format
 
@@ -50,22 +50,21 @@ Do not put a Supabase secret/service-role key, private DB password, MT5 password
 - Vercel team: `ashnelmuhammad-5508` (`team_04gKKfw76Mp8Ztm4BIk8vvCJ`).
 - Vercel project was created: `market-intelligence-ai` (`prj_0HCCzmrrDZuOek9IorSHmiGP87aJ`), Next.js, root directory `apps/web`, function region Singapore `sin1`.
 - Public Supabase project URL and the **publishable** key have been configured in Vercel environment variables (not private service-role secrets).
-- **Current deployment status:** Vercel **production READY**, deployed from a reviewed 30-file GitHub Actions bundle (without secrets), at https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app. Deployment Protection remains on. **Automatic Git-based updates still blocked:** Vercel owner lacks GitHub Login Connection (Git-source attempt failed with `git_info_fail`). The production `NEXT_PUBLIC_SITE_URL` was configured. The site has not yet passed real production login/signup/two-account E2E tests. Details: [WEB_PRODUCTION_DEPLOYMENT_REPORT.md](WEB_PRODUCTION_DEPLOYMENT_REPORT.md).
+- **Current deployment status:** Vercel production READY at https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app. Deployment Protection remains on. GitHub Login Connection is now configured, and pushes to `main` successfully trigger Vercel production builds. `NEXT_PUBLIC_SITE_URL` is configured. User-confirmed login and two-account manual workspace isolation passed; signup email confirmation and direct API authorization-negative tests remain pending. The tested scanner build is documented in [MANUAL_TECHNICAL_SCREENER_QC.md](MANUAL_TECHNICAL_SCREENER_QC.md).
 
-### Required account-owner action (one-time)
+### Account and integration configuration — completed versus pending
 
-1. Sign into https://vercel.com in the same account that owns the Vercel project.
-2. Open Account Settings → Authentication / Login Connections and connect the GitHub account that has access to `DesertNanta/market-intelligence-ai`; authorize the Vercel GitHub integration on that repository.
-3. Visit Vercel project `market-intelligence-ai` → Settings → Git and connect that same repository. Set root directory to `apps/web`.
+1. **DONE:** The owner connected Vercel with GitHub repository `DesertNanta/market-intelligence-ai`, branch `main`, root directory `apps/web`; Vercel received production deployments from commits automatically.
+2. **DONE:** The user reported saving Supabase Auth Site URL and production confirmation redirect; production login succeeded.
 4. In Project → Settings → Environment Variables, confirm `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are present. `NEXT_PUBLIC_SITE_URL` is already set for production. Do not reveal key values.
-5. In Supabase Authentication → URL Configuration, configure Site URL = `https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app` and Additional Redirect URL = `https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app/auth/confirm`, retaining local test redirects as needed. Avoid wildcard production redirects.
-6. Deploy the **tested main commit**, check that the deployment is `READY`, then test: login, signup email confirmation, watchlist add/remove, journal add/remove, settings save, CSV analysis stock/gold, scanner unavailable state, logout and cross-account isolation.
+4. **NEXT:** Verify signup email confirmation with a second newly created test mailbox if appropriate; test the scanner with authorized historical CSV and confirm chart/math on a mobile device.
+5. **SECURITY:** Verify auth password-breach protection availability and enable if supported; continue adversarial RLS/API checks and CI-gated deployment planning.
 
-The assistant may assist with GitHub and Vercel API configuration *after* the owner completes the one-time OAuth connection. There is no way to authorize that GitHub/Vercel login identity without the account holder's action.
+The owner already completed the one-time GitHub/Vercel OAuth connection. Do not disconnect the repo or use production Supabase secret keys in frontend code.
 
 ## Go-live gates
 
-**MVP internal/private manual analytics**: functional code + repository CI PASS, Vercel production build READY; **real production Auth and two-account E2E still pending**, and Deployment Protection remains on.
+**MVP internal/private manual analytics**: code + repository CI PASS; Vercel production build READY; production login, create/delete and reciprocal two-account read-isolation tests completed by the user. **Genuine CSV screener acceptance and deeper API-security tests remain pending**. Deployment Protection remains on.
 
 **Full original Market Intelligence AI PRD**: NOT DONE; still requires validated/licensed BEI/XAUUSD providers, secure ingestion, calendars/macros, technical+SMC+fundamental strategies, risk veto, signal state machine, scanner, backtest, alerts, performance benchmarks, secured production pipeline and auditing. No live market prices, automated signals or orders should be implied.
 
