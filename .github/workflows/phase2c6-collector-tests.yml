@@ -1,0 +1,206 @@
+name: Phase 2C.6 isolated trusted read-only collector
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/app/monitoring/trusted_collector.py"
+      - "apps/api/tests/test_trusted_collector.py"
+      - "infra/db-tests/phase2c6_readonly_role.sql"
+      - ".github/workflows/phase2c6-collector-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/api/app/monitoring/trusted_collector.py"
+      - "apps/api/tests/test_trusted_collector.py"
+      - "infra/db-tests/phase2c6_readonly_role.sql"
+      - ".github/workflows/phase2c6-collector-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-collector:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: market_ai_collector_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: "ci-local-admin-only"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d market_ai_collector_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+
+    env:
+      PGHOST: "127.0.0.1"
+      PGPORT: "5432"
+      PGDATABASE: market_ai_collector_ci
+      PGUSER: postgres
+      PGPASSWORD: "ci-local-admin-only"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PostgreSQL client and test dependencies
+        shell: bash
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-client
+          fi
+          python -m pip install -e "./apps/api[dev]"
+
+      - name: Generate and mask role password for THIS ephemeral test
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import secrets
+          key = secrets.token_urlsafe(40)
+          print(f"::add-mask::{key}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as stream:
+              stream.write("P2C6_TEST_PG_PASSWORD=" + key + "\n")
+          PY
+
+      - name: Build disposable approved schema (never the hosted Supabase project)
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f infra/db-tests/bootstrap.sql
+          for file in supabase/migrations/*_phase2b_*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+          for file in supabase/migrations/*_phase2c_market_candles.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+          for file in supabase/migrations/*_phase2c_candle_partition_lifecycle.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+          # Extra UTC months are created ONLY on this disposable CI database.
+          psql -X -v ON_ERROR_STOP=1 -c "
+            CALL market_data.ensure_candle_months(
+              date_trunc('month', now() AT TIME ZONE 'UTC')::date, 4);
+          "
+
+      - name: Create least-privilege login with ephemeral randomized password
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 \
+            -v monitor_password="$P2C6_TEST_PG_PASSWORD" \
+            -f infra/db-tests/phase2c6_readonly_role.sql
+
+      - name: Check role cannot write even if read-only session default is changed
+        shell: bash
+        run: |
+          set -euo pipefail
+          options=(-X -w -h 127.0.0.1 -p 5432 -U market_monitor_ro -d market_ai_collector_ci)
+          PGOPTIONS='' PGPASSWORD="$P2C6_TEST_PG_PASSWORD" \
+            psql "${options[@]}" -v ON_ERROR_STOP=1 -At \
+              -c "SELECT current_user, current_setting('default_transaction_read_only')" \
+              | grep -qx 'market_monitor_ro|on'
+          set +e
+          PGOPTIONS='' PGPASSWORD="$P2C6_TEST_PG_PASSWORD" \
+            psql "${options[@]}" -v ON_ERROR_STOP=1 \
+            -c 'SET default_transaction_read_only=off' \
+            -c "INSERT INTO public.exchanges(code,name) VALUES ('BAD-CI','Denied');" \
+            > role_write_denied.txt 2>&1
+          write_rc=$?
+          set -e
+          test "$write_rc" -ne 0
+          grep -Eiq 'permission denied|read-only transaction' role_write_denied.txt
+          echo "Collector role write attempt denied; no data inserted."
+          psql -X -At -c "SELECT COUNT(*) FROM public.exchanges;" | grep -qx 0
+
+      - name: Check wrong role credentials fail authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          PGOPTIONS='' PGPASSWORD='intentionally-wrong' \
+            psql -X -w -h 127.0.0.1 -p 5432 \
+              -U market_monitor_ro -d market_ai_collector_ci \
+              -v ON_ERROR_STOP=1 -c 'SELECT 1;' > bad_login.txt 2>&1
+          login_rc=$?
+          set -e
+          test "$login_rc" -ne 0
+          echo "Wrong ephemeral role credentials rejected."
+
+      - name: Unit-test collector guards and report status logic
+        working-directory: apps/api
+        shell: bash
+        run: |
+          ruff check app/monitoring/trusted_collector.py tests/test_trusted_collector.py
+          pytest -q tests/test_trusted_collector.py
+
+      - name: Run authenticated read-only collector against local PostgreSQL 17
+        working-directory: apps/api
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m app.monitoring.trusted_collector --test-port 5432 > collector_healthy.json
+          python - <<'PY'
+          import json
+          with open("collector_healthy.json", encoding="utf-8") as stream:
+              result = json.load(stream)
+          assert result["status"] == "HEALTHY", result["reasons"]
+          assert result["postgres_identity_checked"] is True
+          assert result["supabase_production_connected"] is False
+          assert result["database"] == "market_ai_collector_ci"
+          assert result["role"] == "market_monitor_ro"
+          assert result["notification_preview"]["send_enabled"] is False
+          print("Authenticated loopback PostgreSQL catalog read: HEALTHY, no sends.")
+          PY
+
+      - name: Simulate next-month partition outage in disposable CI database only
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+            v_month date := (date_trunc('month',now() AT TIME ZONE 'UTC')
+                              + interval '1 month')::date;
+          BEGIN
+            EXECUTE format('DROP TABLE market_data.%I',
+              'market_candles_' || to_char(v_month, 'YYYY_MM'));
+          END;
+          $$;
+          SQL
+
+      - name: Collector detects missing next-month partition as CRITICAL
+        working-directory: apps/api
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          python -m app.monitoring.trusted_collector --test-port 5432 > collector_critical.json
+          collector_rc=$?
+          set -e
+          test "$collector_rc" -eq 2
+          python - <<'PY'
+          import json
+          with open("collector_critical.json", encoding="utf-8") as stream:
+              result = json.load(stream)
+          assert result["status"] == "CRITICAL", result["reasons"]
+          assert result["postgres_identity_checked"] is True
+          assert result["supabase_production_connected"] is False
+          assert result["notification_preview"]["send_enabled"] is False
+          print("Missing next-month partition: CRITICAL, no sends.")
+          PY
+
+      - name: Ensure no scheduled workflow or hosted credentials were introduced
+        shell: bash
+        run: |
+          set -euo pipefail
+          ! grep -Eq '^[[:space:]]*schedule:' .github/workflows/phase2c6-collector-tests.yml
+          ! grep -Eq 'supabase\.(co|com)|db[.]jsgpyklgsjdejziruszv' apps/api/app/monitoring/trusted_collector.py
