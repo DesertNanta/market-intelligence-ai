@@ -1,14 +1,25 @@
 import { PageHeading } from "@/components/workspace-shell";
+import { GoldLiveDesk } from "@/components/gold-live-desk";
 import { MarketCsvWorkbench } from "@/components/market-csv-workbench";
 
-export const metadata = { title: "Gold XAUUSD | Market Intelligence AI" };
+export const metadata = { title: "Gold XAUUSD · Technical Entry Desk | Market Intelligence AI" };
 
 export default function GoldAnalysisPage() {
   return (
     <div className="space-y-6">
-      <PageHeading eyebrow="PRECIOUS METALS" title="Gold · XAUUSD" description="Analisis candle XAUUSD yang berasal dari ekspor data spot emasmu. Tidak menggabungkan PAXG atau aset kripto sebagai pengganti spot XAUUSD." />
-      <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-6 text-amber-100">Spread broker, kalender CPI/NFP/FOMC, tick streaming, dan veto risiko otomatis belum terhubung. Jangan menganggap hasil indikator CSV ini sebagai arahan transaksi pada saat berita.</div>
-      <MarketCsvWorkbench market="GOLD" />
+      <PageHeading
+        eyebrow="PRECIOUS METALS · XAUUSD.FOREX"
+        title="Gold · XAUUSD"
+        description="Quote indikatif terbaru, grafik candle M5, dan skenario BUY LIMIT atau SELL LIMIT dekat harga referensi hanya jika validasi data serta teknikal lulus. Analisis dimuat otomatis tanpa CSV."
+      />
+      <GoldLiveDesk />
+      <details className="work-card p-6">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-200">Analisis alternatif dari CSV pribadi (opsional, bukan sinyal live)</summary>
+        <p className="mt-3 text-xs leading-6 text-slate-400">
+          Riwayat CSV hanya untuk riset dan pemeriksaan indikator; tidak boleh menjadi titik entry langsung.
+        </p>
+        <div className="mt-6"><MarketCsvWorkbench market="GOLD"/></div>
+      </details>
     </div>
   );
 }
