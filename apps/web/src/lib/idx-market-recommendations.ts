@@ -51,6 +51,7 @@ export function rankIdxCandidate(
   if(turnover===null||turnover<1_000_000_000)
     reasons.push("Perkiraan nilai transaksi 20 sesi kurang dari Rp1 miliar/hari.");
   if(summary.close<=50)reasons.push("Harga harus di atas Rp50 (bukan sama dengan Rp50).");
+  if(summary.close>5000)reasons.push("Harga harus maksimal Rp5.000, sesuai batas saham yang dipilih.");
   if(summary.rsi14===null||summary.rsi14<45||summary.rsi14>72)
     reasons.push("RSI14 tidak berada di rentang kerja 45–72.");
   if(summary.relativeVolume20===null||summary.relativeVolume20<0.70)
