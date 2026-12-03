@@ -9,9 +9,16 @@ import {
 import type { AutomaticStockAnalysis } from "@/lib/automatic-stock-analysis";
 import type { StockCandidate } from "@/lib/eodhd-provider";
 import type { CandleQualityReport, ChartBar, WeeklyBar } from "@/lib/eod-chart-quality";
+import { auditStockResponse } from "@/lib/stock-response-audit";
+import type { EodSessionCoverage } from "@/lib/eod-session-coverage";
+import type { SmcResearch } from "@/lib/smc-research";
+import type { ConfluenceReport } from "@/lib/research-confluence";
+import { ResearchEvidencePanel } from "@/components/research-evidence-panel";
+import { QuickIdxComparison } from "@/components/quick-idx-comparison";
+import { EodBacktestPanel } from "@/components/idx-eod-backtest-panel";
 
 type QueryResponse =
-  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport }
+  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport }
   | { ok: false; code: string; message: string; candidates?: StockCandidate[] };
 
 function display(value: number | null | undefined, digits = 2): string {
@@ -116,6 +123,8 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
   const [response, setResponse] = useState<QueryResponse | null>(null);
   const [lastQuery, setLastQuery] = useState("");
   const report = response?.ok ? response.report : null;
+  // Browser-only recalculation of returned data; no additional provider request.
+  const audit = response?.ok ? auditStockResponse(response.report, response.dailyBars) : null;
 
   async function run(search: string) {
     const value = search.trim().slice(0, 70);
@@ -245,6 +254,8 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
         </section>
       )}
 
+      <QuickIdxComparison/>
+
       {report && response?.ok && (
         <div className="space-y-5">
           <section className="work-card overflow-hidden">
@@ -286,6 +297,11 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
               ["EMA50", report.ema50, "Tren jangka menengah"],
               ["EMA200", report.ema200, "Tren panjang, bila tersedia"],
               ["RSI14", report.rsi14, "Momentum historis"],
+              ["RVOL20", report.relativeVolume20, "Volume sesi terakhir / rerata 20 sesi sebelumnya (×)"],
+              ["Volume terakhir", report.latestVolume, "Volume mentah sesi terbaru; cek satuan ke sumber pembanding"],
+              ["Rerata volume 20 sesi lalu", report.referenceVolume20, "Penyebut RVOL20: 20 sesi sebelum candle terbaru"],
+              ["High 20 sesi lalu", report.previousHigh20, "High tertinggi 20 sesi sebelum candle terbaru"],
+              ["Low 20 sesi lalu", report.previousLow20, "Low terendah 20 sesi sebelum candle terbaru"],
               ["ATR14", report.atr14, "Rentang volatilitas (IDR)"],
               ["Support 20", report.support20, "Low terendah 20 sesi"],
               ["Resistance 20", report.resistance20, "High tertinggi 20 sesi"],
@@ -320,6 +336,15 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
                 </p>
               </div>
             </div>
+            <p className="mt-4 text-xs leading-6 text-slate-400">
+              Posisi penutupan terhadap rentang 20 sesi sebelumnya: {" "}
+              <strong className="text-slate-200">
+                {report.priceRangePosition === "ABOVE" ? "Di atas high sebelumnya"
+                  : report.priceRangePosition === "BELOW" ? "Di bawah low sebelumnya"
+                    : report.priceRangePosition === "WITHIN" ? "Di dalam rentang sebelumnya"
+                      : "Riwayat belum cukup"}
+              </strong>. Perbandingan historis ini tidak memprediksi pergerakan berikutnya.
+            </p>
             <div className="mt-5 space-y-3 rounded-xl border border-cyan-400/10 bg-cyan-400/[.035] p-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Interpretasi berbasis indikator</p>
               {report.summary.map((sentence, index) => (
@@ -331,6 +356,9 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
               {report.observations.map((observation, index) => (
                 <p key={index} className="text-xs leading-6 text-slate-400">
                   <CheckCircle2 size={13} className="mr-2 inline text-cyan-300"/>{observation}
+                  {observation.includes("jeda waktu >3× interval median") && (
+                    <span className="ml-1 text-amber-200">Ini hitungan jeda hari kalender, bukan jumlah sesi perdagangan yang hilang. Periksa cakupan hari kerja di bawah.</span>
+                  )}
                 </p>
               ))}
             </div>
@@ -358,6 +386,92 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
               Pergerakan ≥20% bukan bukti harga salah. Suspensi, aksi korporasi, volatilitas, dan keterbatasan data harus diperiksa terhadap sumber independen. Candle tidak diubah atau dihapus.
             </p>
           </section>
+
+          <section className="work-card p-6" aria-label="Pemeriksaan cakupan hari kerja bursa">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+                <CalendarDays size={18} className="text-cyan-300"/> Pemeriksaan cakupan hari kerja
+              </h2>
+              <span className="rounded-lg border border-white/15 px-3 py-1 text-xs font-semibold text-slate-200">
+                {response.sessionCoverage.status === "INSUFFICIENT" ? "DATA TERBATAS"
+                  : response.sessionCoverage.status === "NO_WEEKDAY_CANDIDATES" ? "TANPA KANDIDAT" : "PERLU CEK KALENDER"}
+              </span>
+            </div>
+            <p className="mt-3 text-sm leading-6 text-slate-300">
+              {response.sessionCoverage.status === "INSUFFICIENT"
+                ? "Minimal dua candle diperlukan untuk menilai jeda antar-sesi."
+                : response.sessionCoverage.status === "NO_WEEKDAY_CANDIDATES"
+                  ? "Tidak ada tanggal Senin–Jumat tanpa candle di antara sesi yang ditampilkan."
+                  : String(response.sessionCoverage.gapIntervalCount) + " rentang antarcandle mencakup " +
+                    String(response.sessionCoverage.weekdayDatesWithoutBar) +
+                    " tanggal Senin–Jumat tanpa candle; ini kandidat peninjauan kalender, bukan bukti sesi perdagangan hilang."}
+            </p>
+            <p className="mt-2 text-xs leading-6 text-amber-100">
+              Sabtu dan Minggu dikecualikan. Hari libur resmi BEI, penghentian perdagangan,
+              dan jadwal emiten belum diverifikasi otomatis. Tidak ada candle yang ditambahkan, diganti, atau dihapus.
+            </p>
+            {response.sessionCoverage.gaps.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {response.sessionCoverage.gaps.map((gap) => (
+                  <p key={gap.previousCandleDate + "-" + gap.nextCandleDate}
+                    className="rounded-lg border border-white/10 bg-white/[.025] px-3 py-2 text-xs leading-6 text-slate-300">
+                    {gap.previousCandleDate} → {gap.nextCandleDate} · {gap.weekdaysWithoutBar} kandidat tanggal hari kerja
+                    <span className="block text-slate-500">Rentang kandidat: {gap.firstWeekdayDate}
+                      {gap.firstWeekdayDate === gap.lastWeekdayDate ? "" : " s.d. " + gap.lastWeekdayDate}</span>
+                  </p>
+                ))}
+                {response.sessionCoverage.truncated && (
+                  <p className="text-xs text-slate-500">Hanya 12 rentang terakhir ditampilkan. Jumlah total tetap dihitung.</p>
+                )}
+              </div>
+            )}
+            <p className="mt-3 text-xs leading-6 text-slate-500">
+              Ini berbeda dari heuristik jeda kalender pada analisis teknikal. Tidak ada verifikasi otomatis
+              terhadap kalender libur resmi BEI dan tidak ada permintaan API tambahan.
+            </p>
+          </section>
+
+          <ResearchEvidencePanel report={report} structure={response.structure} confluence={response.confluence}/>
+          <EodBacktestPanel key={report.symbol + "-" + report.retrievedAt} symbol={report.symbol} bars={response.backtestBars}
+            provenance={{ symbol: report.symbol, source: report.source, currency: report.currency,
+              pricing: report.pricing, isRealtime: report.isRealtime,
+              lastTradingDate: report.lastTradingDate, close: report.close }}/>
+
+          {audit && (
+            <section className="work-card p-6" aria-label="Audit konsistensi data historis">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+                  <ShieldCheck size={18} className="text-cyan-300"/> Audit internal data yang ditampilkan
+                </h2>
+                <span className={audit.status === "REVIEW"
+                  ? "rounded-lg border border-amber-400/25 px-3 py-1 text-xs font-bold text-amber-200"
+                  : "rounded-lg border border-cyan-400/25 px-3 py-1 text-xs font-bold text-cyan-200"}>
+                  {audit.status === "PASS" ? "KONSISTEN" : audit.status === "PARTIAL" ? "DATA TERBATAS" : "PERLU DITINJAU"}
+                </span>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-slate-400">
+                Pemeriksaan ulang matematis di browser untuk harga penutupan, RVOL20, dan high/low 20 sesi sebelumnya.
+                Tidak menggunakan kuota API tambahan atau mengubah data. Status konsisten
+                <strong className="text-slate-200"> bukan verifikasi independen harga bursa</strong>.
+              </p>
+              <div className="mt-4 space-y-2">
+                {audit.checks.map((check) => (
+                  <p key={check.id} className="text-xs leading-6 text-slate-400">
+                    <span className={check.status === "REVIEW" ? "mr-2 font-semibold text-amber-200"
+                      : check.status === "SKIP" ? "mr-2 font-semibold text-slate-300"
+                        : "mr-2 font-semibold text-cyan-200"}>
+                      {check.status === "PASS" ? "PASS" : check.status === "SKIP" ? "N/A" : "REVIEW"}
+                    </span>
+                    {check.description}
+                  </p>
+                ))}
+              </div>
+              <p className="mt-4 text-xs leading-6 text-slate-500">
+                Bandingkan tanggal, OHLC, dan volume dengan sumber independen sebelum menggunakan
+                informasi ini untuk keputusan trading. Ini bukan pemeriksaan akurasi EODHD eksternal.
+              </p>
+            </section>
+          )}
 
           <section className="work-card p-6">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
