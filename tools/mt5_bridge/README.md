@@ -61,6 +61,55 @@ Lalu buka **Market Intelligence AI → Gold**, login, pilih **Hubungkan MT5 loka
 
 Panel akan meminta snapshot tiap **5 detik** selama tab aktif dan kembali OFFLINE jika terminal/bridge mati. Hasilnya belum dipakai oleh algoritma Gold H1 EODHD; panel tersebut tetap diberi label riset tertunda.
 
+## 3A. Khusus HFM: harga tersedia tetapi timestamp tick MT5 maju 2 jam
+
+Snapshot akun HFM XAUUSDc yang diterima dari pengujian pemilik pada 2026-12-03
+memiliki `generatedAt=2026-12-03T15:41:37Z` dan
+`quote.tickAt=2026-12-03T17:41:37Z`; tick tampak **+2 jam** dari jam UTC
+komputer. Bid/Ask dan candle M5/M15/H1/H4 telah terbaca. Kode sebelumnya
+menampilkan `STALE` dengan `tickAgeSeconds=-7199.9`.
+
+**Jangan** mengubah timezone Windows, menonaktifkan pemeriksaan freshness,
+atau menganggap setiap timestamp masa depan benar. Dokumentasi MetaQuotes
+mengatakan data Python MT5 UTC, tetapi pada beberapa server broker
+dilaporkan waktu tick mengikuti jam server; perbedaan ini harus ditentukan
+per terminal dan tidak boleh dikoreksi secara diam-diam.
+
+**Versi bridge terkini:**
+- Tanpa pengaturan, kemungkinan offset bulat (mis. +2 jam) akan diberi
+  `CLOCK_MISMATCH` beserta alasan. Ini tetap **WAIT**.
+- Setelah memverifikasi bahwa **jam Windows benar dan tersinkron**, terminal
+  memang terhubung ke server HFM yang diharapkan, serta waktu server
+  broker memang +2 jam dari UTC (bukan masalah sinkronisasi Windows),
+  pengguna **boleh** mengaktifkan koreksi offset secara eksplisit.
+- Hentikan bridge dengan `Ctrl+C`. Jalankan dari PowerShell folder yang sama:
+
+```powershell
+$env:HFM_MT5_TERMINAL_PATH="C:\Program Files\MetaTrader 5\terminal64.exe"
+$env:HFM_MT5_TICK_CLOCK_OFFSET_HOURS="2"
+.\.venv\Scripts\python.exe bridge.py
+```
+
+- Buka `http://127.0.0.1:8765/v1/snapshot`. Bandingkan harga
+  `quote.bid/ask` terhadap **MT5 Market Watch XAUUSDc** secara bersamaan.
+  Hasil koreksi mencakup `quote.rawTickAt` (waktu mentah broker),
+  `quote.tickAt` (UTC yang dinormalisasi), `quote.clockBasis:
+  "EXPLICIT_LOCAL_OFFSET"`, dan `quote.clockOffsetHours:2`.
+- Koreksi **hanya dianggap fresh** bila selisih waktu setelah koreksi
+  sekitar -5 sampai +15 detik dan empat timeframe tetap lengkap; jika
+  tidak, `STALE/PARTIAL` dan sistem tetap **WAIT**.
+- **Jangan gunakan nilai 2 selamanya**: broker mungkin berganti offset
+  pada daylight saving time (DST) atau perpindahan server. Validasi setiap
+  kali offset berubah. Jangan gunakan sistem untuk order otomatis.
+- Jika memerlukan koreksi untuk kasus lain, periksa sumber waktu broker
+  dahulu; jangan mengira offset dari harga atau menetapkan nilai berdasarkan
+  tebakan.
+
+Panduan pembaruan dari ZIP lama: versi kode lama tidak mengenal environment
+variable `HFM_MT5_TICK_CLOCK_OFFSET_HOURS`. Ambil versi terbaru file
+`tools/mt5_bridge/bridge.py` dari cabang GitHub yang sama sebelum mencoba
+pengaturan tersebut.
+
 ## 4. Batas keamanan
 
 - Bind interface fixed `127.0.0.1:8765`; tidak dapat dipanggil langsung dari internet atau LAN.
