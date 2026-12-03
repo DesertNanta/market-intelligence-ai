@@ -16,7 +16,7 @@ export default async function StockAnalysisPage({
       <PageHeading
         eyebrow="IDX · AUTOMATIC EOD ANALYSIS"
         title="Analisis Saham Otomatis"
-        description="Cukup ketik kode atau nama emiten BEI. Aplikasi mengambil harga historis secara otomatis dari penyedia data resmi ber-API, lalu menghitung indikator tanpa mengunggah CSV. Akses memerlukan aktivasi API token di server."
+        description="Cukup ketik kode atau nama emiten BEI. Aplikasi mengambil harga historis secara otomatis dari penyedia API EODHD independen, lalu menghitung indikator tanpa mengunggah CSV. Akses memerlukan aktivasi API token di server."
       />
       <AutomaticStockLookup initialQuery={initialQuery} />
       <details className="work-card group p-6">
