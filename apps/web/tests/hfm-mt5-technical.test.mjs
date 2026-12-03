@@ -12,9 +12,9 @@ const intervals={M5:300,M15:900,H1:3600,H4:14400};
 
 function bars(interval,settings={}){
   const {slope=.5,amplitude=0,speed=.8,highGap=1.5,lowGap=1.5,
-    latestBump=0}=settings;
+    latestBump=0,phase=0}=settings;
   return Array.from({length:240},(_,i)=>{
-    const close=3759+(i-239)*slope+amplitude*Math.sin(i*speed)
+    const close=3759+(i-239)*slope+amplitude*Math.sin(i*speed+phase)
       +(i===239?latestBump:0);
     return {
       time:new Date(now.valueOf()-(240-i)*interval*1000).toISOString(),
@@ -26,12 +26,17 @@ function bars(interval,settings={}){
 function snapshot(){
   const candles={
     M5:bars(300,{slope:.15,amplitude:.15,speed:.7,latestBump:.8}),
-    M15:bars(900,{slope:.1,amplitude:1,speed:.8,highGap:5,lowGap:5}),
+    M15:bars(900,{slope:.15,amplitude:3,speed:.35,phase:.7,highGap:2.3,lowGap:2.3}),
     H1:bars(3600,{slope:.4,highGap:2,lowGap:2}),
     H4:bars(14400,{slope:.8,highGap:3,lowGap:3}),
   };
   // A completed H1 swing high provides >5R room without inventing resistance.
   candles.H1[220].high=3880;
+  // Positive M5 fixture confirms with its candle BODY, not a false bearish
+  // liquidity sweep caused by an oversized synthetic final-candle high wick.
+  for(let index=233;index<240;index++){
+    candles.M5[index].high=candles.M5[index].close+.02;
+  }
   const bid=candles.M5.at(-1).close+.15,ask=bid+.34;
   return {
     version:"HFM_MT5_BRIDGE_V1",broker:"HFM",platform:"MT5",

@@ -159,10 +159,20 @@ export function inspectHfmMt5Snapshot(
   if(!snapshot.brokerVerified)blockers.push("Identitas broker HFM belum berhasil diverifikasi.");
   if(snapshot.status!=="LIVE")blockers.push(
     "Status bridge bukan LIVE: "+snapshot.status+".");
-  if(generatedMs>nowMs+30000||nowMs-generatedMs>15000)
+  if(generatedMs>nowMs+5000||nowMs-generatedMs>15000)
     blockers.push("Snapshot bridge sudah kedaluwarsa atau timestamp tidak sinkron.");
+  if(quote){
+    const computedAge=(generatedMs-Date.parse(quote.tickAt))/1000;
+    if(Math.abs(computedAge-quote.tickAgeSeconds)>3)
+      blockers.push("Umur tick yang dilaporkan bridge tidak konsisten dengan timestamp MT5.");
+    if(quote.rawTickAt!==undefined&&quote.rawTickAgeSeconds!==undefined){
+      const rawAge=(generatedMs-Date.parse(quote.rawTickAt))/1000;
+      if(Math.abs(rawAge-quote.rawTickAgeSeconds)>3)
+        blockers.push("Timestamp mentah tick MT5 tidak konsisten dengan umur tick mentah.");
+    }
+  }
   if(!quote)blockers.push("Bid/Ask dari MT5 belum valid.");
-  else if(Date.parse(quote.tickAt)>nowMs+30000||
+  else if(Date.parse(quote.tickAt)>nowMs+5000||
     nowMs-Date.parse(quote.tickAt)>15000)
     blockers.push("Tick HFM lebih dari 15 detik atau waktu terminal tidak sinkron.");
   if(!specification)blockers.push("Spesifikasi kontrak XAUUSDc tidak valid.");
