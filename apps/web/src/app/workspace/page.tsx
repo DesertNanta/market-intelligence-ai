@@ -14,6 +14,7 @@ const workspaces = [
 
 export default async function WorkspaceHome() {
   const { symbols, journal, loadError } = await loadWorkspaceData();
+  const eodConfigured = Boolean(process.env.EODHD_API_TOKEN?.trim());
   const stocks = symbols.filter((s) => s.asset === "STOCK");
   const gold = symbols.filter((s) => s.asset === "GOLD");
   return (
@@ -67,7 +68,7 @@ export default async function WorkspaceHome() {
               { label: "Workspace pribadi", value: "Aktif", icon: LockKeyhole, yes: true },
               { label: "Watchlist & jurnal", value: "Aktif", icon: Database, yes: true },
               { label: "Indikator & CSV", value: "Aktif", icon: Layers3, yes: true },
-              { label: "EODHD provider", value: "Menunggu token server", icon: CloudOff, yes: false },
+              { label: "EODHD historical API", value: eodConfigured ? "Terhubung (perlu uji)" : "Menunggu token", icon: CloudOff, yes: eodConfigured },
               { label: "Streaming harga live", value: "Belum tersedia", icon: CloudOff, yes: false },
               { label: "AI signals", value: "Belum tersedia", icon: Sparkles, yes: false },
             ].map(({ label, value, icon: Icon, yes }) => (
