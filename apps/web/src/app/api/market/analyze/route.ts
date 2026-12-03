@@ -86,6 +86,7 @@ export async function GET(req: NextRequest) {
       ok: true,
       report,
       dailyBars: toChartBars(candles, 85),
+      backtestBars: toChartBars(candles, 500), // Same provider response; read-only offline research.
       weeklyBars: weekly.slice(-52),
       quality,
       sessionCoverage,
