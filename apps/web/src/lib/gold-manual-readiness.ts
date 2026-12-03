@@ -19,7 +19,7 @@ export type GoldManualRiskInput = {
 };
 
 export type GoldSafetyFinding = {
-  key: "PLAN" | "QUOTE" | "SPREAD" | "MACRO" | "EVENT" | "POSITION" | "OFFICIAL_CALENDAR" | "TARGET_AFTER_COST";
+  key: "PLAN" | "QUOTE" | "SPREAD" | "MACRO" | "EVENT" | "POSITION" | "OFFICIAL_CALENDAR" | "TARGET_AFTER_COST" | "CHASE";
   verdict: "BLOCK" | "WARN" | "PASS";
   explanation: string;
 };
@@ -89,7 +89,7 @@ export function assessManualGoldReadiness(
       "Broker bid/ask, spesifikasi lot dan jadwal berita dimasukkan manual; aplikasi tidak memverifikasinya terhadap feed live.",
       "Pemeriksaan kalender hanya pengakuan pengguna; sumber BLS/FOMC harus dibaca sendiri, termasuk perbedaan zona waktu.",
       "Harga entry EOD bersyarat tidak sama dengan jaminan fill. Harga broker dapat meloncat, spread berubah, dan stop loss bisa gagal membatasi rugi.",
-      "Ukuran lot hanyalah estimasi batas risiko harga, bukan validasi margin, biaya swap, likuiditas, spread masa depan, atau kewajiban broker.",
+      "Lot matematis memakai snapshot broker di/luar trigger (jika ada), bukan asumsi fill EOD. Ini tetap bukan verifikasi eksekusi; cek margin, swap, likuiditas, dan spesifikasi kontrak.",
       "Skenario XAUUSD bukan instruksi trading atau rekomendasi yang telah diuji dan tervalidasi secara live.",
     ],
   };
@@ -124,6 +124,16 @@ export function assessManualGoldReadiness(
         ? sidePrice >= main.entry ? "AT_OR_BEYOND" : "APPROACHING"
         : sidePrice <= main.entry ? "AT_OR_BEYOND" : "APPROACHING";
       if (result.priceRelativeToTrigger === "AT_OR_BEYOND") {
+        const passedDistance=Math.abs(sidePrice-main.entry);
+        const initialRisk=Math.abs(main.entry-main.stopLoss);
+        if(passedDistance>0.25*initialRisk){
+          add("CHASE","BLOCK",
+            "Harga broker melewati entry lebih dari 25% jarak stop awal. Jangan mengejar breakout dengan level lama.");
+        }
+        if(main.direction==="BUY"?sidePrice>=main.takeProfit1:sidePrice<=main.takeProfit1){
+          add("CHASE","BLOCK",
+            "Harga broker sudah melewati target TP1 sebelum entry dapat diverifikasi.");
+        }
         add("QUOTE","WARN",
           "Kuotasi sudah melewati/menyamai trigger; belum diketahui apakah ada crossover atau harga entry masih bisa diisi.");
       }
@@ -183,7 +193,10 @@ export function assessManualGoldReadiness(
     add("POSITION","BLOCK",
       "Isi modal USD, risiko 0–5%, ons per lot sesuai kontrak broker, minimum lot, langkah lot, dan slippage maksimum USD/oz.");
   } else {
-    const stopDistance = Math.abs(main.entry-main.stopLoss);
+    const brokerSidePrice=main.direction==="BUY"?ask:bid;
+    const modeledEntry=result.priceRelativeToTrigger==="AT_OR_BEYOND"&&isPositive(brokerSidePrice)
+      ?brokerSidePrice:main.entry;
+    const stopDistance = Math.abs(modeledEntry-main.stopLoss);
     const modelRiskPerOz = stopDistance+spread+slippage;
     const riskBudgetUsd = equity*risk/100;
     const maxTheoreticalLots = riskBudgetUsd/(modelRiskPerOz*oz);
@@ -199,9 +212,10 @@ export function assessManualGoldReadiness(
       result.estimatedLots = lots;
       result.estimatedOunces = lots*oz;
       result.modelRiskUsd = lots*oz*modelRiskPerOz;
-      const tp1NetPerOz=Math.abs(main.takeProfit1-main.entry)-spread-slippage;
-      const tp2NetPerOz=Math.abs(main.takeProfit2-main.entry)-spread-slippage;
-      if(tp1NetPerOz<=0||tp2NetPerOz<=0){
+      const tp1NetPerOz=Math.abs(main.takeProfit1-modeledEntry)-spread-slippage;
+      const tp2NetPerOz=Math.abs(main.takeProfit2-modeledEntry)-spread-slippage;
+      if(!Number.isFinite(tp1NetPerOz)||!Number.isFinite(tp2NetPerOz)||
+        tp1NetPerOz<=0||tp2NetPerOz<=0){
         add("TARGET_AFTER_COST","BLOCK",
           "Target TP terlampau kecil dibanding spread/slippage; tidak ada payoff positif yang dapat disimulasikan.");
       }else{

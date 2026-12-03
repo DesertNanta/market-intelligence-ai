@@ -156,3 +156,29 @@ test("Gold EOD plan older than four calendar days cannot be manually promoted",(
   assert.equal(r.clearance,"BLOCKED");
   assert.ok(r.findings.some(x=>x.key==="PLAN"&&x.verdict==="BLOCK"));
 });
+
+
+test("XAUUSD SELL that chases too far beyond EOD entry is BLOCKED and model risk uses broker bid",()=>{
+  const r=review({...good,brokerBidUsd:3990,brokerAskUsd:3991});
+  assert.equal(r.priceRelativeToTrigger,"AT_OR_BEYOND");
+  assert.equal(r.clearance,"BLOCKED");
+  assert.ok(r.findings.some(x=>x.key==="CHASE"&&x.verdict==="BLOCK"));
+  assert.ok(r.modelRiskUsd>0);
+  assert.ok(r.modelRiskUsd<=r.riskBudgetUsd);
+});
+
+test("Gold SELL model at/beyond breakout computes stop and TP payoff from manual bid, not old EOD entry",()=>{
+  const baseline=review();
+  const triggered=review({...good,brokerBidUsd:3998,brokerAskUsd:3999});
+  assert.equal(triggered.clearance,"MANUAL_REVIEW_REQUIRED");
+  assert.equal(triggered.priceRelativeToTrigger,"AT_OR_BEYOND");
+  assert.ok(triggered.modeledRewardRisk1<baseline.modeledRewardRisk1);
+  assert.ok(triggered.modelRiskUsd>=baseline.modelRiskUsd);
+  assert.ok(triggered.modelTp1Usd<baseline.modelTp1Usd);
+});
+
+test("Gold price past TP1 vetoes entry rather than reusing an already outdated target",()=>{
+  const r=review({...good,brokerBidUsd:3969,brokerAskUsd:3970});
+  assert.equal(r.clearance,"BLOCKED");
+  assert.ok(r.findings.some(x=>x.key==="CHASE"&&x.verdict==="BLOCK"));
+});

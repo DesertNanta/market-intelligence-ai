@@ -169,8 +169,26 @@ export function AutomaticGoldLookup() {
               : " Tidak ada temuan kualitas di luar jendela sinyal."}
             Data berita dan broker belum diverifikasi oleh aplikasi.
           </p>
-          <ConditionalTradePlanPanel plan={result.tradePlan}/>
           <GoldOfficialMacroPanel calendar={calendar} loading={macroLoading} error={macroError}/>
+          <div className={"rounded-xl border p-4 text-sm leading-6 "+
+            (calendar?.risk==="MONITOR"&&calendar.status==="AVAILABLE"
+              ?"border-amber-300/20 text-amber-100"
+              :"border-rose-300/25 bg-rose-300/[.04] text-rose-100")}>
+            <strong>
+              {calendar?.risk==="BLACKOUT"
+                ?"ENTRY XAUUSD DITAHAN · BLACKOUT KALENDER RESMI"
+                :calendar?.risk!=="MONITOR"||calendar.status!=="AVAILABLE"
+                  ?"ENTRY XAUUSD DITAHAN · STATUS BERITA BELUM LENGKAP"
+                  :"BERITA TERJADWAL TERBACA · TETAP PERLU REVIEW MANUAL"}
+            </strong>
+            <p className="mt-2 text-xs">
+              Setup BUY/SELL di bawah ini bersifat teknikal EOD bersyarat,
+              bukan izin menempatkan order. Kalender resmi tidak mengukur surprise
+              CPI/NFP/FOMC, volatilitas atau bid/ask broker.
+              {macroLoading?" Pemeriksaan jadwal masih berlangsung.":""}
+            </p>
+          </div>
+          <ConditionalTradePlanPanel plan={result.tradePlan}/>
           <GoldManualReadinessPanel key={result.report.retrievedAt}
             plan={result.tradePlan} calendar={calendar}/>
           <SignalOutcomeAuditPanel audit={result.signalAudit}/>

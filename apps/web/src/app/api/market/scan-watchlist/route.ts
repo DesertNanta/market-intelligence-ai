@@ -27,6 +27,11 @@ async function scanOne(symbol:string,now:Date):Promise<ScanRow>{
   }
 }
 
+export async function GET(){
+  return json({ok:false,code:"METHOD_NOT_ALLOWED",
+    message:"Scanner berjalan hanya ketika pengguna menekan tombol Scan melalui POST."},405);
+}
+
 export async function POST(req:NextRequest) {
   // Browser-triggered only; no arbitrary ticker input and no prefetch GET.
   const origin=req.headers.get("origin");

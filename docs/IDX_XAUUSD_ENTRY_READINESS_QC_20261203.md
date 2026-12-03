@@ -30,7 +30,7 @@ The app can already find a bounded list of IDX BUY candidates without a ticker/C
 
 - Conservative valid reference plan age shortened from seven to **four** calendar days; the plan must still be refreshed when a new daily EOD candle is published.
 - Adds **hypothetical** TP1 and TP2 payoffs in USD and ratio-to-modeled-risk, considering the user-supplied spread and slippage under the engine's assumed formula. These are not forecasts, broker-fill evidence, or actual P/L.
-- A target that cannot exceed modeled broker spread/slippage is blocked. Existing BLS/FOMC automatic blackout override remains, and partial/unavailable calendar data still blocks manual readiness.
+- A target that cannot exceed modeled broker spread/slippage is blocked. For XAUUSD BUY/SELL when entered quote is already past the trigger, the modeled entry/stop/TP risk uses the **user-entered ask/bid snapshot**, NOT the old EOD entry. Chasing beyond 25% of the initial EOD stop distance or reaching TP1 before verified entry is vetoed. These are conservative uncalibrated limits, not broker-fill evidence. Existing BLS/FOMC automatic blackout override remains, and partial/unavailable calendar data still blocks manual readiness.
 - Clarifies that the official macro feed is separate from user-entered calendar confirmation.
 - Gold remains conditional **BUY/SELL/WAIT** based on EODHD, not broker-streaming XAUUSD or MetaTrader orders.
 
