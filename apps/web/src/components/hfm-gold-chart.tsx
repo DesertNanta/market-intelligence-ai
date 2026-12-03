@@ -38,7 +38,7 @@ export function HfmGoldChart({
   const chart=(()=>{
     const tf=snapshot?.timeframes[timeframe];
     const bars=tf?.bars;
-    if(!bars||bars.length<2)return null;
+    if(!snapshot||!bars||bars.length<2)return null;
     const first=Math.max(0,bars.length-maxVisible);
     const visible=bars.slice(first);
     const closes=bars.map(v=>v.close);
