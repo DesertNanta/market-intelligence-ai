@@ -63,7 +63,7 @@ export function parseGoldDelayedQuote(payload:unknown,now:Date=new Date()):GoldQ
       "Quote Forex EODHD tidak segar (maks. 3 menit), kode berbeda, atau nilai tidak valid.",422);
   return {
     source:"EODHD_DELAYED_FOREX",providerSymbol:"XAUUSD.FOREX",
-    asOf:new Date(epoch*1000).toISOString(),fetchedAt:now.toISOString(),
+    asOf:new Date(epoch!*1000).toISOString(),fetchedAt:now.toISOString(),
     last:close,bid:null,ask:null,
     delayNotice:"Harga EODHD live-delayed Forex (sekitar satu menit), bukan bid/ask broker dan tidak langsung dapat dieksekusi.",
   };
