@@ -173,7 +173,7 @@ export function AutomaticGoldLookup() {
               <p key={i} className="mt-2 text-xs leading-6 text-slate-300">{line}</p>
             ))}
             <p className="mt-3 text-xs font-semibold text-amber-200">
-              Status: WAIT · Tidak tersedia validasi peristiwa CPI/NFP/FOMC, spread, sesi intraday atau live quote.
+              Status validasi makro: BELUM TERSEDIA. Skenario BUY/SELL EOD di atas adalah level teknikal bersyarat, bukan lampu hijau eksekusi sebelum memeriksa CPI/NFP/FOMC, spread, sesi intraday atau live quote.
             </p>
           </div>
         </div>
