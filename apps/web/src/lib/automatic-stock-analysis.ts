@@ -31,6 +31,9 @@ export type AutomaticStockAnalysis = {
   averageVolume20: number | null;
   latestVolume: number | null;
   relativeVolume20: number | null;
+  previousHigh20: number | null;
+  previousLow20: number | null;
+  priceRangePosition: "ABOVE" | "BELOW" | "WITHIN" | "INSUFFICIENT";
   trend: "UP" | "DOWN" | "MIXED" | "INSUFFICIENT";
   momentum: "HIGH" | "LOW" | "MID" | "INSUFFICIENT";
   observations: string[];
@@ -87,6 +90,14 @@ export function analyzeIdxEod(
     : null;
   const relativeVolume20 = latest.volume !== null && referenceVolume !== null && referenceVolume > 0
     ? latest.volume / referenceVolume : null;
+  // Reference range intentionally excludes the current session, avoiding look-ahead.
+  const previousHigh20 = previous20.length === 20 ? Math.max(...previous20.map((row) => row.high)) : null;
+  const previousLow20 = previous20.length === 20 ? Math.min(...previous20.map((row) => row.low)) : null;
+  const priceRangePosition = previousHigh20 === null || previousLow20 === null
+    ? "INSUFFICIENT" as const
+    : latest.close > previousHigh20 ? "ABOVE" as const
+      : latest.close < previousLow20 ? "BELOW" as const
+        : "WITHIN" as const;
   const stale = calendarAgeDays > 7;
   const dataNotes = [
     "Harga OHLC harian tanpa penyesuaian split/dividen; dapat berubah pada aksi korporasi.",
@@ -122,6 +133,15 @@ export function analyzeIdxEod(
     summary.push("Rentang harga 20 sesi: low terendah " +
       Math.min(...last20.map((row) => row.low)) +
       " IDR, high tertinggi " + Math.max(...last20.map((row) => row.high)) + " IDR.");
+  }
+  if (priceRangePosition === "ABOVE") {
+    summary.push("Penutupan terakhir melampaui high 20 sesi sebelumnya; pengamatan historis, bukan konfirmasi breakout yang akan berlanjut.");
+  } else if (priceRangePosition === "BELOW") {
+    summary.push("Penutupan terakhir berada di bawah low 20 sesi sebelumnya; pengamatan historis, bukan prediksi penurunan berikutnya.");
+  } else if (priceRangePosition === "WITHIN") {
+    summary.push("Penutupan terakhir masih di dalam rentang high-low 20 sesi sebelumnya.");
+  } else {
+    summary.push("Posisi terhadap rentang 20 sesi sebelumnya belum tersedia karena riwayat kurang dari 21 candle.");
   }
   if (relativeVolume20 !== null) {
     summary.push("Volume sesi terakhir " + relativeVolume20.toFixed(2) +
@@ -162,6 +182,9 @@ export function analyzeIdxEod(
     averageVolume20: vol20,
     latestVolume: latest.volume,
     relativeVolume20,
+    previousHigh20,
+    previousLow20,
+    priceRangePosition,
     trend: snapshot.trend,
     momentum: snapshot.momentum,
     observations: snapshot.observations,
