@@ -49,7 +49,10 @@ export function StockDiscovery() {
       setBusy(false);
     }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const initial = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(initial);
+  }, [load]);
   const rows = response?.ok ? response.rows : [];
   const shortlist = response?.ok ? response.shortlist : [];
   const other = rows.filter((x) => x.decision !== "WATCH_BUY");
