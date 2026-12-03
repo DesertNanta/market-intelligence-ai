@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+import re
 from typing import Literal, Mapping, Self
 
 from pydantic import (
@@ -58,6 +59,23 @@ class CandleCandidate(BaseModel):
     source_updated_at: AwareDatetime | None = None
     received_at: AwareDatetime
     source_reference: str | None = Field(default=None, max_length=512)
+
+    @field_validator("candle_time", "received_at", "source_updated_at", mode="before")
+    @classmethod
+    def require_explicit_timezone(cls, value: object) -> object:
+        if value is None:
+            return None
+        if isinstance(value, datetime):
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError("timestamp must include a timezone")
+            return value
+        if isinstance(value, str):
+            # An ISO date-only string or offset-free timestamp is ambiguous.
+            if not re.search(r"(?:Z|[+-]\\d{2}:\\d{2})$", value.strip(), flags=re.I):
+                raise ValueError("ISO timestamp must include an explicit UTC offset")
+            return value
+        # Pydantic would otherwise silently treat Unix integers as UTC.
+        raise ValueError("timestamp must be aware datetime or ISO timestamp with offset")
 
     @field_validator("candle_time", "received_at", "source_updated_at")
     @classmethod
