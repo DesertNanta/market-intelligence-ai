@@ -50,22 +50,22 @@ Do not put a Supabase secret/service-role key, private DB password, MT5 password
 - Vercel team: `ashnelmuhammad-5508` (`team_04gKKfw76Mp8Ztm4BIk8vvCJ`).
 - Vercel project was created: `market-intelligence-ai` (`prj_0HCCzmrrDZuOek9IorSHmiGP87aJ`), Next.js, root directory `apps/web`, function region Singapore `sin1`.
 - Public Supabase project URL and the **publishable** key have been configured in Vercel environment variables (not private service-role secrets).
-- **Deployment blocker:** Vercel API rejected linking `DesertNanta/market-intelligence-ai` because the Vercel owner account lacks a **GitHub Login Connection**. A Git-source deployment attempt failed with Vercel `git_info_fail`. No READY deployment has been verified. Do NOT claim the site is live.
+- **Current deployment status:** Vercel **production READY**, deployed from a reviewed 30-file GitHub Actions bundle (without secrets), at https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app. Deployment Protection remains on. **Automatic Git-based updates still blocked:** Vercel owner lacks GitHub Login Connection (Git-source attempt failed with `git_info_fail`). The production `NEXT_PUBLIC_SITE_URL` was configured. The site has not yet passed real production login/signup/two-account E2E tests. Details: [WEB_PRODUCTION_DEPLOYMENT_REPORT.md](WEB_PRODUCTION_DEPLOYMENT_REPORT.md).
 
 ### Required account-owner action (one-time)
 
 1. Sign into https://vercel.com in the same account that owns the Vercel project.
 2. Open Account Settings → Authentication / Login Connections and connect the GitHub account that has access to `DesertNanta/market-intelligence-ai`; authorize the Vercel GitHub integration on that repository.
 3. Visit Vercel project `market-intelligence-ai` → Settings → Git and connect that same repository. Set root directory to `apps/web`.
-4. In Project → Settings → Environment Variables, confirm `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are present. Do not reveal key values. Add `NEXT_PUBLIC_SITE_URL` with the **actual HTTPS production URL** when assigned.
-5. In Supabase Authentication → URL Configuration, configure Site URL and Additional Redirect URLs to include the exact deployed `https://.../auth/confirm`, while retaining local test redirects as needed. Avoid wildcard production redirects.
+4. In Project → Settings → Environment Variables, confirm `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are present. `NEXT_PUBLIC_SITE_URL` is already set for production. Do not reveal key values.
+5. In Supabase Authentication → URL Configuration, configure Site URL = `https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app` and Additional Redirect URL = `https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app/auth/confirm`, retaining local test redirects as needed. Avoid wildcard production redirects.
 6. Deploy the **tested main commit**, check that the deployment is `READY`, then test: login, signup email confirmation, watchlist add/remove, journal add/remove, settings save, CSV analysis stock/gold, scanner unavailable state, logout and cross-account isolation.
 
 The assistant may assist with GitHub and Vercel API configuration *after* the owner completes the one-time OAuth connection. There is no way to authorize that GitHub/Vercel login identity without the account holder's action.
 
 ## Go-live gates
 
-**MVP internal/private manual analytics**: functional code + repository CI PASS, **deployment and real E2E still pending**.
+**MVP internal/private manual analytics**: functional code + repository CI PASS, Vercel production build READY; **real production Auth and two-account E2E still pending**, and Deployment Protection remains on.
 
 **Full original Market Intelligence AI PRD**: NOT DONE; still requires validated/licensed BEI/XAUUSD providers, secure ingestion, calendars/macros, technical+SMC+fundamental strategies, risk veto, signal state machine, scanner, backtest, alerts, performance benchmarks, secured production pipeline and auditing. No live market prices, automated signals or orders should be implied.
 
