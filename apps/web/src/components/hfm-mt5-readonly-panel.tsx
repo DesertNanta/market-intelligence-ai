@@ -7,6 +7,8 @@ import {
   type HfmBridgeAssessment,type HfmTimeframe,
 } from "@/lib/hfm-mt5-bridge";
 
+import {evaluateHfmTechnicalSetup} from "@/lib/hfm-mt5-technical";
+
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
 const fmt=(n:number,digits=2)=>n.toLocaleString("en-US",{
   minimumFractionDigits:Math.min(digits,2),
@@ -69,6 +71,7 @@ export function HfmMt5ReadOnlyPanel(){
   };
   const data=assessment?.snapshot;
   const ready=assessment?.dataReady===true;
+  const technical=evaluateHfmTechnicalSetup(assessment?.snapshot);
   return (
     <section className="work-card p-6" aria-label="HFM MT5 XAUUSDc live read-only bridge">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -206,6 +209,76 @@ export function HfmMt5ReadOnlyPanel(){
                   ))}
                 </div>
               )}
+              <div className="rounded-xl border border-cyan-400/20 bg-cyan-500/[.04] p-4" aria-label="Riset sinyal teknikal HFM MT5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold text-white">
+                    Riset otomatis Gold · H4/H1/M15/M5
+                  </h3>
+                  <span className={"work-tag "+(technical.status==="TECHNICAL_SETUP"
+                    ?"text-cyan-200":"text-amber-200")}>
+                    {technical.status==="TECHNICAL_SETUP"
+                      ?technical.orderType+" · RISET":"WAIT · BELUM ADA SETUP"}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-6 text-slate-300">
+                  Analisis ini menggunakan hanya data HFM MT5 XAUUSDc yang
+                  dibaca dari browser lokal, bukan CSV, EODHD atau kuotasi TradingView.
+                  Kalkulasi menggunakan candle yang telah tutup: EMA20/50/200,
+                  RSI14, MACD12/26/9, ATR14, pivot H1 dan konfirmasi M5.
+                  Tidak ada order yang dikirim ke broker.
+                </p>
+                <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    ["Tren H4",technical.indicators.h4Trend],
+                    ["Tren H1",technical.indicators.h1Trend],
+                    ["RSI14 M15",technical.indicators.m15Rsi?.toFixed(2)??"—"],
+                    ["ATR14 M15",technical.indicators.m15Atr?.toFixed(2)??"—"],
+                  ].map(([label,value])=>(
+                    <div key={label} className="rounded-lg border border-white/10 p-3">
+                      <p className="text-slate-400">{label}</p>
+                      <p className="mt-1 font-semibold text-slate-100">{value}</p>
+                    </div>
+                  ))}
+                </div>
+                {technical.status==="TECHNICAL_SETUP"&&(
+                  <div className="mt-3 rounded-lg border border-cyan-400/20 p-3">
+                    <p className="text-sm font-semibold text-cyan-100">
+                      {technical.orderType} · setup teknikal read-only
+                    </p>
+                    <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                      {[
+                        ["Entry LIMIT",technical.entry],
+                        ["Stop Loss",technical.stopLoss],
+                        ["Take Profit",technical.takeProfit],
+                        ["RR indikatif",technical.riskReward===null?null:
+                          "1:"+technical.riskReward],
+                      ].map(([label,value])=>(
+                        <div key={label} className="rounded-lg border border-white/10 p-3">
+                          <p className="text-xs text-slate-400">{label}</p>
+                          <p className="mt-1 font-semibold text-white">
+                            {typeof value==="number"?fmt(value,2):value??"—"}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="mt-3 space-y-1">
+                  {technical.reasons.slice(0,5).map((reason,i)=>(
+                    <p key={i} className="text-xs leading-6 text-slate-300">
+                      {reason}
+                    </p>
+                  ))}
+                </div>
+                <p className="mt-3 text-xs leading-6 text-amber-100">
+                  Kalender CPI/NFP/PPI/FOMC dan pembatasan berita belum
+                  terverifikasi secara otomatis. Sinyal di atas hanya
+                  perencanaan teknikal, bukan instruksi eksekusi; periksa berita,
+                  spread dan harga terkini kembali sebelum keputusan manual.
+                  Jika WAIT, jangan entry berdasarkan panel ini.
+                  Belum mencakup validasi BOS/CHoCH, order block atau FVG.
+                </p>
+              </div>
               {ready&&<p className="text-xs text-cyan-100">
                 Kuotasi dan empat timeframe valid untuk pengembangan analisis berikutnya.
                 Ini bukan persetujuan entry atau sinyal trading.

@@ -10,7 +10,7 @@ export const metadata = { title: "Gold XAUUSD | Market Intelligence AI" };
 export default function GoldAnalysisPage() {
   return (
     <div className="space-y-6">
-      <PageHeading eyebrow="PRECIOUS METALS" title="Gold · HFM XAUUSDc" description="Integrasi read-only MT5 HFM untuk Bid/Ask dan candle M5, M15, H1, H4. Panel riset EODHD dan rating TradingView masih berdiri sendiri; sinyal broker multi-timeframe belum dinyatakan siap eksekusi." />
+      <PageHeading eyebrow="PRECIOUS METALS" title="Gold · HFM XAUUSDc" description="Integrasi read-only MT5 HFM untuk Bid/Ask dan candle M5, M15, H1, H4. Menyaring setup teknikal multi-timeframe HFM MT5 secara read-only dengan WAIT jika kondisi tidak memenuhi syarat. EODHD dan TradingView terpisah; tidak ada eksekusi order dan kalender berita belum terintegrasi." />
       <HfmMt5ReadOnlyPanel />
       <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-6 text-amber-100">Harga broker HFM XAUUSDc hanya berasal dari bridge lokal ketika aktif. Panel retest berikut masih menggunakan EODHD XAUUSD.FOREX yang tertunda, BUKAN quote broker, dan belum menerima data bridge sebagai input. Sinyal dan level pada panel lama bersifat riset indikatif; jangan langsung menempatkan order. Kalender makro mungkin tidak lengkap.</div>
       <GoldIntradayRetestPanel />
