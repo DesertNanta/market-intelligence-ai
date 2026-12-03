@@ -66,7 +66,8 @@ export default async function WorkspaceHome() {
               { label: "Autentikasi", value: "Aktif", icon: ShieldCheck, yes: true },
               { label: "Workspace pribadi", value: "Aktif", icon: LockKeyhole, yes: true },
               { label: "Watchlist & jurnal", value: "Aktif", icon: Database, yes: true },
-              { label: "Indikator & CSV", value: "Aktif", icon: Layers3, yes: true },\n              { label: "EODHD provider", value: "Menunggu token server", icon: CloudOff, yes: false },
+              { label: "Indikator & CSV", value: "Aktif", icon: Layers3, yes: true },
+              { label: "EODHD provider", value: "Menunggu token server", icon: CloudOff, yes: false },
               { label: "Streaming harga live", value: "Belum tersedia", icon: CloudOff, yes: false },
               { label: "AI signals", value: "Belum tersedia", icon: Sparkles, yes: false },
             ].map(({ label, value, icon: Icon, yes }) => (
