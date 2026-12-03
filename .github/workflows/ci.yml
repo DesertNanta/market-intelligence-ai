@@ -49,3 +49,6 @@ jobs:
       - name: Build
         working-directory: apps/web
         run: npm run build
+      - name: Runtime smoke for private workspace and login
+        working-directory: apps/web
+        run: npm run test:runtime
