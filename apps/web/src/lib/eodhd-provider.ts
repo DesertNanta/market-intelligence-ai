@@ -49,7 +49,7 @@ export function parseIdxQuery(input: string): { kind: "TICKER" | "NAME"; term: s
   if (/^[A-Za-z0-9]{2,7}\.JK$/i.test(normalized)) {
     return { kind: "TICKER", term: normalized.slice(0, -3).toUpperCase() };
   }
-  if (!/^[a-zA-Z0-9 .,&'()\-/]{3,70}$/.test(normalized)) {
+  if (!/^[a-zA-Z0-9 .,&'()-]{3,70}$/.test(normalized)) {
     throw new MarketDataError(
       "INVALID_QUERY", "Masukkan kode BEI (contoh: BBCA) atau nama perusahaan (3–70 karakter).", 400,
     );
