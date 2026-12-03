@@ -87,6 +87,16 @@ def test_authenticated_healthy_report_is_preview_only(channel):
     assert preview["send_enabled"] is False
     assert preview["would_notify_if_approved"] is False
     assert preview["recipient"] == "NOT_CONFIGURED"
+    if channel == "email":
+        assert preview["email_to"] == "NOT_CONFIGURED"
+        assert preview["email_subject"].startswith("[DRY RUN]")
+        assert preview["email_body"] == preview["body"]
+        assert "telegram_text" not in preview
+    else:
+        assert preview["telegram_chat_id"] == "NOT_CONFIGURED"
+        assert preview["telegram_text"] == preview["body"]
+        assert preview["telegram_parse_mode"] == "plain"
+        assert "email_body" not in preview
 
 
 @pytest.mark.parametrize("channel", ["email", "telegram"])
