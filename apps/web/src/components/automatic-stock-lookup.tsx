@@ -15,6 +15,7 @@ import type { SmcResearch } from "@/lib/smc-research";
 import type { ConfluenceReport } from "@/lib/research-confluence";
 import { ResearchEvidencePanel } from "@/components/research-evidence-panel";
 import { QuickIdxComparison } from "@/components/quick-idx-comparison";
+import { EodBacktestPanel } from "@/components/idx-eod-backtest-panel";
 import { ConditionalTradePlanPanel } from "@/components/conditional-trade-plan-panel";
 import type { ConditionalTradePlan } from "@/lib/conditional-trade-plan";
 
