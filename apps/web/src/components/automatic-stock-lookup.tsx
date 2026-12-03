@@ -21,6 +21,7 @@ import type { ConditionalTradePlan } from "@/lib/conditional-trade-plan";
 import type { SignalOutcomeAudit } from "@/lib/signal-outcome-audit";
 import { SignalOutcomeAuditPanel } from "@/components/signal-outcome-audit-panel";
 import type { RecentSignalQuality } from "@/lib/recent-signal-quality";
+import { MarketStreamingChart } from "@/components/market-streaming-chart";
 
 type QueryResponse =
   | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; signalQuality: RecentSignalQuality; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan; signalAudit: SignalOutcomeAudit }
@@ -295,6 +296,7 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
             </div>}
           </section>
 
+          <MarketStreamingChart market="IDX" symbol={report.symbol}/>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {[
               ["SMA20", report.sma20, "Rata-rata 20 penutupan"],

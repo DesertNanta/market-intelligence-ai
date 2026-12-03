@@ -14,6 +14,7 @@ import type { RecentSignalQuality } from "@/lib/recent-signal-quality";
 import { GoldManualReadinessPanel } from "@/components/gold-manual-readiness-panel";
 import { GoldOfficialMacroPanel } from "@/components/gold-official-macro-panel";
 import type { OfficialMacroCalendar } from "@/lib/official-macro-calendar";
+import { MarketStreamingChart } from "@/components/market-streaming-chart";
 
 type Result =
   | { ok: true; report: GoldEodReport; dailyBars: ChartBar[];
@@ -125,6 +126,9 @@ export function AutomaticGoldLookup() {
           {loading ? <LoaderCircle size={16} className="animate-spin"/> : <BarChart3 size={16}/>}
           {loading ? "Mengambil data…" : "Analisis XAUUSD EOD"}
         </button>
+      </div>
+      <div className="mt-5">
+        <MarketStreamingChart market="XAUUSD" symbol="XAUUSD"/>
       </div>
       {state && !state.ok && (
         <div role="alert" className="mt-5 rounded-xl border border-amber-400/25 bg-amber-400/5 p-4">

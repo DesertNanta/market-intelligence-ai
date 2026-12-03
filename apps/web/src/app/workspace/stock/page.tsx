@@ -1,5 +1,6 @@
 import { PageHeading } from "@/components/workspace-shell";
 import { AutomaticStockLookup } from "@/components/automatic-stock-lookup";
+import { AutomaticBuyDiscovery } from "@/components/automatic-buy-discovery";
 import { MarketCsvWorkbench } from "@/components/market-csv-workbench";
 
 export const metadata = { title: "Analisis Saham Otomatis BEI | Market Intelligence AI" };
@@ -16,8 +17,9 @@ export default async function StockAnalysisPage({
       <PageHeading
         eyebrow="IDX · AUTOMATIC EOD ANALYSIS"
         title="Analisis Saham Otomatis"
-        description="Cukup ketik kode atau nama emiten BEI. Aplikasi mengambil harga historis secara otomatis dari penyedia API EODHD independen, lalu menghitung indikator tanpa mengunggah CSV. Akses memerlukan aktivasi API token di server."
+        description="Dapatkan kandidat BUY BEI dari penyaringan otomatis tanpa mengetik ticker, kemudian lihat chart interaktif TradingView atau analisis detail. Level transaksi tetap berdasarkan data historis EODHD dan memerlukan verifikasi."
       />
+      <AutomaticBuyDiscovery />
       <AutomaticStockLookup initialQuery={initialQuery} />
       <details className="work-card group p-6">
         <summary className="cursor-pointer font-semibold text-slate-200">

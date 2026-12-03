@@ -3,6 +3,7 @@ import { ArrowRight, CloudOff, Database, ShieldAlert, Sparkles } from "lucide-re
 import { PageHeading } from "@/components/workspace-shell";
 import { ManualTechnicalScreener } from "@/components/manual-technical-screener";
 import { AutoWatchlistScanner } from "@/components/auto-watchlist-scanner";
+import { AutomaticBuyDiscovery } from "@/components/automatic-buy-discovery";
 import { loadWorkspaceData } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export default async function ScannerPage() {
       <PageHeading
         eyebrow="EODHD WATCHLIST SCANNING"
         title="Technical Market Screener"
-        description="Scan otomatis hingga lima saham dari watchlist pribadi memakai EODHD tanpa CSV. Mode analisis CSV lokal tetap tersedia sebagai opsi."
+        description="Dapatkan kandidat BUY otomatis tanpa memasukkan ticker melalui penyaringan pasar terbatas, lalu lanjutkan scanner watchlist pribadi. Chart TradingView tersedia dengan latensi sesuai hak data."
       />
       {loadError && (
         <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
@@ -58,10 +59,11 @@ export default async function ScannerPage() {
           </p>
         </section>
       </div>
+      <AutomaticBuyDiscovery />
       <AutoWatchlistScanner />
       <ManualTechnicalScreener />
       <p className="flex items-center gap-2 text-xs text-slate-500">
-        <Sparkles size={14}/> Scanner ini terbatas pada watchlist akun dan data historis. Belum mencakup seluruh saham BEI, streaming harga, fundamental, atau order otomatis.
+        <Sparkles size={14}/> Rekomendasi memakai sampel hingga delapan saham hasil filter EODHD atau universe cadangan terbatas, bukan pemindaian lengkap seluruh BEI. Tidak ada eksekusi broker otomatis.
       </p>
     </div>
   );
