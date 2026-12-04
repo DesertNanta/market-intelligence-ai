@@ -21,7 +21,8 @@ const STATE_PATH=join(DATA,"gold-v4-background-settings.json");
 const STATE_TMP=STATE_PATH+".tmp";
 const MT5_URL="http://127.0.0.1:8765/v1/snapshot";
 const HOST="127.0.0.1";
-const PORT=8766;
+const PORT=process.env.HFM_V4_MONITOR_PORT
+  ?Number(process.env.HFM_V4_MONITOR_PORT):8766;
 const TOAST=join(ROOT,"tools","desktop","notify-gold-v4.ps1");
 const freshState=()=>({enabled:false,lastSeenId:null,enabledAtMs:null});
 const sanitizeId=v=>typeof v==="string"&&v.length<=160?v:null;
@@ -105,7 +106,7 @@ async function tick(){
     lastReason="Data HFM belum tersedia atau tidak segar.";
   }finally{running=false;}
 }
-const allowedHost=host=>host==="127.0.0.1:8766"||host==="localhost:8766";
+const allowedHost=host=>host===HOST+":"+PORT||host==="localhost:"+PORT;
 function send(res,status,data,origin){
   const payload=JSON.stringify(data);
   res.writeHead(status,{
