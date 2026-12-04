@@ -10,6 +10,7 @@ import {
 import {evaluateHfmTechnicalSetup} from "@/lib/hfm-mt5-technical";
 import {HfmGoldChart} from "@/components/hfm-gold-chart";
 import {HfmGoldBacktestPanel} from "@/components/hfm-gold-backtest-panel";
+import {HfmV4PaperPanel} from "@/components/hfm-v4-paper-panel";
 import {assessHfmGoldTradingHours} from "@/lib/hfm-gold-trading-hours";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
@@ -143,6 +144,10 @@ export function HfmMt5ReadOnlyPanel(){
             <Wifi size={16}/> Hubungkan MT5 lokal
           </button>
         )}
+      </div>
+      <div className="mt-4">
+        <HfmV4PaperPanel snapshot={data??null} nowMs={nowMs}
+          bridgeEnabled={enabled}/>
       </div>
       {!enabled&&(
         <div className="mt-4 rounded-xl border border-white/10 p-4">
