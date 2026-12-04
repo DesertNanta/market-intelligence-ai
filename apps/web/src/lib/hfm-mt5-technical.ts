@@ -10,6 +10,9 @@ import {
 } from "./hfm-mt5-bridge.ts";
 import {inspectMarketStructure,type MarketStructure} from "./hfm-mt5-structure.ts";
 
+/** Research variants are never selected by the live panel implicitly. */
+export type HfmResearchVariant="BASELINE"|"BODY_CONFIRM_0_3"|"TARGET_2R";
+
 export type HfmTechnicalSignal = {
   status:"WAIT"|"TECHNICAL_SETUP";
   side:"BUY"|"SELL"|null;
@@ -17,7 +20,7 @@ export type HfmTechnicalSignal = {
   entry:number|null;
   stopLoss:number|null;
   takeProfit:number|null;
-  riskReward:3|5|null;
+  riskReward:2|3|5|null;
   dataSource:"HFM_MT5_XAUUSDc_CLOSED_CANDLES";
   newsRisk:"UNVERIFIED";
   structure:{m15:MarketStructure|null;m5:MarketStructure|null};
@@ -145,6 +148,7 @@ function nearestH1Barrier(
 
 export function evaluateHfmTechnicalSetup(
   snapshot:HfmMt5Snapshot|null|undefined,now:Date=new Date(),
+  variant:HfmResearchVariant="BASELINE",
 ):HfmTechnicalSignal{
   const result=blank();
   if(!snapshot){
@@ -220,6 +224,13 @@ export function evaluateHfmTechnicalSetup(
     result.reasons.push("Candle M5 tertutup belum memberi konfirmasi momentum "+side+".");
     return result;
   }
+  // Research-only V2 requires a non-trivial real candle body. No future bars.
+  // This is deliberately AFTER the baseline candle momentum screen.
+  if(variant==="BODY_CONFIRM_0_3"&&
+     Math.abs(m5Last.close-m5Last.open)<.3*atr5){
+    result.reasons.push("V2 riset: body M5 belum mencapai 0,3 ATR14 M5.");
+    return result;
+  }
   if(atr15/m15Close<0.0002||atr15/m15Close>0.03){
     result.reasons.push("Volatilitas ATR M15 berada di luar batas riset.");
     return result;
@@ -273,7 +284,7 @@ export function evaluateHfmTechnicalSetup(
     result.reasons.push("Resistance/support H1 terlalu dekat: target 1:3 tidak layak.");
     return result;
   }
-  const desired:3|5=room>=5*risk?5:3;
+  const desired:2|3|5=variant==="TARGET_2R"?2:(room>=5*risk?5:3);
   const tp=priceToTick(entry+(bull?1:-1)*desired*risk,
     specification.tickSize,specification.digits,bull?"UP":"DOWN");
   const actualRR=Math.abs(tp-entry)/risk;
@@ -294,6 +305,8 @@ export function evaluateHfmTechnicalSetup(
     "M15 RSI/MACD dan candle M5 mendukung arah, tanpa sweep likuiditas M5 yang baru melawan setup.",
     "Limit entry berasal dari EMA20 M5 dan berjarak wajar dari quote broker; SL memakai struktur M5 + ATR.",
     "TP dibatasi pivot H1 dengan RR "+desired+":1 sebelum spread/komisi/slippage.",
+    ...(variant==="BASELINE"?[]:["VARIAN RISET "+variant+
+      " belum terbukti pada out-of-sample independen; bukan sinyal live."]),
     "Kalender CPI/NFP/PPI/FOMC belum diperiksa otomatis; cek berita dan aturan trading HFM sebelum menempatkan order.",
   ];
   return result;
