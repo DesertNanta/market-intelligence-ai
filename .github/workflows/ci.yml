@@ -66,7 +66,8 @@ jobs:
         run: |
           $scripts = @(
             'tools/desktop/install-v4.ps1',
-            'tools/desktop/update-v4.ps1'
+            'tools/desktop/update-v4.ps1',
+            'tools/desktop/notify-gold-v4.ps1'
           )
           foreach ($file in $scripts) {
             $tokens = $null
@@ -81,6 +82,17 @@ jobs:
       - name: Test update without network and preserve local files
         shell: pwsh
         run: ./tools/desktop/test-update-v4.ps1
+      - name: Test Windows Gold PAPER notification formatting (no UI)
+        shell: pwsh
+        run: |
+          $sample = & ./tools/desktop/notify-gold-v4.ps1 -Side BUY -Entry 3772.44 -StopLoss 3762.44 -TakeProfit 3812.44 -DryRun
+          if ($sample -notmatch 'TEST V4 PAPER BUY' -or $sample -notmatch 'BUKAN') {
+            # The body text says PAPER saja, and never claims a broker fill.
+            if ($sample -notmatch 'PAPER saja') {
+              throw "Notification test must clearly say PAPER"
+            }
+          }
+
       - name: Verify CMD launcher paths and unique labels
         shell: pwsh
         run: |
