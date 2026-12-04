@@ -240,7 +240,10 @@ export function HfmV4PaperPanel({
         <p className="mt-2 text-xs leading-6 text-slate-300">
           Hasil: {stats.wins} profit · {stats.losses} rugi ·
           {" "}{stats.breakeven} impas · {stats.skipped} tidak diambil ·
-          {" "}Net R kotor {show(stats.netR)}.
+          {" "}Net R kotor {show(stats.netR)} ·
+          {" "}Rata-rata {stats.meanR===null?"—":show(stats.meanR)}R ·
+          {" "}PF {stats.profitFactor===null?"—":show(stats.profitFactor)} ·
+          {" "}Max DD {show(stats.maxDrawdownR)}R.
           Win rate dihitung hanya dari {stats.reviewed} hasil yang
           kamu catat, BUKAN diverifikasi dari eksekusi broker.
         </p>
@@ -249,7 +252,10 @@ export function HfmV4PaperPanel({
             ?"Sampel kurang dari 100 hasil terlapor: belum cukup untuk menilai keandalan."
             :"Sampel 100+ tetap memerlukan pembuktian biaya, keseluruhan sinyal dan verifikasi broker."}
           {" "}Jangan mengabaikan sinyal yang kalah atau belum dinilai;
-          cek juga proporsi hasil yang belum dilaporkan.
+          cek juga proporsi hasil yang belum dilaporkan. Statistik R,
+          profit factor dan drawdown belum mencakup komisi, swaps dan
+          slippage broker; hasil yang terlapor tidak boleh diperlakukan
+          sebagai performa akun.
         </p>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-semibold text-slate-200">
