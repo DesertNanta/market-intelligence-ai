@@ -11,6 +11,7 @@ import {
 import type {HfmMt5Snapshot} from "@/lib/hfm-mt5-bridge";
 import {observeV4PaperLevels,v4ObservedLevelStats} from "@/lib/hfm-v4-paper-monitor";
 import {planV4JournalRestore,v4SessionInsights} from "@/lib/hfm-v4-journal-insights";
+import {HfmV4BackgroundMonitor} from "@/components/hfm-v4-background-monitor";
 import {
   v4AlertLastSeenKey,v4AlertStorageKey,v4SignalAlertCandidate,
   v4ShouldNotify,v4LatestJournalSignal,
@@ -154,6 +155,25 @@ export function HfmV4PaperPanel({
     },0);
     return ()=>window.clearTimeout(timer);
   },[loaded,userId,alertEnabled,alertCandidate]);
+  useEffect(()=>{
+    if(!alertEnabled||!loaded||!bridgeEnabled)return;
+    const alive=()=>{
+      if(document.visibilityState!=="visible"||
+        !("Notification" in window)||Notification.permission!=="granted")
+        return;
+      // Suppress a duplicate Windows balloon when the same active browser
+      // is already delivering this account's paper signal notification.
+      void fetch("http://127.0.0.1:8766/v1/presence",{
+        method:"POST",mode:"cors",credentials:"omit",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({alertsActive:true}),
+        signal:AbortSignal.timeout(2500),
+      }).catch(()=>{/* Browser notifications still work without worker. */});
+    };
+    const first=window.setTimeout(alive,0);
+    const timer=window.setInterval(alive,10000);
+    return ()=>{window.clearTimeout(first);window.clearInterval(timer);};
+  },[alertEnabled,loaded,bridgeEnabled]);
   const stats=v4ForwardStats(records);
   const observations=v4ObservedLevelStats(records);
   const sessions=v4SessionInsights(records);
@@ -484,6 +504,7 @@ export function HfmV4PaperPanel({
           </p>
         </details>
       )}
+      <HfmV4BackgroundMonitor />
       <details className="mt-3 rounded-lg border border-white/10 px-3 py-2">
         <summary className="cursor-pointer text-sm font-medium text-slate-200">
           Cadangkan / pulihkan jurnal

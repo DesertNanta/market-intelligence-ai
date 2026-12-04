@@ -260,6 +260,35 @@ class HfmBridgeTests(unittest.TestCase):
         finally:
             mt5.shutdown()
 
+    def test_desktop_watcher_is_supervised_and_optional_on_windows(self):
+        from bridge import start_desktop_monitor
+
+        with patch("bridge.platform.system", return_value="Windows"):
+            with patch("bridge.shutil.which", return_value="node.exe"):
+                with patch("bridge.subprocess.Popen") as popen:
+                    child = start_desktop_monitor()
+                    self.assertIs(child, popen.return_value)
+                    args, kwargs = popen.call_args
+                    self.assertIn("--experimental-strip-types", args[0])
+                    self.assertIn("background-monitor-v4.mjs", args[0][2])
+                    self.assertEqual(kwargs["stdin"], -3)
+                    self.assertEqual(kwargs["stdout"], -3)
+                    self.assertEqual(kwargs["stderr"], -3)
+                    self.assertNotIn("order_send", repr(args))
+
+    def test_desktop_watcher_fails_closed_on_linux_or_opt_out(self):
+        from bridge import start_desktop_monitor
+
+        with patch("bridge.platform.system", return_value="Linux"):
+            with patch("bridge.subprocess.Popen") as popen:
+                self.assertIsNone(start_desktop_monitor())
+                popen.assert_not_called()
+        with patch("bridge.platform.system", return_value="Windows"):
+            with patch.dict(os.environ, {"HFM_V4_DISABLE_BACKGROUND_MONITOR": "1"}):
+                with patch("bridge.subprocess.Popen") as popen:
+                    self.assertIsNone(start_desktop_monitor())
+                    popen.assert_not_called()
+
     def test_no_nan_can_escape_json_when_invalid_prices(self):
         raw = fail_snapshot("Data tidak tersedia", FIXED)
         self.assertIsNone(raw["quote"])

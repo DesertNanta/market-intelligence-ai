@@ -9,6 +9,10 @@ import json
 import math
 import os
 import re
+import platform
+import shutil
+import subprocess
+from pathlib import Path
 import threading
 import time
 from datetime import datetime, timezone, timedelta
@@ -473,6 +477,35 @@ def make_handler(service: Mt5Service) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
+def start_desktop_monitor() -> subprocess.Popen[bytes] | None:
+    """Start optional V4 paper watcher as a supervised child of MT5 Bridge.
+
+    Never prevent broker bridge from starting if Node or Windows toast support
+    is missing. The background monitor can be opted into from localhost Gold.
+    """
+    if platform.system() != "Windows" or os.environ.get(
+            "HFM_V4_DISABLE_BACKGROUND_MONITOR", "") == "1":
+        return None
+    root = Path(__file__).resolve().parents[2]
+    script = root / "tools" / "desktop" / "background-monitor-v4.mjs"
+    node = shutil.which("node")
+    if not node or not script.is_file():
+        print("Monitor desktop tidak tersedia; Bridge HFM tetap berjalan.")
+        return None
+    try:
+        return subprocess.Popen(
+            [node, "--experimental-strip-types", str(script)],
+            cwd=str(root),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, ValueError):
+        print("Monitor desktop tidak dapat dimulai; Bridge tetap berjalan.")
+        return None
+
+
 def main() -> None:
     try:
         import MetaTrader5 as mt5
@@ -481,6 +514,9 @@ def main() -> None:
     service = Mt5Service(mt5)
     # Fixed loopback: NEVER listen on 0.0.0.0 or public/private LAN IP.
     httpd = HTTPServer((HOST, PORT), make_handler(service))
+    monitor = start_desktop_monitor()
+    if monitor is not None:
+        print("Pemantau paper Gold lokal disiapkan (opsional, tanpa order).")
     print(f"HFM MT5 read-only market bridge: http://{HOST}:{PORT}/v1/health")
     print("Hanya XAUUSDc; tidak ada order, akun, posisi, token, atau password yang dikirim.")
     try:
@@ -488,6 +524,13 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        if monitor is not None and monitor.poll() is None:
+            monitor.terminate()
+            try:
+                monitor.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                monitor.kill()
+                monitor.wait(timeout=3)
         httpd.server_close()
         if service.initialized:
             mt5.shutdown()
