@@ -78,6 +78,9 @@ jobs:
               throw "PowerShell syntax failed: $file"
             }
           }
+      - name: Test update without network and preserve local files
+        shell: pwsh
+        run: ./tools/desktop/test-update-v4.ps1
       - name: Verify CMD launcher paths and unique labels
         shell: pwsh
         run: |
