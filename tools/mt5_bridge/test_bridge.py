@@ -174,6 +174,48 @@ class HfmBridgeTests(unittest.TestCase):
         self.assertGreater(corrected["quote"]["rawTickAgeSeconds"], -7201)
         self.assertFalse(any("order" in k.lower() for k in corrected))
 
+    def test_auto_calibrates_only_after_two_advancing_fresh_hfm_ticks(self):
+        mt5 = FakeMt5()
+        svc = Mt5Service(mt5)
+        with patch.dict(os.environ, {"HFM_MT5_TICK_CLOCK_OFFSET_HOURS": ""}):
+            mt5.tick_stamp = FIXED + 7200 - 1
+            with patch("bridge.time.time", return_value=FIXED):
+                first = svc.get()
+            self.assertEqual(first["status"], "CLOCK_MISMATCH")
+            self.assertEqual(first["quote"]["clockBasis"], "RAW_MT5_TICK_TIME")
+            mt5.tick_stamp = FIXED + 7200 + 4
+            with patch("bridge.time.time", return_value=FIXED + 5):
+                second = svc.get()
+            self.assertEqual(second["status"], "LIVE")
+            self.assertEqual(second["quote"]["clockOffsetHours"], 2)
+            self.assertEqual(second["quote"]["clockBasis"],
+                             "AUTO_TWO_ADVANCING_TICKS")
+            self.assertAlmostEqual(second["quote"]["tickAgeSeconds"], 1, places=1)
+            self.assertFalse(any(x[0] == "order_send" for x in mt5.calls))
+
+    def test_auto_never_accepts_static_or_stale_or_changed_clock_offset(self):
+        mt5 = FakeMt5()
+        svc = Mt5Service(mt5)
+        with patch.dict(os.environ, {"HFM_MT5_TICK_CLOCK_OFFSET_HOURS": ""}):
+            mt5.tick_stamp = FIXED + 7200 - 1
+            with patch("bridge.time.time", return_value=FIXED):
+                self.assertEqual(svc.get()["status"], "CLOCK_MISMATCH")
+            with patch("bridge.time.time", return_value=FIXED + 5):
+                self.assertNotEqual(svc.get()["status"], "LIVE",
+                                    "One stale/static tick cannot calibrate")
+            mt5.tick_stamp = FIXED + 7200 + 9
+            with patch("bridge.time.time", return_value=FIXED + 10):
+                self.assertEqual(svc.get()["status"], "LIVE")
+            # Server changes clock offset: must stop LIVE until confirmed again
+            mt5.tick_stamp = FIXED + 10800 + 14
+            with patch("bridge.time.time", return_value=FIXED + 15):
+                self.assertNotEqual(svc.get()["status"], "LIVE")
+            mt5.tick_stamp = FIXED + 10800 + 19
+            with patch("bridge.time.time", return_value=FIXED + 20):
+                snap = svc.get()
+            self.assertEqual(snap["status"], "LIVE")
+            self.assertEqual(snap["quote"]["clockOffsetHours"], 3)
+
     def test_wrong_clock_override_never_makes_a_stale_quote_live(self):
         mt5 = FakeMt5()
         mt5.tick_stamp = FIXED + 7200 - 60
