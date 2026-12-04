@@ -167,7 +167,10 @@ export async function runHfmV3ResearchBacktest(
   const trades:HfmBacktestTrade[]=[],waitCounts=new Map<string,number>();
   const wait=(reason:string)=>waitCounts.set(
     reason,(waitCounts.get(reason)??0)+1);
-  const initialWarmup=Date.parse(history.from)+179*DAY;
+  // 5y analysis fixed a conservative ~6-month burn-in before selecting
+  // this strategy. A 120-day sample uses 240 completed H4 bars instead.
+  const initialWarmup=Date.parse(history.from)+
+    (history.daysRequested>=365?179:0)*DAY;
   let firstEligibleAt:string|null=null,eligible=0,signals=0,filled=0;
   let excluded=0;
   let nextEligible=0;
@@ -180,6 +183,10 @@ export async function runHfmV3ResearchBacktest(
       const ts=timestamps[tf];
       while(cursor[tf]+1<ts.length&&ts[cursor[tf]+1]<=closeTime)
         cursor[tf]++;
+    }
+    if(i%8192===0){
+      onProgress?.({processed:i+1,total:m5.length,signals,trades:trades.length});
+      await new Promise<void>(resolve=>setTimeout(resolve,0));
     }
     if(closeTime<initialWarmup||i<240||cursor.H4<239||
        cursor.H1<239||cursor.M15<239)continue;
@@ -277,10 +284,7 @@ export async function runHfmV3ResearchBacktest(
     }
     // The signal engine remains flat until this simulated position closes.
     nextEligible=exitBar+1;
-    if(i%4096===0){
-      onProgress?.({processed:i+1,total:m5.length,signals,trades:trades.length});
-      await new Promise<void>(resolve=>setTimeout(resolve,0));
-    }
+
   }
   const start=Date.parse(history.from),end=actualLastDate,
     eligibleStart=firstEligibleAt?Date.parse(firstEligibleAt):end,
