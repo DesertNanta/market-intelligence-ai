@@ -21,6 +21,7 @@ export type HfmV4ForwardStats={
   signals:number;pending:number;skipped:number;reviewed:number;
   wins:number;losses:number;breakeven:number;winRate:number|null;
   netR:number;meanR:number|null;
+  profitFactor:number|null;maxDrawdownR:number;
 };
 const validTime=(t:unknown):t is string=>typeof t==="string"&&
   t.length<=35&&Number.isFinite(Date.parse(t));
@@ -82,13 +83,16 @@ export function reviewV4ForwardEntry(
 }
 export function v4ForwardStats(entries:HfmV4ForwardEntry[]):HfmV4ForwardStats{
   let wins=0,losses=0,breakeven=0,netR=0,pending=0,skipped=0,reviewed=0;
+  let positiveR=0,negativeR=0,peak=0,maxDrawdownR=0;
   for(const x of entries){
     if(x.outcome==="PENDING"){pending++;continue;}
     if(x.outcome==="SKIPPED"){skipped++;continue;}
     if(x.pnlR===undefined||!Number.isFinite(x.pnlR))continue;
     reviewed++;netR+=x.pnlR;
-    if(x.pnlR>1e-6)wins++;
-    else if(x.pnlR< -1e-6)losses++;
+    peak=Math.max(peak,netR);
+    maxDrawdownR=Math.max(maxDrawdownR,peak-netR);
+    if(x.pnlR>1e-6){wins++;positiveR+=x.pnlR;}
+    else if(x.pnlR< -1e-6){losses++;negativeR-=x.pnlR;}
     else breakeven++;
   }
   return {
@@ -96,6 +100,8 @@ export function v4ForwardStats(entries:HfmV4ForwardEntry[]):HfmV4ForwardStats{
     wins,losses,breakeven,netR,
     winRate:reviewed?wins/reviewed:null,
     meanR:reviewed?netR/reviewed:null,
+    profitFactor:negativeR>0?positiveR/negativeR:null,
+    maxDrawdownR,
   };
 }
 export function readV4ForwardRecords(raw:string|null):HfmV4ForwardEntry[]{
