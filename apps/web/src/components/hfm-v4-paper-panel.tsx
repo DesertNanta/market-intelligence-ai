@@ -11,6 +11,10 @@ import {
 import type {HfmMt5Snapshot} from "@/lib/hfm-mt5-bridge";
 import {observeV4PaperLevels,v4ObservedLevelStats} from "@/lib/hfm-v4-paper-monitor";
 import {planV4JournalRestore,v4SessionInsights} from "@/lib/hfm-v4-journal-insights";
+import {
+  v4AlertLastSeenKey,v4AlertStorageKey,v4SignalAlertCandidate,
+  v4ShouldNotify,v4LatestJournalSignal,
+} from "@/lib/hfm-v4-signal-alert";
 
 const show=(n:number,d=2)=>n.toLocaleString("id-ID",{
   minimumFractionDigits:d,maximumFractionDigits:d,
@@ -37,6 +41,8 @@ export function HfmV4PaperPanel({
   const [exitPrice,setExitPrice]=useState("");
   const [importMessage,setImportMessage]=useState("");
   const [importing,setImporting]=useState(false);
+  const [alertEnabled,setAlertEnabled]=useState(false);
+  const [alertMessage,setAlertMessage]=useState("");
   const recordsRef=useRef(records);
   useEffect(()=>{recordsRef.current=records;},[records]);
   useEffect(()=>{
@@ -68,6 +74,7 @@ export function HfmV4PaperPanel({
         const key=v4StorageKey(userId);
         setRecords(readV4ForwardRecords(localStorage.getItem(key)));
         setRecording(localStorage.getItem(key+":optin")==="yes");
+        setAlertEnabled(localStorage.getItem(v4AlertStorageKey(userId))==="yes");
         setLoaded(true);
       }catch{
         setStorageError("Penyimpanan browser tidak tersedia. Jurnal tidak aktif.");
@@ -110,10 +117,79 @@ export function HfmV4PaperPanel({
     loaded,userId,recording,bridgeEnabled,snapshot?.quote?.tickAt,
     snapshot?.generatedAt,
   ]);
+  const alertCandidate=v4SignalAlertCandidate(signal,new Date(nowMs||0));
+  useEffect(()=>{
+    if(!loaded||!userId||!alertEnabled||!alertCandidate)return;
+    const timer=window.setTimeout(()=>{
+      if(!("Notification" in window)||Notification.permission!=="granted"){
+        setAlertMessage("Izin notifikasi browser belum aktif. Klik Matikan, lalu Aktifkan kembali.");
+        return;
+      }
+      try{
+        const key=v4AlertLastSeenKey(userId);
+        const seen=localStorage.getItem(key);
+        if(!v4ShouldNotify(alertCandidate,true,seen))return;
+        // Persist dedup before displaying, so reconnect/re-render never spams.
+        localStorage.setItem(key,alertCandidate.id);
+        const format=(n:number)=>n.toFixed(2);
+        const info=alertCandidate.side+" · Entry "+format(alertCandidate.entry)+
+          " · SL "+format(alertCandidate.stopLoss)+
+          " · TP "+format(alertCandidate.takeProfit);
+        try{
+          const notice=new Notification("XAUUSDc · Sinyal "+alertCandidate.side+" (PAPER)",{
+            body:info+" · Bukan instruksi transaksi otomatis.",
+            tag:alertCandidate.id,
+          });
+          notice.onclick=()=>{
+            window.focus();notice.close();
+          };
+          setAlertMessage("Notifikasi baru: "+info);
+        }catch{
+          setAlertMessage("Sinyal baru tersedia: "+info+
+            ". Notifikasi desktop tidak berhasil ditampilkan.");
+        }
+      }catch{
+        setAlertMessage("Browser tidak dapat menyimpan status notifikasi.");
+      }
+    },0);
+    return ()=>window.clearTimeout(timer);
+  },[loaded,userId,alertEnabled,alertCandidate]);
   const stats=v4ForwardStats(records);
   const observations=v4ObservedLevelStats(records);
   const sessions=v4SessionInsights(records);
+  const latestJournal=v4LatestJournalSignal(records);
   const record=records.find(r=>r.id===selectedId&&r.outcome==="PENDING");
+  const toggleAlert=async()=>{
+    if(!userId||!loaded)return;
+    try{
+      const key=v4AlertStorageKey(userId);
+      if(alertEnabled){
+        localStorage.setItem(key,"no");
+        setAlertEnabled(false);
+        setAlertMessage("Notifikasi dimatikan.");
+        return;
+      }
+      if(!("Notification" in window)||!window.isSecureContext){
+        setAlertMessage("Notifikasi desktop tidak didukung di browser atau alamat ini.");
+        return;
+      }
+      let permission=Notification.permission;
+      if(permission!=="granted")permission=await Notification.requestPermission();
+      if(permission!=="granted"){
+        setAlertMessage("Izin notifikasi tidak diberikan. Aktifkan di pengaturan Chrome jika diperlukan.");
+        return;
+      }
+      // Enabling notifications must not replay the signal already on screen.
+      if(alertCandidate){
+        localStorage.setItem(v4AlertLastSeenKey(userId),alertCandidate.id);
+      }
+      localStorage.setItem(key,"yes");
+      setAlertEnabled(true);
+      setAlertMessage("Notifikasi aktif untuk sinyal BUY/SELL baru selama halaman terbuka.");
+    }catch{
+      setAlertMessage("Pengaturan notifikasi tidak dapat disimpan.");
+    }
+  };
   const toggle=()=>{
     if(!userId||!loaded)return;
     const next=!recording;
@@ -216,6 +292,13 @@ export function HfmV4PaperPanel({
           {signal.reason}
         </p>
       )}
+      {signal.status==="WAIT"&&latestJournal&&(
+        <p className="mt-2 text-xs text-slate-400">
+          Sinyal tercatat terakhir: {latestJournal.side} · {show(latestJournal.entry)}
+          {" · "}{displayTime(latestJournal.capturedAt)} WITA
+          {" · "}<span className="text-amber-200">historis, bukan entry sekarang</span>
+        </p>
+      )}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
         <div>
           <h4 className="font-semibold text-white">Catatan Sinyal</h4>
@@ -229,6 +312,19 @@ export function HfmV4PaperPanel({
           {recording?"Hentikan pencatatan":"Aktifkan pencatatan"}
         </button>
       </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" className="work-button-secondary"
+          disabled={!loaded||!userId} onClick={()=>{void toggleAlert();}}>
+          {alertEnabled?"Matikan notifikasi":"Aktifkan notifikasi BUY/SELL"}
+        </button>
+        <span className="text-xs text-slate-400">
+          {alertEnabled?"Aktif selama browser dan MT5 berjalan."
+            :"Opsional · membutuhkan izin browser."}
+        </span>
+      </div>
+      {alertMessage&&(
+        <p role="status" className="mt-2 text-xs text-slate-300">{alertMessage}</p>
+      )}
       {(authError||storageError)&&(
         <p role="alert" className="mt-2 text-xs text-amber-200">{authError||storageError}</p>
       )}
@@ -409,6 +505,9 @@ export function HfmV4PaperPanel({
             Net R {show(stats.netR)} · Profit factor {stats.profitFactor===null?"—":show(stats.profitFactor)}
             · Drawdown {show(stats.maxDrawdownR)}R.
           </p>
+          <p>Notifikasi hanya muncul saat halaman browser terbuka, akses browser diizinkan,
+            dan HFM LIVE menghasilkan sinyal baru. Tidak ada push saat laptop/browser mati
+            atau tab ditutup; tidak ada order MT5.</p>
           <p>Jam 06.00–22.00 WITA belum diuji independen. Win rate belum terbukti 75%.
             Sinyal hanya untuk demo/paper, tanpa order otomatis. Kalender berita
             CPI/NFP/PPI/FOMC belum terintegrasi.</p>
