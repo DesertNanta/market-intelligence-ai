@@ -51,6 +51,35 @@ test("only actual HFM verified closed-bar history is accepted; reject bad source
   assert.throws(()=>parseHfmHistory(future),/masa depan/);
 });
 
+test("1/3/5y research source is parsed but short actual MT5 coverage is flagged",async()=>{
+  for(const years of [1,3,5]){
+    const original=fixture();
+    const baseDate=new Date(original.to);
+    const from=new Date(baseDate);
+    from.setUTCFullYear(baseDate.getUTCFullYear()-years);
+    const historyPayload={...original,
+      from:from.toISOString(),
+      periodYears:years,
+      daysRequested:Math.round(
+        (Date.parse(original.to)-from.getTime())/86400000),
+    };
+    const history=parseHfmHistory(historyPayload);
+    assert.equal(history.periodYears,years);
+    assert.equal(history.daysRequested,historyPayload.daysRequested);
+    const report=await runHfmHistoricalBacktest(history);
+    assert.equal(report.fullRequestedPeriodAvailable,false,
+      "Do not claim five-year coverage from short synthetic candles");
+    assert.ok(report.observedCoverageStart>report.start);
+    assert.equal(report.annualWindows.reduce((sum,w)=>sum+w.stats.trades,0),
+      report.all.trades);
+    assert.equal(report.last12Months.trades,0);
+  }
+  const invalid=fixture();
+  invalid.periodYears=6;
+  invalid.daysRequested=1826;
+  assert.throws(()=>parseHfmHistory(invalid),/HFM/);
+});
+
 test("BUY LIMIT triggers on ASK LOW, SELL LIMIT on BID HIGH — not midprice",()=>{
   assert.equal(historicalLimitTouched(buy,candle({low:3758.8}),.34),false);
   assert.equal(historicalLimitTouched(buy,candle({low:3758.66}),.34),true);
