@@ -10,6 +10,7 @@ import {
 import {evaluateHfmTechnicalSetup} from "@/lib/hfm-mt5-technical";
 import {HfmGoldChart} from "@/components/hfm-gold-chart";
 import {HfmGoldBacktestPanel} from "@/components/hfm-gold-backtest-panel";
+import {HfmV4PaperPanel} from "@/components/hfm-v4-paper-panel";
 import {assessHfmGoldTradingHours} from "@/lib/hfm-gold-trading-hours";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
@@ -311,6 +312,8 @@ export function HfmMt5ReadOnlyPanel(){
                   Nilai diambil langsung dari simbol terminal, bukan asumsi akun standar.
                 </p>
               )}
+              <HfmV4PaperPanel snapshot={data??null} nowMs={nowMs}
+                bridgeEnabled={enabled}/>
               <HfmGoldChart snapshot={data??null} fresh={ready}
                 plan={technical.status==="TECHNICAL_SETUP"?{
                   entry:technical.entry,
