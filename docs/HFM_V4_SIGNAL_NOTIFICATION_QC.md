@@ -20,8 +20,9 @@
 1. Klik ikon Desktop **Market Intelligence AI V4**. Peluncur mengambil fitur dari channel `market-v4-preview` setelah dipromosikan (bukan dari Draft PR langsung). MT5 HFM dan bridge harus aktif.
 2. Login, buka `http://localhost:3000/workspace/gold`, pastikan HFM `LIVE`.
 3. Klik tombol **Aktifkan notifikasi BUY/SELL** dan izinkan notifikasi dari **localhost:3000** pada Chrome.
-4. Biarkan browser terbuka; saat muncul sinyal baru yang benar-benar lolos filter V4, sistem menampilkan notifikasi di Desktop.
-5. Klik **Matikan notifikasi** kapan saja jika tidak diperlukan. Jurnal paper tetap terpisah.
+4. Klik **Tes notifikasi** untuk mencoba pemberitahuan dengan tulisan **TES — BUKAN sinyal trading**. Pastikan Chrome/Windows tidak memblokir notifikasi.
+5. Biarkan browser terbuka; saat muncul sinyal baru yang benar-benar lolos filter V4, sistem menampilkan notifikasi di Desktop.
+6. Klik **Matikan notifikasi** kapan saja jika tidak diperlukan. Jurnal paper tetap terpisah.
 
 **Batasan penting:** Notifikasi browser biasa hanya berjalan selama website, browser, bridge, dan MT5 aktif. Saat laptop mati, browser tertutup atau website tidak terbuka, tidak ada pemantauan 24/7, dan tidak ada antrian notifikasi masa lalu. Tombol mengaktifkan notifikasi tidak memaksa strategi menghasilkan BUY/SELL jika hanya WAIT. Perkiraan 5 detik polling dapat melewatkan setup singkat; bukan layanan tick streaming broker. Tetap periksa risiko dan berita ekonomi sebelum mempertimbangkan perdagangan; gunakan demo/paper.
 
