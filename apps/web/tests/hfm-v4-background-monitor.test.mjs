@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {createServer} from "node:net";
-import {mkdtempSync,readFileSync,rmSync,existsSync} from "node:fs";
+import {mkdtempSync,readFileSync,writeFileSync,rmSync,existsSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {resolve,join} from "node:path";
 import {
@@ -113,6 +113,8 @@ test("origin and state validation are fail closed",()=>{
 
 test("loopback agent settings only accept first-party browser and persist opt-in",async()=>{
   const tmp=mkdtempSync(join(tmpdir(),"hfm-v4-monitor-qc-"));
+  writeFileSync(join(tmp,"gold-v4-background-paper-signals.json"),
+    "{corrupted-paper-journal", "utf8");
   const root=resolve(process.cwd(),"../..");
   const script=join(root,"tools","desktop","background-monitor-v4.mjs");
   const listener=createServer();
@@ -154,6 +156,17 @@ test("loopback agent settings only accept first-party browser and persist opt-in
       body:JSON.stringify({enabled:true}),
     });
     assert.equal(hostile.status,403);
+    const noHistoryOrigin=await read("/v1/history");
+    assert.equal(noHistoryOrigin.status,403,
+      "local history requires first-party Gold origin");
+    const history=await (await read("/v1/history",{
+      headers:{Origin:"http://localhost:3000"},
+    })).json();
+    assert.equal(history.version,"HFM_V4_BACKGROUND_HISTORY_V1");
+    assert.equal(history.mode,"LOCAL_PAPER_OBSERVATIONS_NOT_TRADES");
+    assert.equal(history.total,0);
+    assert.deepEqual(history.events,[]);
+    assert.match(history.warning,/jurnal.*rusak/i);
     const valid=await read("/v1/settings",{
       method:"POST",headers:{
         "Content-Type":"application/json",
@@ -165,6 +178,12 @@ test("loopback agent settings only accept first-party browser and persist opt-in
     assert.equal(status.enabled,true);
     assert.equal(status.mode,"LOCAL_PAPER_NO_BROKER_ORDERS");
     assert.equal(status.bridgeStatus,"WAIT","bridge absent must never show LIVE");
+    assert.ok(status.journalWarning.includes("rusak"));
+    assert.equal(status.recordedSignals,0);
+    assert.equal(readFileSync(join(tmp,
+      "gold-v4-background-paper-signals.json"),"utf8"),
+      "{corrupted-paper-journal",
+      "damaged local log must not be silently overwritten");
     const file=join(tmp,"gold-v4-background-settings.json");
     assert.equal(existsSync(file),true);
     assert.equal(JSON.parse(readFileSync(file,"utf8")).enabled,true);
