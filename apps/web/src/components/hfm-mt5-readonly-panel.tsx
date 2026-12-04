@@ -1,17 +1,15 @@
 "use client";
 
 import {useEffect,useState} from "react";
-import {RefreshCw,ShieldCheck,Wifi,WifiOff} from "lucide-react";
+import {ShieldCheck,Wifi} from "lucide-react";
 import {
-  HFM_MT5_LOCAL_URL,HFM_MT5_TIMEFRAMES,inspectHfmMt5Snapshot,
-  type HfmBridgeAssessment,type HfmTimeframe,
+  HFM_MT5_LOCAL_URL,inspectHfmMt5Snapshot,
+  type HfmBridgeAssessment,
 } from "@/lib/hfm-mt5-bridge";
 
-import {evaluateHfmTechnicalSetup} from "@/lib/hfm-mt5-technical";
 import {HfmGoldChart} from "@/components/hfm-gold-chart";
 import {HfmGoldBacktestPanel} from "@/components/hfm-gold-backtest-panel";
 import {HfmV4PaperPanel} from "@/components/hfm-v4-paper-panel";
-import {assessHfmGoldTradingHours} from "@/lib/hfm-gold-trading-hours";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
 const fmt=(n:number,digits=2)=>n.toLocaleString("en-US",{
@@ -100,378 +98,86 @@ export function HfmMt5ReadOnlyPanel(){
   const ready=revalidated?.dataReady===true;
   // Preserve specific failures (STALE, missing H4, invalid clock) rather than
   // replacing all rejected snapshots with a misleading "not connected" error.
-  const technical=evaluateHfmTechnicalSetup(
-    data,new Date(nowMs>0?nowMs:0),
-  );
-  const schedule=nowMs>0?assessHfmGoldTradingHours(new Date(nowMs)):null;
-  const likelyBreak=!ready&&data?.status==="STALE"&&
-    schedule?.isEstimatedDailyBreak===true;
-  const sourceLabel=error?"OFFLINE":ready?"LIVE":likelyBreak
-    ?"WAIT · KEMUNGKINAN JEDA PASAR":data?"WAIT · DATA TIDAK VALID":"MENGHUBUNGKAN";
-  const sourceReason=error
-    ?"Koneksi browser ke bridge lokal gagal: "+error
-    :likelyBreak
-      ?"Tick XAUUSDc STALE saat jam jeda reguler Gold HFM ("+
-        schedule!.witaBreakWindow+"). Ini estimasi dari XAUUSD reguler, bukan konfirmasi sesi XAUUSDc."
-    :revalidated?.blockers[0]??(
-      !ready?"Memeriksa kuotasi dan candle HFM secara lokal.":null
-    );
-  const strategyReason=technical.reasons[0]??"Belum ada konfirmasi teknikal.";
-  const waitingForSource=!ready;
+  const sourceMessage=error
+    ?"Bridge belum berjalan atau belum bisa diakses browser."
+    :data?.status==="CLOCK_MISMATCH"?"Waktu broker sedang diperiksa."
+    :data?.status==="STALE"?"Menunggu harga HFM terbaru."
+    :revalidated?.blockers[0]??"Menunggu koneksi MT5.";
   return (
-    <section className="work-card p-6" aria-label="HFM MT5 XAUUSDc live read-only bridge">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-3xl">
-          <p className="text-xs font-bold uppercase tracking-widest text-cyan-200">
-            HFM · METATRADER 5 · LOCAL MARKET BRIDGE
-          </p>
-          <h2 className="mt-2 flex items-center gap-2 text-xl font-semibold text-white">
-            <ShieldCheck size={20} className="text-cyan-200"/>
-            XAUUSDc · harga broker read-only
+    <section className="work-card p-4 sm:p-6" aria-label="Analisis Gold dari HFM">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-xl font-bold text-white">
+            <ShieldCheck size={20} className="text-cyan-300"/>
+            XAUUSDc · HFM
           </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-300">
-            Mengambil bid, ask, spread, spesifikasi kontrak, serta candle
-            M5/M15/H1/H4 yang telah selesai dari MT5 HFM di komputer ini.
-            <strong> Hanya memeriksa identitas server broker secara lokal; tidak mengirim nomor akun, saldo, posisi atau transaksi.</strong>
-          </p>
+          <p className="mt-1 text-xs text-slate-400">Harga langsung dari MT5 di laptop</p>
         </div>
         {enabled?(
-          <button type="button" className="work-button-secondary" onClick={stop}>
-            Nonaktifkan koneksi lokal
-          </button>
+          <span className={"rounded-lg px-3 py-2 text-sm font-semibold "+
+            (ready?"bg-emerald-400/10 text-emerald-200":"bg-amber-400/10 text-amber-100")}>
+            {ready?"● LIVE":"● MENUNGGU"}
+          </span>
         ):(
           <button type="button" className="work-button" onClick={start}>
-            <Wifi size={16}/> Hubungkan MT5 lokal
+            <Wifi size={16}/> Hubungkan MT5
           </button>
         )}
       </div>
+      {ready&&data?.quote&&data?.specification&&(
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {[
+            ["Bid",fmt(data.quote.bid,data.specification.digits)],
+            ["Ask",fmt(data.quote.ask,data.specification.digits)],
+            ["Spread",fmt(data.quote.spread,data.specification.digits)],
+          ].map(([label,value])=>(
+            <div key={label} className="rounded-lg bg-slate-900/60 p-3">
+              <p className="text-xs text-slate-400">{label}</p>
+              <p className="mt-1 text-lg font-semibold text-white sm:text-2xl">{value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {enabled&&!ready&&(
+        <p role="status" className="mt-3 rounded-lg border border-amber-400/20 p-3 text-sm text-amber-100">
+          {sourceMessage}
+        </p>
+      )}
       <div className="mt-4">
         <HfmV4PaperPanel snapshot={data??null} nowMs={nowMs}
           bridgeEnabled={enabled}/>
       </div>
-      {!enabled&&(
-        <div className="mt-4 rounded-xl border border-white/10 p-4">
-          <p className="text-sm text-slate-200">
-            Jalankan terminal HFM MT5 dan script bridge di Windows yang sama
-            dengan browser, lalu klik <strong>Hubungkan MT5 lokal</strong>.
-            Browser mungkin meminta izin akses jaringan lokal/loopback.
-          </p>
-          <a href="https://github.com/DesertNanta/market-intelligence-ai/blob/feat/hfm-mt5-readonly-local-bridge/tools/mt5_bridge/README.md"
-            target="_blank" rel="noopener noreferrer"
-            className="mt-2 inline-block text-xs font-semibold text-cyan-200 underline">
-            Panduan instalasi Windows MT5
-          </a>
-        </div>
-      )}
-      {enabled&&(
+      <details className="mt-4 rounded-lg border border-white/10 p-3">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-200">
+          Grafik & alat analisis lanjutan
+        </summary>
         <div className="mt-4 space-y-4">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className={"work-tag "+(ready?"text-cyan-200":"text-amber-200")}>
-              {ready?<Wifi size={14}/>:<WifiOff size={14}/>}
-              {" "}{!ready?(error?"BRIDGE OFFLINE":"WAIT"):data?.status??"MENGHUBUNGKAN"}
-            </span>
-            <span className="work-tag">Sumber: HFM MT5 XAUUSDc</span>
-            <span className="work-tag">Mode: READ ONLY</span>
-            {lastPoll&&<span className="work-tag">
-              Dicek: {new Date(lastPoll).toLocaleTimeString("id-ID")}
-            </span>}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2" aria-label="Status terpisah data HFM dan analisis teknikal">
-            <div className={"rounded-xl border p-4 "+
-              (ready?"border-cyan-400/25":"border-amber-400/25")}>
-              <p className="text-xs uppercase tracking-wide text-slate-400">
-                1. Koneksi harga broker
-              </p>
-              <p className={"mt-1 text-xl font-bold "+
-                (ready?"text-cyan-100":"text-amber-100")}>
-                {sourceLabel}
-              </p>
-              <p className="mt-2 text-xs leading-5 text-slate-300">
-                {ready
-                  ?"HFM XAUUSDc terverifikasi, quote dan empat timeframe valid."
-                  :sourceReason}
-              </p>
-            </div>
-            <div className={"rounded-xl border p-4 "+
-              (technical.status==="TECHNICAL_SETUP"?
-                "border-cyan-400/25":"border-amber-400/25")}>
-              <p className="text-xs uppercase tracking-wide text-slate-400">
-                2. Penyaringan setup trading
-              </p>
-              <p className={"mt-1 text-xl font-bold "+
-                (technical.status==="TECHNICAL_SETUP"?
-                  "text-cyan-100":"text-amber-100")}>
-                {waitingForSource?"WAIT · DATA":
-                  technical.status==="TECHNICAL_SETUP"
-                    ?technical.orderType+" · RISET":"WAIT · TEKNIKAL"}
-              </p>
-              <p className="mt-2 text-xs leading-5 text-slate-300">
-                {waitingForSource
-                  ?"Belum boleh menghitung rencana entry dari data yang tidak lolos QC."
-                  :strategyReason}
-              </p>
-            </div>
-          </div>
-          {likelyBreak&&(
-            <div role="status" className="rounded-lg border border-amber-400/25 bg-amber-400/5 p-4">
-              <p className="text-sm font-semibold text-amber-100">
-                Perkiraan jeda perdagangan harian Gold HFM
-              </p>
-              <p className="mt-2 text-xs leading-6 text-slate-200">
-                Jadwal XAUUSD reguler HFM: 23.57.59–01.05 waktu server
-                (GMT+{schedule!.serverOffsetHours}), kira-kira{" "}
-                {schedule!.witaBreakWindow}. Harga XAUUSDc akun Cent bisa
-                mengikuti sesi berbeda. Status saat ini tetap STALE
-                sampai ada tick broker baru yang diverifikasi.
-              </p>
-              {data?.quote&&(
-                <p className="mt-2 text-xs leading-6 text-slate-300">
-                  Tick terakhir tercatat{" "}
-                  {new Date(data.quote.tickAt).toLocaleString("id-ID",{
-                    timeZone:"Asia/Makassar",
-                    day:"2-digit",month:"2-digit",year:"numeric",
-                    hour:"2-digit",minute:"2-digit",second:"2-digit",
-                  })} WITA.
-                  {" "}Umur tick saat ini:{" "}
-                  {Math.max(0,Math.floor((nowMs-
-                    Date.parse(data.quote.tickAt))/1000))} detik.
-                </p>
-              )}
-              <a href="https://www.hfm.com/int/id/trading-instruments/metals"
-                target="_blank" rel="noopener noreferrer"
-                className="mt-2 inline-block text-xs font-semibold text-cyan-200 underline">
-                Lihat jadwal reguler Gold HFM
-              </a>
-              <p className="mt-2 text-xs text-amber-100">
-                WAIT · Jangan menampilkan BUY/SELL atau memakai harga lama
-                untuk entry selama broker belum memberikan tick segar.
-              </p>
-            </div>
-          )}
-          {ready&&technical.status==="WAIT"&&(
-            <div role="status" className="rounded-lg border border-amber-400/25 p-4">
-              <p className="text-sm font-semibold text-amber-100">
-                Penyebab utama WAIT meskipun harga HFM LIVE
-              </p>
-              <p className="mt-2 text-sm leading-6 text-slate-200">
-                {strategyReason}
-              </p>
-              <p className="mt-2 text-xs leading-5 text-slate-400">
-                Ini bukan rekomendasi SELL atau BUY. Sistem menunggu
-                konfirmasi valid pada candle tertutup, bukan membuat
-                harga entry yang jauh dari Bid/Ask aktual.
-              </p>
-            </div>
-          )}
-          {error&&(
-            <div role="alert" className="rounded-lg border border-amber-400/25 p-4">
-              <p className="text-sm font-semibold text-amber-100">Bridge offline · WAIT</p>
-              <p className="mt-2 text-xs leading-6 text-slate-300">{error}</p>
-              <p className="mt-2 text-xs leading-6 text-slate-400">
-                Pastikan Python bridge dan MT5 berjalan di PC yang sama; periksa izin
-                loopback di Chrome/Edge serta apakah XAUUSDc aktif di Market Watch.
-              </p>
-            </div>
-          )}
-          {data&&(
-            <>
-              {!ready&&<p role="alert" className="rounded-lg border border-amber-400/25 p-3 text-xs text-amber-100">
-                WAIT — kuotasi Gold ini tidak boleh dianggap live untuk entry.
-                Sistem memvalidasi kembali timestamp setiap detik,
-                termasuk ketika tab kembali aktif.
-              </p>}
-              {ready&&data.quote&&data.specification&&(
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {[
-                    ["Bid HFM",fmt(data.quote.bid,data.specification.digits)],
-                    ["Ask HFM",fmt(data.quote.ask,data.specification.digits)],
-                    ["Spread",fmt(data.quote.spread,data.specification.digits)+" USD"],
-                    ["Usia tick",fmt(data.quote.tickAgeSeconds,1)+" detik"],
-                  ].map(([title,value])=>(
-                    <div key={title} className="rounded-lg border border-white/10 p-4">
-                      <p className="text-xs text-slate-400">{title}</p>
-                      <p className="mt-2 text-xl font-semibold text-white">{value}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {data.quote&&data.quote.rawTickAt&&(
-                <p className="text-xs leading-6 text-slate-300">
-                  Timestamp mentah MT5: {new Date(data.quote.rawTickAt).toLocaleString("id-ID")}
-                  {" · "}Timestamp quote yang dipakai untuk pemeriksaan UTC:
-                  {" "}{new Date(data.quote.tickAt).toLocaleString("id-ID")}.
-                  {data.quote.clockBasis==="EXPLICIT_LOCAL_OFFSET"
-                    ?" Offset tick dikoreksi manual "+String(data.quote.clockOffsetHours)+" jam; periksa ulang saat jam server broker berubah."
-                    :" Tidak ada koreksi waktu otomatis; jika status CLOCK_MISMATCH, data tetap WAIT."}
-                </p>
-              )}
-              {data.specification&&(
-                <p className="text-xs leading-6 text-slate-300">
-                  Digits: {data.specification.digits} · Point: {data.specification.point} ·
-                  Tick size: {data.specification.tickSize} ·
-                  Minimum stop distance: {data.specification.minimumStopDistancePrice} USD
-                  ({data.specification.stopsLevelPoints} points) ·
-                  Contract: {data.specification.contractSizePerLot} unit/lot ·
-                  Volume min/step: {data.specification.volumeMin}/{data.specification.volumeStep}.
-                  Nilai diambil langsung dari simbol terminal, bukan asumsi akun standar.
-                </p>
-              )}
-              <HfmGoldChart snapshot={data??null} fresh={ready}
-                plan={technical.status==="TECHNICAL_SETUP"?{
-                  entry:technical.entry,
-                  stopLoss:technical.stopLoss,
-                  takeProfit:technical.takeProfit,
-                }:undefined}/>
-              <HfmGoldBacktestPanel enabled={enabled}/>
-              <div className="rounded-xl border border-white/10 p-4">
-                <p className="text-sm font-semibold text-slate-100">
-                  Ketersediaan candle yang sudah selesai
-                </p>
-                <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  {(Object.keys(HFM_MT5_TIMEFRAMES) as HfmTimeframe[]).map(tf=>{
-                    const bar=data.timeframes[tf];
-                    return (
-                      <div key={tf} className="rounded-lg border border-white/10 p-3">
-                        <p className="text-sm font-semibold text-cyan-100">{tf}</p>
-                        <p className="mt-1 text-xs text-slate-300">
-                          {bar?.bars.length??0} candle valid
-                        </p>
-                        <p className="mt-1 text-xs text-slate-400">
-                          {bar?new Date(bar.lastCompletedAt).toLocaleString("id-ID"):"Belum tersedia"}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="mt-3 text-xs text-slate-400">
-                  Volume MT5 pada Gold adalah tick volume, bukan transaksi aktual
-                  di bursa. Candle aktif tidak diikutsertakan.
-                </p>
-              </div>
-              {revalidated&&(!ready||data.warnings.length>0)&&(
-                <div className="rounded-lg border border-amber-400/20 p-4">
-                  <p className="text-sm font-semibold text-amber-100">
-                    Validasi sumber: {ready?"SIAP UNTUK RISET DATA":"WAIT"}
-                  </p>
-                  {[...revalidated.blockers,...data.warnings].slice(0,10).map((t,i)=>(
-                    <p className="mt-1 text-xs leading-6 text-slate-300" key={i}>{t}</p>
-                  ))}
-                </div>
-              )}
-              <div className="rounded-xl border border-cyan-400/20 bg-cyan-500/[.04] p-4" aria-label="Riset sinyal teknikal HFM MT5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-white">
-                    Riset otomatis Gold · H4/H1/M15/M5
-                  </h3>
-                  <span className={"work-tag "+(technical.status==="TECHNICAL_SETUP"
-                    ?"text-cyan-200":"text-amber-200")}>
-                    {technical.status==="TECHNICAL_SETUP"
-                      ?technical.orderType+" · RISET":"WAIT · BELUM ADA SETUP"}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-6 text-slate-300">
-                  Analisis ini menggunakan hanya data HFM MT5 XAUUSDc yang
-                  dibaca dari browser lokal, bukan CSV, EODHD atau kuotasi TradingView.
-                  Kalkulasi menggunakan candle yang telah tutup: EMA20/50/200,
-                  RSI14, MACD12/26/9, ATR14, pivot H1 dan konfirmasi M5.
-                  Tidak ada order yang dikirim ke broker.
-                </p>
-                <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                  {[
-                    ["Tren H4",technical.indicators.h4Trend],
-                    ["Tren H1",technical.indicators.h1Trend],
-                    ["RSI14 M15",technical.indicators.m15Rsi?.toFixed(2)??"—"],
-                    ["ATR14 M15",technical.indicators.m15Atr?.toFixed(2)??"—"],
-                  ].map(([label,value])=>(
-                    <div key={label} className="rounded-lg border border-white/10 p-3">
-                      <p className="text-slate-400">{label}</p>
-                      <p className="mt-1 font-semibold text-slate-100">{value}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-3 grid gap-3 text-xs sm:grid-cols-3">
-                  {[
-                    ["Struktur M15",technical.structure.m15?.lastEvent
-                      ?technical.structure.m15.lastEvent.kind+" "+technical.structure.m15.lastEvent.side+
-                        " ("+technical.structure.m15.lastEvent.barsAgo+" bar lalu)"
-                      :"Belum terkonfirmasi"],
-                    ["Sweep M5",technical.structure.m5?.lastSweep
-                      ?technical.structure.m5.lastSweep.side+
-                        " ("+technical.structure.m5.lastSweep.barsAgo+" bar lalu)"
-                      :"Tidak terdeteksi"],
-                    ["FVG M15",technical.structure.m15?.nearestUntouchedFvg
-                      ?technical.structure.m15.nearestUntouchedFvg.side+" "+
-                        fmt(technical.structure.m15.nearestUntouchedFvg.low)+
-                        "—"+fmt(technical.structure.m15.nearestUntouchedFvg.high)
-                      :"Tidak terdeteksi"],
-                  ].map(([label,value])=>(
-                    <div key={label} className="rounded-lg border border-white/10 p-3">
-                      <p className="text-slate-400">{label}</p>
-                      <p className="mt-1 font-semibold text-slate-100">{value}</p>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-2 text-xs leading-6 text-slate-400">
-                  BOS/CHoCH dihitung dari swing dua candle kiri/kanan
-                  yang sudah terkonfirmasi; FVG hanya zona tiga candle
-                  yang belum disentuh. Definisi konservatif ini tidak
-                  otomatis berarti ada order block yang valid.
-                </p>
-                {technical.status==="TECHNICAL_SETUP"&&(
-                  <div className="mt-3 rounded-lg border border-cyan-400/20 p-3">
-                    <p className="text-sm font-semibold text-cyan-100">
-                      {technical.orderType} · setup teknikal read-only
-                    </p>
-                    <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                      {[
-                        ["Entry LIMIT",technical.entry],
-                        ["Stop Loss",technical.stopLoss],
-                        ["Take Profit",technical.takeProfit],
-                        ["RR indikatif",technical.riskReward===null?null:
-                          "1:"+technical.riskReward],
-                      ].map(([label,value])=>(
-                        <div key={label} className="rounded-lg border border-white/10 p-3">
-                          <p className="text-xs text-slate-400">{label}</p>
-                          <p className="mt-1 font-semibold text-white">
-                            {typeof value==="number"?fmt(value,2):value??"—"}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div className="mt-3 space-y-1">
-                  {technical.reasons.slice(0,5).map((reason,i)=>(
-                    <p key={i} className="text-xs leading-6 text-slate-300">
-                      {reason}
-                    </p>
-                  ))}
-                </div>
-                <p className="mt-3 text-xs leading-6 text-amber-100">
-                  Kalender CPI/NFP/PPI/FOMC dan pembatasan berita belum
-                  terverifikasi secara otomatis. Sinyal di atas hanya
-                  perencanaan teknikal, bukan instruksi eksekusi; periksa berita,
-                  spread dan harga terkini kembali sebelum keputusan manual.
-                  Jika WAIT, jangan entry berdasarkan panel ini.
-                  BOS/CHoCH dan FVG kini ditampilkan dari candle tertutup,
-                  tetapi order block dan kalender berita belum diverifikasi.
-                </p>
-              </div>
-              {ready&&<p className="text-xs text-cyan-100">
-                Kuotasi dan empat timeframe sudah valid untuk riset data.
-                Status sumber LIVE tidak otomatis berarti sinyal entry siap.
-                Panel riset EODHD di bawah menggunakan sumber tertunda yang terpisah.
-              </p>}
-            </>
-          )}
-          <div className="flex items-start gap-2 text-xs leading-6 text-amber-100">
-            <RefreshCw size={16} className="mt-1 shrink-0"/>
-            Polling setiap 5 detik hanya saat halaman dan terminal aktif. Bila
-            komputer/MT5 mati atau browser menutup halaman, pembaruan berhenti.
-            Tidak ada pemantauan cloud 24 jam atau eksekusi otomatis.
-          </div>
+          {data&&<HfmGoldChart snapshot={data} fresh={ready}/>}
+          <HfmGoldBacktestPanel enabled={enabled}/>
         </div>
-      )}
+      </details>
+      <details className="mt-3 rounded-lg border border-white/10 px-3 py-2">
+        <summary className="cursor-pointer text-sm text-slate-300">Pengaturan & detail koneksi</summary>
+        <div className="mt-3 space-y-2 text-xs text-slate-400">
+          <p>Status: {data?.status??"Belum terhubung"} ·
+            {lastPoll?" diperiksa "+new Date(lastPoll).toLocaleTimeString("id-ID"):" belum diperiksa"}.
+          </p>
+          <p>Bridge hanya membaca data pasar di komputer ini; tidak menjalankan transaksi.
+            Pembaruan berhenti saat browser/MT5/laptop tidak aktif.</p>
+          {data?.quote&&(
+            <p>Offset waktu broker: {data.quote.clockOffsetHours??"belum terkalibrasi"} jam.
+              Sumber waktu: {data.quote.clockBasis??"—"}.</p>
+          )}
+          {revalidated?.blockers.map((reason,i)=><p key={i}>{reason}</p>)}
+          {!enabled?(
+            <button type="button" className="work-button" onClick={start}>Hubungkan MT5</button>
+          ):(
+            <button type="button" className="work-button-secondary" onClick={stop}>
+              Nonaktifkan koneksi
+            </button>
+          )}
+        </div>
+      </details>
     </section>
   );
 }
