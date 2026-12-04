@@ -17,11 +17,21 @@ type BackgroundPaperEvent={
   entry:number;stopLoss:number;takeProfit:number;
   observedAt:string;quoteAt:string;candleAt:string;
   source:"HFM_LIVE_PAPER_OBSERVATION";
+  lastObservedQuoteAt?:string;
+  monitoringGap?:boolean;
+  expiredAt?:string;
+  levelTouch?:{
+    kind:"TP"|"SL";at:string;quotePrice:number;gapDetected:boolean;
+  };
 };
 type BackgroundHistory={
   version:"HFM_V4_BACKGROUND_HISTORY_V1";
   mode:"LOCAL_PAPER_OBSERVATIONS_NOT_TRADES";
   total:number;warning:string;events:BackgroundPaperEvent[];
+  observations:{
+    signals:number;tpObserved:number;slObserved:number;
+    gapAffectedTouches:number;expired:number;pending:number;
+  };
 };
 const formatPrice=(value:number)=>value.toLocaleString("id-ID",{
   minimumFractionDigits:2,maximumFractionDigits:2,
@@ -66,6 +76,25 @@ export function HfmV4BackgroundMonitor(){
           result.total<0||result.total>500||
           !Array.isArray(result.events)||result.events.length>500)
           throw Error("Format riwayat tidak sesuai.");
+        const rawStats=result.observations;
+        if(!rawStats||typeof rawStats!=="object"||
+           Array.isArray(rawStats))throw Error("Statistik tidak tersedia.");
+        const summary=rawStats as Record<string,unknown>;
+        for(const key of [
+          "signals","tpObserved","slObserved","gapAffectedTouches",
+          "expired","pending",
+        ]){
+          if(typeof summary[key]!=="number"||
+             !Number.isSafeInteger(summary[key])||
+             (summary[key] as number)<0||
+             (summary[key] as number)>500)
+            throw Error("Jumlah observasi tidak valid.");
+        }
+        if(summary.signals!==result.total||
+           (summary.tpObserved as number)+(summary.slObserved as number)+
+           (summary.expired as number)+(summary.pending as number)!==
+             result.total)
+          throw Error("Statistik tidak cocok dengan riwayat.");
         const events:BackgroundPaperEvent[]=[];
         for(const item of result.events){
           if(!item||typeof item!=="object")throw Error("Data riwayat tidak valid.");
@@ -79,6 +108,20 @@ export function HfmV4BackgroundMonitor(){
              typeof record.stopLoss!=="number"||!Number.isFinite(record.stopLoss)||
              typeof record.takeProfit!=="number"||!Number.isFinite(record.takeProfit))
             throw Error("Catatan harga tidak valid.");
+          if(record.levelTouch!==undefined){
+            if(!record.levelTouch||typeof record.levelTouch!=="object")
+              throw Error("Hasil pemantauan tidak valid.");
+            const t=record.levelTouch as Record<string,unknown>;
+            if((t.kind!=="TP"&&t.kind!=="SL")||
+               typeof t.at!=="string"||!Number.isFinite(Date.parse(t.at))||
+               typeof t.quotePrice!=="number"||!Number.isFinite(t.quotePrice)||
+               typeof t.gapDetected!=="boolean")
+              throw Error("Sentuhan level tidak valid.");
+          }
+          if(record.expiredAt!==undefined&&
+             (typeof record.expiredAt!=="string"||
+              !Number.isFinite(Date.parse(record.expiredAt))))
+            throw Error("Batas waktu pemantauan tidak valid.");
           events.push(item as BackgroundPaperEvent);
         }
         setHistory({
@@ -86,6 +129,7 @@ export function HfmV4BackgroundMonitor(){
           mode:"LOCAL_PAPER_OBSERVATIONS_NOT_TRADES",
           total:result.total,
           warning:typeof result.warning==="string"?result.warning.slice(0,180):"",
+          observations:summary as BackgroundHistory["observations"],
           events,
         });
       }catch{setHistory(null);}
@@ -189,6 +233,27 @@ export function HfmV4BackgroundMonitor(){
               {history.warning}
             </p>
           )}
+          {history.total>0&&(
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {[
+                ["TP terlihat",history.observations.tpObserved],
+                ["SL terlihat",history.observations.slObserved],
+                ["Belum pasti",history.observations.pending+
+                  history.observations.expired],
+              ].map(([label,count])=>(
+                <div key={label} className="rounded-md border border-white/10 p-2">
+                  <p className="text-xs text-slate-400">{label}</p>
+                  <p className="mt-1 text-lg font-semibold text-white">{count}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {history.observations.gapAffectedTouches>0&&(
+            <p className="mt-2 text-xs text-amber-200">
+              {history.observations.gapAffectedTouches} sentuhan teramati
+              setelah ada jeda data. Urutan TP/SL tidak diketahui.
+            </p>
+          )}
           <div className="mt-3 space-y-2">
             {history.events.slice(0,5).map(item=>(
               <div key={item.id} className="rounded-md border border-white/10 px-3 py-2">
@@ -205,6 +270,15 @@ export function HfmV4BackgroundMonitor(){
                   SL {formatPrice(item.stopLoss)} · TP {formatPrice(item.takeProfit)}
                   {" · Paper, bukan order"}
                 </p>
+                <p className="mt-1 text-xs text-slate-300">
+                  {item.levelTouch
+                    ?(item.levelTouch.kind==="TP"?"TP terlihat":"SL terlihat")+
+                      " · "+formatWita(item.levelTouch.at)+" WITA"
+                    :item.expiredAt
+                      ?"Pantauan 48 jam selesai · hasil tidak diketahui"
+                      :"Menunggu pengamatan harga"}
+                  {item.monitoringGap?" · Ada jeda data":""}
+                </p>
               </div>
             ))}
             {history.events.length===0&&(
@@ -214,9 +288,10 @@ export function HfmV4BackgroundMonitor(){
             )}
           </div>
           <p className="mt-3 text-xs leading-5 text-slate-400">
-            Riwayat ini adalah observasi sinyal, bukan transaksi.
-            Tidak menambah jumlah kemenangan atau hasil jurnal akun.
-            Maksimal 500 sinyal terbaru disimpan di komputer ini.
+            TP/SL di atas hanya berarti level terlihat pada sampel Bid/Ask
+            HFM, bukan bukti posisi terisi atau target tercapai lebih dulu.
+            Pergerakan di antara sampel bisa terlewat. Tidak ada win rate broker
+            yang dihitung. Maksimal 500 sinyal tersimpan lokal.
           </p>
         </div>
       )}
