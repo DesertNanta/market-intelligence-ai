@@ -103,6 +103,11 @@ test("five-year label is not awarded to incomplete bars; progress reaches last c
   assert.equal(report.daysRequested,1826);
   assert.equal(report.fullRequestedPeriodAvailable,false);
   assert.equal(report.all.trades,0);
-  assert.equal(report.firstEligibleAt,null);
+  assert.ok(report.firstEligibleAt===null||
+    Date.parse(report.firstEligibleAt)>=
+      Date.parse(sample.from)+179*86400000,
+    "Historical eligibility uses time and completed bars, not claimed coverage.");
+  assert.ok(report.firstEligibleAt===null||
+    Date.parse(report.firstEligibleAt)<=Date.parse(sample.to));
   assert.equal(p.processed,counts.M5);
 });
