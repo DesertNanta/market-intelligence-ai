@@ -39,26 +39,50 @@ function StatGroup({name,stats}:{name:string;stats:HfmBacktestStats}){
 export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
   const [running,setRunning]=useState(false);
   const [spreadFloor,setSpreadFloor]=useState<34|50|70|100>(50);
+  const [historyFile,setHistoryFile]=useState<File|null>(null);
   const [progress,setProgress]=useState<HfmBacktestProgress|null>(null);
   const [error,setError]=useState("");
   const [report,setReport]=useState<HfmBacktestReport|null>(null);
   const active=useRef(false);
   const start=async()=>{
-    if(active.current||!enabled)return;
+    if(active.current||(!enabled&&!historyFile))return;
     active.current=true;setRunning(true);setError("");
     setProgress(null);setReport(null);
     try{
-      const response=await fetch(HISTORY_URL,{
-        method:"GET",mode:"cors",credentials:"omit",cache:"no-store",
-        headers:{Accept:"application/json"},
-        signal:AbortSignal.timeout(90000),
-      });
-      if(!response.ok){
-        const err=await response.json().catch(()=>null) as
-          {error?:string}|null;
-        throw Error(err?.error??("Endpoint histori HFM HTTP "+response.status));
+      let raw:unknown;
+      if(historyFile){
+        // No upload: decompress in browser memory, parse locally only.
+        if(historyFile.size>50*1024*1024)
+          throw Error("File historis >50MB. Gunakan runner Node lokal untuk histori besar.");
+        if(!/\\.json(\\.gz)?$/i.test(historyFile.name))
+          throw Error("Hanya menerima file histori JSON/JSON.gz dari MT5 HFM.");
+        if(historyFile.name.endsWith(".gz")){
+          if(typeof DecompressionStream==="undefined")
+            throw Error("Browser belum mendukung dekompresi gzip. Gunakan Node runner lokal.");
+          const stream=historyFile.stream().pipeThrough(new DecompressionStream("gzip"));
+          const json=await new Response(stream).text();
+          if(json.length>130*1024*1024)
+            throw Error("Data terlalu besar untuk analisis browser. Gunakan Node runner.");
+          raw=JSON.parse(json);
+        }else{
+          const json=await historyFile.text();
+          if(json.length>130*1024*1024)
+            throw Error("Data terlalu besar untuk analisis browser. Gunakan Node runner.");
+          raw=JSON.parse(json);
+        }
+      }else{
+        const response=await fetch(HISTORY_URL,{
+          method:"GET",mode:"cors",credentials:"omit",cache:"no-store",
+          headers:{Accept:"application/json"},
+          signal:AbortSignal.timeout(90000),
+        });
+        if(!response.ok){
+          const err=await response.json().catch(()=>null) as
+            {error?:string}|null;
+          throw Error(err?.error??("Endpoint histori HFM HTTP "+response.status));
+        }
+        raw=await response.json();
       }
-      const raw:unknown=await response.json();
       const history=parseHfmHistory(raw);
       const result=await runHfmHistoricalBacktest(
         history,updated=>setProgress(updated),{spreadFloorPoints:spreadFloor},
@@ -82,27 +106,41 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
       type:"application/json;charset=utf-8",
     }));
     const link=document.createElement("a");
-    link.href=url;link.download="HFM_XAUUSDc_backtest_120d.json";
+    link.href=url;link.download="HFM_XAUUSDc_backtest_"+report.daysRequested+"d.json";
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   return <section className="rounded-xl border border-violet-400/20 bg-violet-400/[.035] p-4"
-    aria-label="Backtest historis XAUUSDc HFM MT5 120 hari">
+    aria-label="Backtest historis HFM MT5 sampai 5 tahun">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 className="text-base font-semibold text-white">
           Backtest historis HFM · XAUUSDc
         </h3>
         <p className="mt-1 text-xs leading-6 text-slate-300">
-          120 hari kalender · candle M5/M15/H1/H4 langsung dari terminal
-          MT5 · strategi sama dengan layar analisis Gold · read-only.
+          Baca 120 hari langsung dari MT5, atau pilih file ekspor
+          lokal 1/3/5 tahun. Strategi sama dengan panel Gold · read-only.
         </p>
       </div>
       <button type="button" onClick={()=>{void start();}}
-        disabled={running||!enabled}
+        disabled={running||(!enabled&&!historyFile)}
         className="work-button-secondary disabled:cursor-not-allowed disabled:opacity-50">
-        {running?"Mengolah riwayat HFM...":"Jalankan backtest 120 hari"}
+        {running?"Mengolah riwayat HFM...":historyFile?"Jalankan backtest file lokal":"Jalankan backtest 120 hari"}
       </button>
+    </div>
+    <div className="mt-3 rounded-lg border border-white/10 p-3 text-xs">
+      <label htmlFor="hfm-history-file" className="font-semibold text-slate-100">
+        Opsional: pilih ekspor HFM 1/3/5 tahun (.json.gz / .json)
+      </label>
+      <input id="hfm-history-file" type="file" disabled={running}
+        accept=".json,.gz,application/json,application/gzip"
+        className="mt-2 block w-full text-slate-200"
+        onChange={event=>setHistoryFile(event.target.files?.[0]??null)}/>
+      <p className="mt-2 text-slate-400">
+        File historis diproses hanya di browser; tidak diunggah ke
+        aplikasi, Supabase maupun server. Jika besar, jalankan
+        Node runner lokal dari cabang 5 tahun.
+      </p>
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-200">
       <label htmlFor="hfm-spread-floor" className="font-semibold">
@@ -130,7 +168,7 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
       spread per candle M5, bukan tick-accurate Strategy Tester.
       Hasil bukan jaminan kemenangan atau rekomendasi entry.
     </p>
-    {!enabled&&(
+    {!enabled&&!historyFile&&(
       <p className="mt-3 text-xs text-amber-100">
         Klik Hubungkan MT5 lokal di atas terlebih dahulu.
       </p>
@@ -191,7 +229,53 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
             timeZone:"Asia/Makassar",day:"2-digit",month:"long",year:"numeric",
           }):"—"}. Bukan 70/30 dari tanggal awal file.
         </p>
+        <div className="rounded-lg border border-white/10 p-3 text-xs text-slate-200">
+          <p>Cakupan rentang diminta ({report.daysRequested} hari):{" "}
+            <span className={report.fullRequestedPeriodAvailable
+              ?"font-semibold text-cyan-100":"font-semibold text-amber-100"}>
+              {report.fullRequestedPeriodAvailable?"TERSEDIA":"TIDAK LENGKAP"}
+            </span>
+          </p>
+          <p className="mt-1">Awal histori yang tersedia pada semua timeframe:{" "}
+            {new Date(report.observedCoverageStart).toLocaleDateString("id-ID",{
+              timeZone:"Asia/Makassar",day:"2-digit",month:"long",year:"numeric",
+            })}
+          </p>
+          {!report.fullRequestedPeriodAvailable&&
+            <p className="mt-2 text-amber-100">
+              Ini bukan backtest penuh untuk rentang diminta.
+              Gunakan data HFM yang benar-benar tersedia; jangan
+              mengambil rentang terbaik berdasarkan profit setelah melihat hasil.
+            </p>}
+        </div>
         <StatGroup name="Seluruh histori" stats={report.all}/>
+        <StatGroup name="12 bulan terakhir (bukan OOS independen jika strategi dituning)" stats={report.last12Months}/>
+        {report.annualWindows.length>1&&(
+          <div className="rounded-xl border border-white/10 p-4">
+            <p className="text-sm font-semibold text-slate-100">
+              Hasil per periode tahunan · tanpa optimasi parameter
+            </p>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-300">
+                <thead><tr className="border-b border-white/10">
+                  <th className="p-2">Periode UTC</th>
+                  <th className="p-2">Trade</th>
+                  <th className="p-2">Win %</th>
+                  <th className="p-2">Net R</th>
+                </tr></thead>
+                <tbody>{report.annualWindows.map(window=>(
+                  <tr key={window.start} className="border-b border-white/5">
+                    <td className="p-2">{window.start.slice(0,10)} – {window.end.slice(0,10)}</td>
+                    <td className="p-2">{window.stats.trades}</td>
+                    <td className="p-2">{window.stats.winRate===null
+                      ?"—":nf(window.stats.winRate*100,1)+"%"}</td>
+                    <td className="p-2">{nf(window.stats.netR)} R</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </div>
+        )}
         <div className="grid gap-3 lg:grid-cols-2">
           <StatGroup name="70% periode evaluasi awal" stats={report.first70Pct}/>
           <StatGroup name="30% periode evaluasi akhir (holdout waktu)" stats={report.last30Pct}/>

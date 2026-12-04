@@ -103,7 +103,7 @@ export function atr14(bars:HfmMt5Bar[]):number|null{
   return finite(value)&&value>0?value:null;
 }
 
-function trend(bars:HfmMt5Bar[]):"BULLISH"|"BEARISH"|"NEUTRAL"{
+export function hfmEmaTrend(bars:HfmMt5Bar[]):"BULLISH"|"BEARISH"|"NEUTRAL"{
   const close=bars.map(v=>v.close);
   if(close.length<210)return "NEUTRAL";
   const e20=emaSeries(close,20),e50=emaSeries(close,50),e200=emaSeries(close,200);
@@ -163,8 +163,8 @@ export function evaluateHfmTechnicalSetup(
   if(!h4||!h1||!m15||!m5){
     result.reasons.push("Histori M5/M15/H1/H4 belum tersedia.");return result;
   }
-  result.indicators.h4Trend=trend(h4);
-  result.indicators.h1Trend=trend(h1);
+  result.indicators.h4Trend=hfmEmaTrend(h4);
+  result.indicators.h1Trend=hfmEmaTrend(h1);
   const m15Structure=inspectMarketStructure(m15,specification.tickSize);
   const m5Structure=inspectMarketStructure(m5,specification.tickSize);
   result.structure={m15:m15Structure,m5:m5Structure};
