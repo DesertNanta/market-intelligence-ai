@@ -1,5 +1,12 @@
 # HFM MT5 XAUUSDc — Bridge lokal READ ONLY
 
+> **Pemakaian V4 terbaru (06.00–22.00 WITA):** Tidak perlu mengulang pengaturan Python, npm, atau offset waktu setiap hari.
+> Buka MT5 HFM, kemudian klik dua kali **`MULAI_MARKET_V4.cmd`** di folder paling luar hasil ekstrak ZIP.
+> Bridge V4 menguji selisih jam broker secara otomatis dari **dua tick HFM yang bergerak**; sampai lolos, sinyal tetap WAIT.
+> Baca [panduan singkat V4](../../docs/HFM_V4_WITA_SIMPLE_START_QC.md). Langkah PowerShell manual di bawah masih
+> disediakan untuk penelusuran masalah, bukan rutinitas harian.
+
+
 **Tahap integrasi:** QC pengembangan, bukan Production dan belum menghasilkan sinyal entry dari data broker.  
 **Biaya eksternal:** Rp0/bulan (menggunakan terminal MT5 dan komputer Windows milik sendiri).
 
