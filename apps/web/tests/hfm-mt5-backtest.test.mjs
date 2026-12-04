@@ -136,6 +136,18 @@ test("120d replay produces honest ZERO trades on flat synthetic bars; never fake
   assert.equal("password" in result,false);
 });
 
+test("5-year trend caching is equivalent to original reference evaluator on every completed bar",async()=>{
+  const history=parseHfmHistory(fixture());
+  const fast=await runHfmHistoricalBacktest(history,undefined,{
+    spreadFloorPoints:50,
+  });
+  const reference=await runHfmHistoricalBacktest(history,undefined,{
+    spreadFloorPoints:50,disableTrendPrefilter:true,
+  });
+  assert.deepEqual(fast,reference,
+    "Performance cache cannot change WAIT reasons, readiness, or any trading result");
+});
+
 test("invalid backtest assumptions reject rather than produce attractive projections",async()=>{
   const h=parseHfmHistory(fixture());
   await assert.rejects(()=>runHfmHistoricalBacktest(h,null,{
