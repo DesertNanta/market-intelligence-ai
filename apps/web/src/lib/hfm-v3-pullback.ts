@@ -18,6 +18,51 @@ const DAY=86400000;
 const RMA_PERIOD=14;
 const HOURLY=3600000;
 
+export type V3ClosedSignalInputs={
+  utcHour:number;
+  h4Close:number;h4E50:number;h4E200:number;
+  h1Close:number;h1E50:number;h1E200:number;h1Adx14:number;
+  m15Close:number;m15E20:number;m15E50:number;
+  m15Rsi14:number;m15Atr14:number;
+  m15Lowest3:number;m15Highest3:number;
+  m5Open:number;m5Close:number;m5E20:number;
+  m5PrevHigh:number;m5PrevLow:number;m5Atr14:number;
+  spread:number;
+};
+
+/** Pure closed-candle decision. This function has NO access to future bars. */
+export function classifyV3ClosedSignal(input:V3ClosedSignalInputs):{
+  side:"BUY"|"SELL"|null;reason:string;
+}{
+  const x=input;
+  if(x.utcHour<14||x.utcHour>=20)
+    return {side:null,reason:"V3: di luar jam UTC 14.00–20.00."};
+  const longTrend=x.h4Close>x.h4E200&&x.h4E50>x.h4E200&&
+    x.h1Close>x.h1E200&&x.h1E50>x.h1E200&&x.h1Adx14>=18;
+  const shortTrend=x.h4Close<x.h4E200&&x.h4E50<x.h4E200&&
+    x.h1Close<x.h1E200&&x.h1E50<x.h1E200&&x.h1Adx14>=18;
+  if(!longTrend&&!shortTrend)
+    return {side:null,reason:"H4/H1 EMA50/200 atau ADX14 H1 belum memenuhi syarat V3."};
+  if(!Number.isFinite(x.m15Atr14)||!Number.isFinite(x.m5Atr14)||
+     x.m15Atr14<=1.5||x.m15Atr14>=150||
+     !Number.isFinite(x.spread)||x.spread>.08*x.m15Atr14)
+    return {side:null,reason:"Volatilitas M15/spread V3 tidak memenuhi syarat."};
+  const bullPull=x.m15Lowest3<=x.m15E20&&
+    x.m15Close>x.m15E20&&x.m15Close>x.m15E50&&
+    x.m15Rsi14>46&&x.m15Rsi14<65;
+  const bearPull=x.m15Highest3>=x.m15E20&&
+    x.m15Close<x.m15E20&&x.m15Close<x.m15E50&&
+    x.m15Rsi14<54&&x.m15Rsi14>35;
+  const body=Math.abs(x.m5Close-x.m5Open);
+  const bullM5=x.m5Close>x.m5Open&&x.m5Close>x.m5E20&&
+    x.m5Close>x.m5PrevHigh&&body>=.3*x.m5Atr14;
+  const bearM5=x.m5Close<x.m5Open&&x.m5Close<x.m5E20&&
+    x.m5Close<x.m5PrevLow&&body>=.3*x.m5Atr14;
+  if(longTrend&&bullPull&&bullM5)return {side:"BUY",reason:"V3: pullback BUY terkonfirmasi di candle tertutup."};
+  if(shortTrend&&bearPull&&bearM5)return {side:"SELL",reason:"V3: pullback SELL terkonfirmasi di candle tertutup."};
+  return {side:null,reason:"Belum ada retest EMA20 M15 dan konfirmasi body/break M5 searah."};
+}
+
 type Stream={
   atr:Float64Array; ema20:Float64Array;ema50:Float64Array;ema200:Float64Array;
   rsi:Float64Array;adx:Float64Array;
@@ -203,44 +248,30 @@ export async function runHfmV3ResearchBacktest(
     const indH1=computed.H1,indH4=computed.H4,
       indM15=computed.M15,indM5=computed.M5;
     const h1Idx=cursor.H1,h4Idx=cursor.H4,m15Idx=cursor.M15;
-    const adx=indH1.adx[h1Idx];
-    const longTrend=h4.close>indH4.ema200[h4Idx]&&
-      indH4.ema50[h4Idx]>indH4.ema200[h4Idx]&&
-      h1.close>indH1.ema200[h1Idx]&&
-      indH1.ema50[h1Idx]>indH1.ema200[h1Idx]&&adx>=18;
-    const shortTrend=h4.close<indH4.ema200[h4Idx]&&
-      indH4.ema50[h4Idx]<indH4.ema200[h4Idx]&&
-      h1.close<indH1.ema200[h1Idx]&&
-      indH1.ema50[h1Idx]<indH1.ema200[h1Idx]&&adx>=18;
-    if(!longTrend&&!shortTrend){wait("H4/H1 EMA50/200 atau ADX14 H1 belum memenuhi syarat V3.");continue;}
     const atr15=indM15.atr[m15Idx],atr5=indM5.atr[i],
       rsi15=indM15.rsi[m15Idx],spread=spreadFor(bar);
-    if(!Number.isFinite(atr15)||!Number.isFinite(atr5)||
-       atr15<=1.5||atr15>=150||spread>.08*atr15){
-      wait("Volatilitas M15/spread V3 tidak memenuhi syarat.");
-      continue;
-    }
     let lowest=Infinity,highest=-Infinity;
     for(let j=Math.max(0,m15Idx-2);j<=m15Idx;j++){
       lowest=Math.min(lowest,TF.M15[j].low);
       highest=Math.max(highest,TF.M15[j].high);
     }
-    const bullPull=lowest<=indM15.ema20[m15Idx]&&
-      m15.close>indM15.ema20[m15Idx]&&
-      m15.close>indM15.ema50[m15Idx]&&rsi15>46&&rsi15<65;
-    const bearPull=highest>=indM15.ema20[m15Idx]&&
-      m15.close<indM15.ema20[m15Idx]&&
-      m15.close<indM15.ema50[m15Idx]&&rsi15<54&&rsi15>35;
-    const prev=m5[i-1],body=Math.abs(bar.close-bar.open);
-    const bullM5=bar.close>bar.open&&bar.close>indM5.ema20[i]&&
-      bar.close>prev.high&&body>=.3*atr5;
-    const bearM5=bar.close<bar.open&&bar.close<indM5.ema20[i]&&
-      bar.close<prev.low&&body>=.3*atr5;
-    const bull=longTrend&&bullPull&&bullM5;
-    const bear=shortTrend&&bearPull&&bearM5;
-    if(!bull&&!bear){wait("Belum ada retest EMA20 M15 dan konfirmasi body/break M5 searah.");continue;}
+    const prev=m5[i-1];
+    const plan=classifyV3ClosedSignal({
+      utcHour,h4Close:h4.close,h4E50:indH4.ema50[h4Idx],
+      h4E200:indH4.ema200[h4Idx],
+      h1Close:h1.close,h1E50:indH1.ema50[h1Idx],
+      h1E200:indH1.ema200[h1Idx],h1Adx14:indH1.adx[h1Idx],
+      m15Close:m15.close,m15E20:indM15.ema20[m15Idx],
+      m15E50:indM15.ema50[m15Idx],
+      m15Rsi14:rsi15,m15Atr14:atr15,
+      m15Lowest3:lowest,m15Highest3:highest,
+      m5Open:bar.open,m5Close:bar.close,m5E20:indM5.ema20[i],
+      m5PrevHigh:prev.high,m5PrevLow:prev.low,m5Atr14:atr5,spread,
+    });
+    if(plan.side===null){wait(plan.reason);continue;}
     const next=m5[i+1],nextSpread=spreadFor(next);
-    const side:"BUY"|"SELL"=bull?"BUY":"SELL";
+    const side=plan.side;
+    const bull=side==="BUY";
     const direction=bull?1:-1;
     const entry=next.open+(bull?nextSpread:0);
     if(Math.abs(entry-bar.close)>1.3*atr5){
