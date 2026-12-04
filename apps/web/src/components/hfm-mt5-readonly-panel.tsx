@@ -145,6 +145,10 @@ export function HfmMt5ReadOnlyPanel(){
           </button>
         )}
       </div>
+      <div className="mt-4">
+        <HfmV4PaperPanel snapshot={data??null} nowMs={nowMs}
+          bridgeEnabled={enabled}/>
+      </div>
       {!enabled&&(
         <div className="mt-4 rounded-xl border border-white/10 p-4">
           <p className="text-sm text-slate-200">
@@ -312,8 +316,6 @@ export function HfmMt5ReadOnlyPanel(){
                   Nilai diambil langsung dari simbol terminal, bukan asumsi akun standar.
                 </p>
               )}
-              <HfmV4PaperPanel snapshot={data??null} nowMs={nowMs}
-                bridgeEnabled={enabled}/>
               <HfmGoldChart snapshot={data??null} fresh={ready}
                 plan={technical.status==="TECHNICAL_SETUP"?{
                   entry:technical.entry,
