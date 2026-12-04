@@ -77,8 +77,9 @@ try {
         New-Item -ItemType Directory -Path (Split-Path $previous -Parent) -Force | Out-Null
         Copy-Item -LiteralPath $item.Target -Destination $previous -Force
       }
-      Move-Item -LiteralPath $item.Next -Destination $item.Target -Force
+      # Include this item in rollback even if its Move-Item fails halfway.
       $applied.Add($item)
+      Move-Item -LiteralPath $item.Next -Destination $item.Target -Force
     }
     Set-Content -LiteralPath $versionFile -Value $sha -Encoding ASCII
   } catch {
@@ -104,6 +105,14 @@ try {
   Status ("Pemeriksaan pembaruan tidak berhasil: " + $_.Exception.Message)
   Status "Aplikasi lokal tetap dapat dijalankan; coba lagi saat internet tersedia."
 } finally {
+  # Cleanup any staged file if download/copy/apply fails before commit.
+  if (Get-Variable -Name pending -ErrorAction SilentlyContinue) {
+    foreach($item in $pending) {
+      if (Test-Path -LiteralPath $item.Next) {
+        Remove-Item -LiteralPath $item.Next -Force -ErrorAction SilentlyContinue
+      }
+    }
+  }
   if (Test-Path -LiteralPath $tempPath) {
     Remove-Item -LiteralPath $tempPath -Recurse -Force -ErrorAction SilentlyContinue
   }
