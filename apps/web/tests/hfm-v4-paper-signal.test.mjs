@@ -66,10 +66,29 @@ test("V4 only generates an indicative market BUY from a fresh HFM quote and clos
   assert.equal(result.execution,"NONE");
   assert.equal(result.newsRisk,"NOT_CHECKED");
   assert.ok(result.plannedRr>=3.99);
-  assert.equal(evaluateHfmV4PaperSignal(raw,
-    new Date("2026-12-04T14:00:00Z")).status,"WAIT",
-    "22.00 WITA session end remains WAIT");
+
   assert.equal("orderSend" in result,false);
+});
+test("V4 06.00-22.00 WITA boundaries check fresh shifted market data",()=>{
+  const raw=snapshot();
+  for(const [when,expected] of [
+    ["2026-12-03T21:59:00Z","WAIT"], // 05.59 WITA
+    ["2026-12-03T22:00:00Z","PAPER_SIGNAL"], // 06.00 WITA
+    ["2026-12-04T13:59:00Z","PAPER_SIGNAL"], // 21.59 WITA
+    ["2026-12-04T14:00:00Z","WAIT"], // 22.00 WITA
+  ]){
+    const at=new Date(when),ms=at.valueOf()-now.valueOf();
+    const move=t=>new Date(Date.parse(t)+ms).toISOString();
+    const moved={...raw,generatedAt:move(raw.generatedAt),
+      quote:{...raw.quote,tickAt:move(raw.quote.tickAt)},
+      timeframes:Object.fromEntries(Object.entries(raw.timeframes).map(([tf,v])=>[
+        tf,{...v,lastCompletedAt:move(v.lastCompletedAt),
+          bars:v.bars.map(b=>({...b,time:move(b.time)}))},
+      ])),
+    };
+    assert.equal(inspectHfmMt5Snapshot(moved,at).dataReady,true);
+    assert.equal(evaluateHfmV4PaperSignal(moved,at).status,expected,when);
+  }
 });
 test("V4 bearish mirrored source produces a SELL with broker BID entry",()=>{
   const base=snapshot(),reflect=v=>2*3759-v;
