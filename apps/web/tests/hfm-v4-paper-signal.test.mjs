@@ -14,8 +14,8 @@ const spec={digits:2,point:.01,tickSize:.01,stopsLevelPoints:0,
   volumeMin:.01,volumeStep:.01};
 function bars(sec,tf){
   return Array.from({length:240},(_,i)=>{
-    const slope=tf==="H4"?.8:tf==="H1"?.45:tf==="M15"?.12:.2;
-    const wave=tf==="M15"?1.5*Math.sin(i*.45):0;
+    const slope=tf==="H4"?.8:tf==="H1"?.45:tf==="M15"?.08:.2;
+    const wave=tf==="M15"?1.5*Math.sin(i*.35+1):0;
     const close=3759+(i-239)*slope+wave;
     const gap=tf==="M15"?4:tf==="H4"?3:2;
     const body=i===239&&tf==="M5"?1.5:.4;
