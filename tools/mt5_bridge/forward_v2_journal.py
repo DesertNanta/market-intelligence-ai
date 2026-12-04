@@ -119,7 +119,8 @@ def make_record(row: Any, tf: str, captured: datetime, previous_hash: str,
     seconds = TIMEFRAMES[tf][0]
     opened = datetime.fromtimestamp(int(row["time"]), tz=timezone.utc)
     closed = opened + timedelta(seconds=seconds)
-    if closed <= earliest_close or closed > captured:
+    # Never include a partially pre-freeze bar: its OPEN must also follow the freeze.
+    if opened < earliest_close or closed > captured:
         return None
     o, h, low, c = (float(row[k]) for k in ("open", "high", "low", "close"))
     vol, spread = int(row["tick_volume"]), int(row["spread"])
@@ -245,16 +246,31 @@ def main() -> None:
         import MetaTrader5 as mt5
     except ImportError as exc:
         raise SystemExit("MetaTrader5 belum terpasang di venv Python. Baca requirements.txt.") from exc
-    terminal_path = os.environ.get("HFM_MT5_TERMINAL_PATH", "").strip()
-    connected = mt5.initialize(path=terminal_path) if terminal_path else mt5.initialize()
-    if not connected:
-        raise SystemExit("Tidak dapat terhubung ke MT5. Buka HFM MT5 dan login.")
+    # Exclusive local lock prevents two double-clicked collectors from
+    # simultaneously appending duplicate journal entries.
+    lock_path = destination / ".HFM_XAUUSDc_V2A_forward.lock"
     try:
-        result = collect(mt5, root, manifest, journal)
-    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
-        raise SystemExit(f"FORWARD JOURNAL GAGAL: {exc}") from exc
+        lock_fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError as exc:
+        raise SystemExit(
+            "Proses forward collector lain atau lock lama masih ada. "
+            "Periksa dahulu sebelum menghapus .HFM_XAUUSDc_V2A_forward.lock."
+        ) from exc
+    try:
+        os.write(lock_fd, b"HFM forward reader - no orders\\n")
+        terminal_path = os.environ.get("HFM_MT5_TERMINAL_PATH", "").strip()
+        connected = mt5.initialize(path=terminal_path) if terminal_path else mt5.initialize()
+        if not connected:
+            raise SystemExit("Tidak dapat terhubung ke MT5. Buka HFM MT5 dan login.")
+        try:
+            result = collect(mt5, root, manifest, journal)
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise SystemExit(f"FORWARD JOURNAL GAGAL: {exc}") from exc
+        finally:
+            mt5.shutdown()
     finally:
-        mt5.shutdown()
+        os.close(lock_fd)
+        lock_path.unlink(missing_ok=True)
     print("STATUS:", result["status"], "| TRADE READY:", result["tradeReady"])
     print("Freeze:", result["frozenAtUTC"])
     print("Bar baru:", result["addedRows"], "|", result["addedByTimeframe"])
