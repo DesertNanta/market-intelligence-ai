@@ -12,7 +12,6 @@ import argparse
 import gzip
 import json
 import math
-from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
