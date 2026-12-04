@@ -23,7 +23,7 @@ export type HfmMt5Snapshot={
   quote:null|{
     bid:number;ask:number;spread:number;tickAt:string;tickAgeSeconds:number;
     rawTickAt?:string;rawTickAgeSeconds?:number;clockOffsetHours?:number|null;
-    clockBasis?:"RAW_MT5_TICK_TIME"|"EXPLICIT_LOCAL_OFFSET";
+    clockBasis?:"RAW_MT5_TICK_TIME"|"EXPLICIT_LOCAL_OFFSET"|"AUTO_TWO_ADVANCING_TICKS";
   };
   specification:null|{
     digits:number;point:number;tickSize:number;stopsLevelPoints:number;
@@ -60,10 +60,11 @@ function validateQuote(x:unknown){
     (!Number.isInteger(offset)||!n(offset)||offset< -12||offset>14))return null;
   const clockBasis=x.clockBasis;
   if(clockBasis!==undefined&&clockBasis!=="RAW_MT5_TICK_TIME"&&
-    clockBasis!=="EXPLICIT_LOCAL_OFFSET")return null;
+    clockBasis!=="EXPLICIT_LOCAL_OFFSET"&&
+    clockBasis!=="AUTO_TWO_ADVANCING_TICKS")return null;
   if(x.rawTickAt!==undefined&&!iso(x.rawTickAt))return null;
   if(x.rawTickAgeSeconds!==undefined&&!n(x.rawTickAgeSeconds))return null;
-  if(clockBasis==="EXPLICIT_LOCAL_OFFSET"){
+  if(clockBasis==="EXPLICIT_LOCAL_OFFSET"||clockBasis==="AUTO_TWO_ADVANCING_TICKS"){
     if(!n(offset)||!iso(x.rawTickAt)||!n(x.rawTickAgeSeconds)||
       Math.abs(Date.parse(x.rawTickAt)-Date.parse(x.tickAt)-offset*3600_000)>2000)
       return null;
@@ -75,7 +76,7 @@ function validateQuote(x:unknown){
     ...(x.rawTickAt!==undefined?{rawTickAt:x.rawTickAt}:{}),
     ...(x.rawTickAgeSeconds!==undefined?{rawTickAgeSeconds:x.rawTickAgeSeconds}:{}),
     ...(offset!==undefined?{clockOffsetHours:offset as number|null}:{}),
-    ...(clockBasis!==undefined?{clockBasis:clockBasis as "RAW_MT5_TICK_TIME"|"EXPLICIT_LOCAL_OFFSET"}:{}),
+    ...(clockBasis!==undefined?{clockBasis:clockBasis as "RAW_MT5_TICK_TIME"|"EXPLICIT_LOCAL_OFFSET"|"AUTO_TWO_ADVANCING_TICKS"}:{}),
   };
 }
 function validateSpec(x:unknown){
