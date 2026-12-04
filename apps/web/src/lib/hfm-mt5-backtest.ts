@@ -15,7 +15,8 @@ export type HfmHistoryBar=HfmMt5Bar&{spreadPoints:number};
 export type HfmHistory={
   version:"HFM_MT5_HISTORY_V1";broker:"HFM";platform:"MT5";
   symbol:"XAUUSDc";mode:"LOCAL_READ_ONLY";status:"HISTORICAL_ONLY";
-  brokerVerified:true;generatedAt:string;daysRequested:120;
+  brokerVerified:true;generatedAt:string;daysRequested:number;
+  periodYears?:1|3|5;
   from:string;to:string;specification:NonNullable<HfmMt5Snapshot["specification"]>;
   timeframes:Record<HfmTimeframe,HfmHistoryBar[]>;warnings:string[];
 };
@@ -33,7 +34,10 @@ export type HfmBacktestStats={
 export type HfmBacktestReport={
   engine:"HFM_MTF_CLOSED_BAR_V1";symbol:"XAUUSDc";
   source:"LOCAL_HFM_MT5_HISTORICAL_OHLC";isTickAccurate:false;
-  start:string;end:string;daysRequested:120;barsM5:number;
+  start:string;end:string;daysRequested:number;barsM5:number;
+  observedCoverageStart:string;fullRequestedPeriodAvailable:boolean;
+  last12Months:HfmBacktestStats;
+  annualWindows:Array<{start:string;end:string;stats:HfmBacktestStats}>;
   firstEligibleAt:string|null;chronologicalSplitAt:string|null;
   signals:number;filled:number;expired:number;
   pendingAtEnd:number;openAtEnd:number;checkedClosedBars:number;
@@ -66,7 +70,12 @@ export function parseHfmHistory(payload:unknown):HfmHistory{
      payload.broker!=="HFM"||payload.platform!=="MT5"||
      payload.symbol!=="XAUUSDc"||payload.mode!=="LOCAL_READ_ONLY"||
      payload.status!=="HISTORICAL_ONLY"||payload.brokerVerified!==true||
-     payload.daysRequested!==120||!iso(payload.from)||!iso(payload.to)||
+     !Number.isInteger(payload.daysRequested)||
+     !finite(payload.daysRequested)||payload.daysRequested<120||
+     payload.daysRequested>1850||
+     (payload.daysRequested!==120&&
+       ![1,3,5].includes(payload.periodYears as number))||
+     !iso(payload.from)||!iso(payload.to)||
      !iso(payload.generatedAt)||!isRecord(payload.specification)||
      !isRecord(payload.timeframes)){
     throw Error("Riwayat bukan data HFM XAUUSDc lokal yang dapat diverifikasi.");
@@ -83,10 +92,11 @@ export function parseHfmHistory(payload:unknown):HfmHistory{
     throw Error("Spesifikasi kontrak historis dari MT5 tidak valid.");
   }
   const first=Date.parse(payload.from),end=Date.parse(payload.to);
-  if(end<=first||end-first>121*86400000)
+  if(end<=first||end-first>(payload.daysRequested+2)*86400000||
+     end-first<(payload.daysRequested-3)*86400000)
     throw Error("Rentang tanggal histori tidak wajar.");
   const limits:Record<HfmTimeframe,number>={
-    M5:45000,M15:16000,H1:4000,H4:1300,
+    M5:600000,M15:200000,H1:60000,H4:15000,
   };
   const minimum:Record<HfmTimeframe,number>={
     M5:3500,M15:1000,H1:300,H4:230,
@@ -117,7 +127,10 @@ export function parseHfmHistory(payload:unknown):HfmHistory{
     version:"HFM_MT5_HISTORY_V1",broker:"HFM",platform:"MT5",
     symbol:"XAUUSDc",mode:"LOCAL_READ_ONLY",status:"HISTORICAL_ONLY",
     brokerVerified:true,generatedAt:payload.generatedAt,
-    daysRequested:120,from:payload.from,to:payload.to,
+    daysRequested:payload.daysRequested,
+    periodYears:payload.daysRequested===120?undefined:
+      payload.periodYears as 1|3|5,
+    from:payload.from,to:payload.to,
     specification:{
       digits:spec.digits,point:spec.point,tickSize:spec.tickSize,
       stopsLevelPoints:spec.stopsLevelPoints,
@@ -358,12 +371,34 @@ export async function runHfmHistoricalBacktest(
   const splitTime=eligibleStartMs+.7*(
     Date.parse(history.to)-eligibleStartMs);
   const first=trades.filter(t=>Date.parse(t.entryAt)<splitTime);
+  const lastYearStart=Date.parse(history.to)-365*86400000;
+  const lastYear=trades.filter(t=>Date.parse(t.entryAt)>=lastYearStart);
+  const observedCoverageStart=new Date(Math.max(...tfs.map(tf=>
+    Date.parse(history.timeframes[tf][0].time)))).toISOString();
+  const fullRequestedPeriodAvailable=tfs.every(tf=>{
+    const rows=history.timeframes[tf];
+    return Date.parse(rows[0].time)-Date.parse(history.from)<=14*86400000&&
+      Date.parse(history.to)-Date.parse(rows.at(-1)!.time)<=7*86400000;
+  });
+  const annualWindows:Array<{start:string;end:string;stats:HfmBacktestStats}>=[];
+  let windowEnd=Date.parse(history.to);
+  for(let y=0;y<5&&windowEnd>Date.parse(history.from);y++){
+    const windowStart=Math.max(Date.parse(history.from),windowEnd-365*86400000);
+    const windowTrades=trades.filter(t=>Date.parse(t.entryAt)>=windowStart&&
+      Date.parse(t.entryAt)<windowEnd);
+    annualWindows.unshift({start:new Date(windowStart).toISOString(),
+      end:new Date(windowEnd).toISOString(),stats:summarize(windowTrades)});
+    windowEnd=windowStart;
+  }
   const last=trades.filter(t=>Date.parse(t.entryAt)>=splitTime);
   onProgress?.({processed:m5.length,total:m5.length,signals,trades:trades.length});
   return {
     engine:"HFM_MTF_CLOSED_BAR_V1",symbol:"XAUUSDc",
     source:"LOCAL_HFM_MT5_HISTORICAL_OHLC",isTickAccurate:false,
-    start:history.from,end:history.to,daysRequested:120,barsM5:m5.length,
+    start:history.from,end:history.to,
+    daysRequested:history.daysRequested,barsM5:m5.length,
+    observedCoverageStart,fullRequestedPeriodAvailable,
+    last12Months:summarize(lastYear),annualWindows,
     firstEligibleAt,chronologicalSplitAt:firstEligibleAt
       ?new Date(splitTime).toISOString():null,
     signals,filled,expired,pendingAtEnd:pending?1:0,openAtEnd:open?1:0,
@@ -377,6 +412,10 @@ export async function runHfmHistoricalBacktest(
     warnings:[
       ...history.warnings,
       "Backtest historis OHLC HFM, bukan simulasi tick Bid/Ask lengkap.",
+      ...(fullRequestedPeriodAvailable?[]:[
+        "Histori awal/akhir tidak menutupi seluruh rentang diminta; JANGAN klaim sebagai uji penuh "+
+          (history.periodYears??"120 hari")+" tahun.",
+      ]),
       "Spread per M5 = maksimum spread Points MT5 pada bar dan floor asumsi "+
         floor+" points; spread intra-bar dapat berbeda.",
       "Order limit hanya aktif mulai M5 berikutnya. Jika SL dan TP keduanya "+
