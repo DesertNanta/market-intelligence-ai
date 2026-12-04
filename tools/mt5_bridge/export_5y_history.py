@@ -12,8 +12,6 @@ import argparse
 import gzip
 import json
 import math
-import os
-import sys
 import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
