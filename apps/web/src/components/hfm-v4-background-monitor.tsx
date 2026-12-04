@@ -2,7 +2,7 @@
 
 import {useCallback,useEffect,useState} from "react";
 
-const URL="http://127.0.0.1:8766";
+const MONITOR_URL="http://127.0.0.1:8766";
 type MonitorStatus={
   version:"HFM_V4_BACKGROUND_MONITOR_V1";
   running:boolean;enabled:boolean;
@@ -38,7 +38,7 @@ export function HfmV4BackgroundMonitor(){
   const [history,setHistory]=useState<BackgroundHistory|null>(null);
   const refresh=useCallback(async()=>{
     try{
-      const response=await fetch(URL+"/v1/status",{
+      const response=await fetch(MONITOR_URL+"/v1/status",{
         method:"GET",mode:"cors",credentials:"omit",cache:"no-store",
         signal:AbortSignal.timeout(2500),
       });
@@ -52,7 +52,7 @@ export function HfmV4BackgroundMonitor(){
         throw Error("Respons tidak sesuai.");
       setStatus(data as MonitorStatus);
       try{
-        const historyResponse=await fetch(URL+"/v1/history",{
+        const historyResponse=await fetch(MONITOR_URL+"/v1/history",{
           method:"GET",mode:"cors",credentials:"omit",cache:"no-store",
           signal:AbortSignal.timeout(3000),
         });
@@ -119,7 +119,7 @@ export function HfmV4BackgroundMonitor(){
     if(!status||busy)return;
     setBusy(true);setMessage("");
     try{
-      const response=await fetch(URL+"/v1/settings",{
+      const response=await fetch(MONITOR_URL+"/v1/settings",{
         method:"POST",mode:"cors",credentials:"omit",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({enabled:!status.enabled}),
