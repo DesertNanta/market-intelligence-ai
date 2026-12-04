@@ -56,3 +56,41 @@ jobs:
       - name: Runtime smoke for private workspace and login
         working-directory: apps/web
         run: npm run test:runtime
+
+  desktop-windows-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Desktop updater scripts parse in PowerShell
+        shell: pwsh
+        run: |
+          $scripts = @(
+            'tools/desktop/install-v4.ps1',
+            'tools/desktop/update-v4.ps1'
+          )
+          foreach ($file in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file).Path, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ($file + ': ' + $_) }
+              throw "PowerShell syntax failed: $file"
+            }
+          }
+      - name: Verify CMD launcher paths and unique labels
+        shell: pwsh
+        run: |
+          $source = Get-Content -LiteralPath 'MULAI_MARKET_V4.cmd' -Raw
+          if(([regex]::Matches($source, '(?m)^:ready\s*$')).Count -ne 1) {
+            throw 'Expected exactly one ready label'
+          }
+          if(([regex]::Matches($source, '(?m)^:busy\s*$')).Count -ne 1) {
+            throw 'Expected exactly one busy label'
+          }
+          if(-not $source.Contains('goto :busy')) {
+            throw 'Port safety guard missing'
+          }
+          if(-not (Test-Path 'BUKA_MARKET_V4.cmd')) {
+            throw 'Desktop shortcut target missing'
+          }
