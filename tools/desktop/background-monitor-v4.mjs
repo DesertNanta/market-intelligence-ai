@@ -10,6 +10,9 @@ import {dirname,join,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {inspectHfmMt5Snapshot} from "../../apps/web/src/lib/hfm-mt5-bridge.ts";
 import {
+  observeV4BackgroundLevels,v4BackgroundObservationStats,
+} from "./background-observation-v4.mjs";
+import {
   V4_BACKGROUND_LOG_SCHEMA,V4_BACKGROUND_LOG_MAX,
   parseV4BackgroundLog,shouldLogV4BackgroundSignal,
   appendV4BackgroundLog,v4BackgroundLogDocument,
@@ -150,6 +153,12 @@ async function tick(){
       saveState();
       if(result.notify)toast(result.candidate);
     }
+    // Observe only later, independently validated HFM ticks, even while
+    // the Chrome tab is closed. Persist price TOUCHES, never broker fills.
+    if(state.enabled&&logWritable){
+      const observed=observeV4BackgroundLevels(journal,snapshot,now);
+      if(observed.changed)saveLog(observed.entries);
+    }
   }catch{
     bridgeStatus="WAIT";
     lastReason="Data HFM belum tersedia atau tidak segar.";
@@ -190,6 +199,7 @@ const server=createServer(async(req,res)=>{
       lastReason:lastReason.slice(0,150),
       lastSignal:latestSignal,
       recordedSignals:journal.length,
+      priceObservations:v4BackgroundObservationStats(journal),
       journalWarning,
       mode:"LOCAL_PAPER_NO_BROKER_ORDERS",
     },origin);return;
@@ -206,6 +216,7 @@ const server=createServer(async(req,res)=>{
       schema:V4_BACKGROUND_LOG_SCHEMA,
       mode:"LOCAL_PAPER_OBSERVATIONS_NOT_TRADES",
       total:journal.length,
+      observations:v4BackgroundObservationStats(journal),
       warning:journalWarning,
       events:journal.slice().reverse(),
     },origin);
