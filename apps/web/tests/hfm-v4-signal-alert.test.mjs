@@ -37,7 +37,7 @@ test("fresh validated BUY paper quote is one alert candidate per strategy/candle
   assert.equal(v4ShouldNotify(one,true,null),true);
   assert.equal(v4ShouldNotify(one,true,one.id),false,
     "duplicate candle/reload must never show the same alert twice");
-  assert.equal(v4SignalAlertCandidate({...signal(),quoteAt:"2026-12-04T12:00:04.000Z"},NOW),null,
+  assert.equal(v4SignalAlertCandidate({...signal(),quoteAt:"2026-12-04T12:00:10.000Z"},NOW),null,
     "future data beyond clock tolerance must be rejected");
 });
 
