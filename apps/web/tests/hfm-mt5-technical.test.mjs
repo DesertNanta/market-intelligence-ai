@@ -85,6 +85,32 @@ test("owner's bridge LIVE schema can support a close-to-market read-only MTF LIM
   assert.equal("orderSend" in result,false);
 });
 
+test("research V2 targets may raise win rate but live remains default 3R/5R",()=>{
+  const raw=snapshot();
+  const live=evaluateHfmTechnicalSetup(raw,now);
+  const explicitBaseline=evaluateHfmTechnicalSetup(raw,now,"BASELINE");
+  const twoR=evaluateHfmTechnicalSetup(raw,now,"TARGET_2R");
+  assert.deepEqual(live,explicitBaseline,
+    "No historical research change may silently alter live recommendations");
+  assert.equal(live.status,"TECHNICAL_SETUP");
+  assert.ok(live.riskReward>=3);
+  assert.equal(twoR.status,"TECHNICAL_SETUP");
+  assert.equal(twoR.riskReward,2);
+  assert.equal(twoR.entry,live.entry);
+  assert.equal(twoR.stopLoss,live.stopLoss);
+  assert.ok(twoR.takeProfit<live.takeProfit);
+  assert.ok(twoR.reasons.some(t=>t.includes("belum terbukti")));
+});
+
+test("research candle-body gate can veto a baseline signal without look-ahead",()=>{
+  const raw=snapshot();
+  const baseline=evaluateHfmTechnicalSetup(raw,now);
+  const body=evaluateHfmTechnicalSetup(raw,now,"BODY_CONFIRM_0_3");
+  assert.equal(baseline.status,"TECHNICAL_SETUP");
+  assert.equal(body.status,"WAIT");
+  assert.equal(body.entry,null);
+  assert.ok(body.reasons.some(x=>x.includes("body M5")));
+});
 test("symmetric bearish HFM closed candles create near-bid SELL_LIMIT with structural >=3R",()=>{
   const base=snapshot();
   const center=3759;

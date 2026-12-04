@@ -5,6 +5,8 @@ import {
   parseHfmHistory,runHfmHistoricalBacktest,
   type HfmBacktestReport,type HfmBacktestProgress,type HfmBacktestStats,
 } from "@/lib/hfm-mt5-backtest";
+import type {HfmResearchVariant} from "@/lib/hfm-mt5-technical";
+import {HFM_5Y_RESEARCH_AUDIT} from "@/lib/hfm-strategy-research";
 
 const HISTORY_URL="http://127.0.0.1:8765/v1/history";
 const nf=(value:number,digits=2)=>value.toLocaleString("id-ID",{
@@ -40,6 +42,8 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
   const [running,setRunning]=useState(false);
   const [spreadFloor,setSpreadFloor]=useState<34|50|70|100>(50);
   const [historyFile,setHistoryFile]=useState<File|null>(null);
+  const [variant,setVariant]=useState<HfmResearchVariant>("BASELINE");
+  const [comparison,setComparison]=useState<Record<string,HfmBacktestReport>>({});
   const [progress,setProgress]=useState<HfmBacktestProgress|null>(null);
   const [error,setError]=useState("");
   const [report,setReport]=useState<HfmBacktestReport|null>(null);
@@ -85,9 +89,14 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
       }
       const history=parseHfmHistory(raw);
       const result=await runHfmHistoricalBacktest(
-        history,updated=>setProgress(updated),{spreadFloorPoints:spreadFloor},
+        history,updated=>setProgress(updated),{
+          spreadFloorPoints:spreadFloor,researchVariant:variant,
+        },
       );
       setReport(result);
+      setComparison(previous=>({...previous,
+        [spreadFloor+":"+variant]:result,
+      }));
     }catch(cause){
       setError(cause instanceof Error?cause.message:
         "Backtest histori HFM tidak dapat dijalankan.");
@@ -142,6 +151,24 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         Node runner lokal dari cabang 5 tahun.
       </p>
     </div>
+    <div className="mt-3 rounded-lg border border-white/10 p-3 text-xs text-slate-200">
+      <label htmlFor="hfm-strategy-variant" className="block font-semibold text-slate-100">
+        Strategy Lab · varian penelitian (belum aktif untuk sinyal live)
+      </label>
+      <select id="hfm-strategy-variant" value={variant}
+        onChange={event=>setVariant(event.target.value as HfmResearchVariant)}
+        disabled={running}
+        className="mt-2 w-full rounded-md border border-white/20 bg-slate-950 px-3 py-2 text-white">
+        <option value="BASELINE">V1 Baseline · RR 3–5</option>
+        <option value="BODY_CONFIRM_0_3">V2 Riset · body candle M5 ≥ 0,3 ATR</option>
+        <option value="TARGET_2R">V2 Riset · TP 2R (win rate ≠ profit)</option>
+      </select>
+      <p className="mt-2 leading-5 text-amber-100">
+        Varian di sini hanya untuk backtest. Panel rekomendasi Gold tetap
+        menggunakan V1; data lima tahun sudah pernah dilihat saat memilih
+        kandidat sehingga pengujian ini belum out-of-sample independen.
+      </p>
+    </div>
     <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-200">
       <label htmlFor="hfm-spread-floor" className="font-semibold">
         Minimum spread asumsi (points)
@@ -161,6 +188,72 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         karena menghasilkan win rate tertinggi.
       </p>
     </div>
+    <div className="mt-3 rounded-xl border border-white/10 p-4">
+      <p className="text-sm font-semibold text-slate-100">
+        Audit hasil HFM 5 tahun · 2021–2026
+      </p>
+      <p className="mt-2 text-xs leading-6 text-slate-300">
+        Dataset checksum SHA-256: {HFM_5Y_RESEARCH_AUDIT.sha256.slice(0,16)}…
+        {" "}Angka ini hasil penelitian historis yang sudah selesai, bukan
+        sinyal pasar terkini dan bukan kinerja akun live.
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-xs text-slate-200">
+          <thead><tr className="border-b border-white/10 text-slate-400">
+            <th className="p-2">Varian (spread floor 50)</th>
+            <th className="p-2">Trade</th>
+            <th className="p-2">Win</th>
+            <th className="p-2">Net R</th>
+            <th className="p-2">12 bulan terakhir</th>
+          </tr></thead>
+          <tbody>{HFM_5Y_RESEARCH_AUDIT.variants.map(item=>(
+            <tr key={item.key} className="border-b border-white/5">
+              <td className="p-2">{item.label}</td>
+              <td className="p-2">{item.trades}</td>
+              <td className="p-2">{nf(item.winRate*100,2)}%</td>
+              <td className="p-2">{nf(item.netR)} R</td>
+              <td className="p-2">{nf(item.last12NetR)} R</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-xs leading-6 text-amber-100">
+        Target 2R menaikkan win rate tetapi merugikan Net R. Varian body M5
+        hanya sedikit lebih baik pada 50 points dan belum robust pada
+        70 points. Tidak ada varian yang layak promosi otomatis.
+      </p>
+    </div>
+    {Object.keys(comparison).length>1&&(
+      <div className="mt-3 rounded-xl border border-white/10 p-4">
+        <p className="text-sm font-semibold text-white">
+          Perbandingan yang dijalankan pada sesi browser ini
+        </p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-left text-xs text-slate-200">
+            <thead><tr className="border-b border-white/10 text-slate-400">
+              <th className="p-2">Varian/Spread</th>
+              <th className="p-2">Trade</th>
+              <th className="p-2">Win%</th>
+              <th className="p-2">Net R</th>
+              <th className="p-2">PF</th>
+              <th className="p-2">DD R</th>
+            </tr></thead>
+            <tbody>{Object.entries(comparison).map(([key,res])=>(
+              <tr key={key} className="border-b border-white/5">
+                <td className="p-2">{key}</td>
+                <td className="p-2">{res.all.trades}</td>
+                <td className="p-2">{res.all.winRate===null?"—":
+                  nf(100*res.all.winRate,1)+"%"}</td>
+                <td className="p-2">{nf(res.all.netR)}</td>
+                <td className="p-2">{res.all.profitFactor===null?"—":
+                  nf(res.all.profitFactor)}</td>
+                <td className="p-2">{nf(res.all.maxDrawdownR)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </div>
+    )}
     <p className="mt-3 text-xs leading-6 text-amber-100">
       Backtest bisa dijalankan saat Gold tutup selama MT5 masih
       terhubung ke HFM dan histori tersedia. Harga saat ini tetap
@@ -248,6 +341,10 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
               mengambil rentang terbaik berdasarkan profit setelah melihat hasil.
             </p>}
         </div>
+        <p className="text-xs font-semibold text-amber-100">
+          Varian yang diuji: {report.researchVariant} · {report.releaseStatus}.
+          {" "}Hasil tidak otomatis memilih strategi untuk live.
+        </p>
         <StatGroup name="Seluruh histori" stats={report.all}/>
         <StatGroup name="12 bulan terakhir (bukan OOS independen jika strategi dituning)" stats={report.last12Months}/>
         {report.annualWindows.length>1&&(

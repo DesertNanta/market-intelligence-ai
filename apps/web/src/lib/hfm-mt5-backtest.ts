@@ -9,7 +9,7 @@ import {
   HFM_MT5_TIMEFRAMES,
   type HfmMt5Bar,type HfmMt5Snapshot,type HfmTimeframe,
 } from "./hfm-mt5-bridge.ts";
-import {evaluateHfmTechnicalSetup,hfmEmaTrend,type HfmTechnicalSignal} from "./hfm-mt5-technical.ts";
+import {evaluateHfmTechnicalSetup,hfmEmaTrend,type HfmTechnicalSignal,type HfmResearchVariant} from "./hfm-mt5-technical.ts";
 
 export type HfmHistoryBar=HfmMt5Bar&{spreadPoints:number};
 export type HfmHistory={
@@ -33,6 +33,8 @@ export type HfmBacktestStats={
 };
 export type HfmBacktestReport={
   engine:"HFM_MTF_CLOSED_BAR_V1";symbol:"XAUUSDc";
+  researchVariant:HfmResearchVariant;
+  releaseStatus:"RESEARCH_ONLY";
   source:"LOCAL_HFM_MT5_HISTORICAL_OHLC";isTickAccurate:false;
   start:string;end:string;daysRequested:number;barsM5:number;
   observedCoverageStart:string;fullRequestedPeriodAvailable:boolean;
@@ -207,6 +209,8 @@ export type HfmBacktestOptions={
   commissionPrice?:number;limitExpiryBars?:number;maxHoldBars?:number;
   /** Only for QC: reproduce the unoptimized reference signal path. */
   disableTrendPrefilter?:boolean;
+  /** Historical research only; live Gold panel does not select this option. */
+  researchVariant?:HfmResearchVariant;
 };
 
 /**
@@ -220,6 +224,9 @@ export async function runHfmHistoricalBacktest(
   onProgress?:(progress:HfmBacktestProgress)=>void,
   options:HfmBacktestOptions={},
 ):Promise<HfmBacktestReport>{
+  const variant=options.researchVariant??"BASELINE";
+  if(!["BASELINE","BODY_CONFIRM_0_3","TARGET_2R"].includes(variant))
+    throw Error("Varian riset backtest tidak valid.");
   const floor=options.spreadFloorPoints??50;
   const slip=options.slippagePrice??0.05;
   const fee=options.commissionPrice??0.02;
@@ -363,7 +370,7 @@ export async function runHfmHistoricalBacktest(
             noteWait("Arah EMA20/50/200 H4 dan H1 belum sejalan.");
           }else{
             const signal:HfmTechnicalSignal=evaluateHfmTechnicalSetup(
-              payload,new Date(closeTime));
+              payload,new Date(closeTime),variant);
             if(signal.status==="TECHNICAL_SETUP"&&
                signal.side&&signal.orderType&&
                signal.entry!==null&&signal.stopLoss!==null&&
@@ -420,6 +427,7 @@ export async function runHfmHistoricalBacktest(
   onProgress?.({processed:m5.length,total:m5.length,signals,trades:trades.length});
   return {
     engine:"HFM_MTF_CLOSED_BAR_V1",symbol:"XAUUSDc",
+    researchVariant:variant,releaseStatus:"RESEARCH_ONLY",
     source:"LOCAL_HFM_MT5_HISTORICAL_OHLC",isTickAccurate:false,
     start:history.from,end:history.to,
     daysRequested:history.daysRequested,barsM5:m5.length,
@@ -438,6 +446,9 @@ export async function runHfmHistoricalBacktest(
     warnings:[
       ...history.warnings,
       "Backtest historis OHLC HFM, bukan simulasi tick Bid/Ask lengkap.",
+      ...(variant==="BASELINE"?[]:[
+        "Varian "+variant+" hanya untuk riset dan tidak akan aktif otomatis pada rekomendasi live.",
+      ]),
       ...(fullRequestedPeriodAvailable?[]:[
         "Histori awal/akhir tidak menutupi seluruh rentang diminta; JANGAN klaim sebagai uji penuh "+
           (history.periodYears??"120 hari")+" tahun.",
