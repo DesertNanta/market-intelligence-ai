@@ -32,8 +32,8 @@ export type HfmBacktestStats={
   profitFactor:number|null;maxDrawdownR:number;
 };
 export type HfmBacktestReport={
-  engine:"HFM_MTF_CLOSED_BAR_V1";symbol:"XAUUSDc";
-  researchVariant:HfmResearchVariant;
+  engine:"HFM_MTF_CLOSED_BAR_V1"|"HFM_V3_US_PULLBACK_CLOSED_BAR_V1";symbol:"XAUUSDc";
+  researchVariant:HfmResearchVariant|"V3_US_PULLBACK_4R";
   releaseStatus:"RESEARCH_ONLY";
   source:"LOCAL_HFM_MT5_HISTORICAL_OHLC";isTickAccurate:false;
   start:string;end:string;daysRequested:number;barsM5:number;
