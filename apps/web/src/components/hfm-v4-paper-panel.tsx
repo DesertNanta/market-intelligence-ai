@@ -38,7 +38,7 @@ export function HfmV4PaperPanel({
   const [importMessage,setImportMessage]=useState("");
   const [importing,setImporting]=useState(false);
   const recordsRef=useRef(records);
-  recordsRef.current=records;
+  useEffect(()=>{recordsRef.current=records;},[records]);
   useEffect(()=>{
     let active=true;
     try{
