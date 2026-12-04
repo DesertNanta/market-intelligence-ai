@@ -82,7 +82,8 @@ try {
     }
     Set-Content -LiteralPath $versionFile -Value $sha -Encoding ASCII
   } catch {
-    foreach($item in @($applied.ToArray())[-1..-($applied.Count)]) {
+    for($i=$applied.Count-1;$i -ge 0;$i--) {
+      $item=$applied[$i]
       $previous = Join-Path $backupRoot $item.Relative
       if (Test-Path -LiteralPath $previous) {
         Copy-Item -LiteralPath $previous -Destination $item.Target -Force
