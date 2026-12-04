@@ -13,22 +13,34 @@ data (not HFM, wrong symbol, stale tick, 5+ second future clock, inconsistent
 age metadata, missing closed candles, wide spread, etc.), **V4 = WAIT** with
 **no entry, SL or TP**.
 
-Live candidate hypothesis `HFM_V4_MTF_PULLBACK_PAPER_V1`:
+Live candidate hypothesis `HFM_V4_US_SESSION_PULLBACK_PAPER_V2`.
+
+**Reason for revision:** A frozen unrestricted-pullback V4 pilot was
+replayed on genuine 2021–2026 HFM historical candles using a separate
+Python OHLC approximation. At 50-point floor it yielded **1,171
+completed trades, 36.04% win, −41.26R, PF 0.943**. This failed
+preliminary risk vetting and was **NOT enabled in the app**. The active
+Draft candidate therefore reuses a US-session trend/ADX screen
+from the exploratory V3 family, while adding current-quote validation
+and forward-result capture. This change is *post hoc*, and neither
+this revision nor V3 has independently validated future profitability.
 
 1. H4 and H1: 240 completed closed candles; latest close and EMA50
-   vs EMA200 aligned, EMA50 slopes in same direction.
+   vs EMA200 aligned, EMA50 slopes in same direction. Require H1
+   Wilder ADX14 >=18 and tick time within research session
+   **14:00–20:00 UTC** (22:00–04:00 WITA).
 2. M15: at least one of four latest completed bars touched EMA20;
    latest close crossed back onto trend side of EMA20 and EMA50;
-   RSI14 BUY 50–69 or SELL 31–50.
+   RSI14 BUY strictly 46–65 or SELL strictly 35–54.
 3. M5: last closed bar breaks prior closed M5 high/low in trend
-   direction, closes on correct side of M5 EMA20; body >=0.25
+   direction, closes on correct side of M5 EMA20; body >=0.30
    ATR14. Reject current quote if it has already traveled too far
    from signal candle.
 4. Current live broker spread must be <= max(0.05, 8% M15 ATR).
 5. **Reference market entry** is actual current HFM Ask for BUY,
    Bid for SELL, with no pending orders. Proposed SL uses eight
    closed M5 bars, structural min/max plus ATR buffer and broker
-   stop/tick constraints; TP is fixed experimental **2R**.
+   stop/tick constraints; TP is fixed experimental **4R**.
 6. This is a research suggestion, not a filled or fillable order:
    a broker quote can change before the user's attempt, and
    market slippage, economic news and market sessions may invalidate
@@ -40,6 +52,11 @@ integrated. The panel explicitly says **news risk not checked**,
 
 ## Forward signal journal — opt-in / privacy
 
+- **Historical V4 numbers remain a diagnostic only**: five-year
+  comparison of V4 US-session live quote execution with V3's
+  next-M5-market execution is not an apples-to-apples backtest.
+  No >=75% win-rate claim, no automatic signal when the
+  MTF or session gates fail.
 - The user must **enable paper signal logging**. While the browser
   page and bridge remain open and data are LIVE, every **qualifying
   closed M5 candle** can create at most one immutable forward
