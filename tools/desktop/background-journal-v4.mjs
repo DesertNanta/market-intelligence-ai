@@ -4,6 +4,9 @@
  * Never infer success, win rate, TP/SL fills, or account trading history.
  */
 import {HFM_V4_VERSION} from "../../apps/web/src/lib/hfm-v4-paper-signal.ts";
+import {
+  V4_LEVEL_SAMPLE_GAP_MS,V4_MAX_RECORDED_QUOTE_SAMPLES,
+} from "./background-observation-v4.mjs";
 
 export const V4_BACKGROUND_LOG_SCHEMA="HFM_V4_BACKGROUND_PAPER_LOG_V1";
 export const V4_BACKGROUND_LOG_MAX=500;
@@ -31,6 +34,21 @@ function validRecord(r){
      (!iso(r.lastObservedQuoteAt)||
       Date.parse(r.lastObservedQuoteAt)<=Date.parse(r.observedAt)))
     return false;
+  const hasSamples=r.quoteSamples!==undefined;
+  const hasGap=r.maxSampleGapMs!==undefined;
+  if(hasSamples!==hasGap)return false;
+  if(hasSamples){
+    const observedSpan=Date.parse(r.lastObservedQuoteAt)-
+      Date.parse(r.observedAt);
+    if(!r.lastObservedQuoteAt||
+       !Number.isSafeInteger(r.quoteSamples)||
+       r.quoteSamples<1||r.quoteSamples>V4_MAX_RECORDED_QUOTE_SAMPLES||
+       !Number.isSafeInteger(r.maxSampleGapMs)||
+       r.maxSampleGapMs<1||r.maxSampleGapMs>observedSpan||
+       (r.maxSampleGapMs>V4_LEVEL_SAMPLE_GAP_MS&&
+        r.monitoringGap!==true))
+      return false;
+  }
   if(r.expiredAt!==undefined){
     if(!iso(r.expiredAt)||r.levelTouch!==undefined||
        r.lastObservedQuoteAt!==r.expiredAt)return false;
@@ -74,6 +92,9 @@ export function parseV4BackgroundLog(raw){
           ?{lastObservedQuoteAt:item.lastObservedQuoteAt}:{}),
         ...(item.monitoringGap!==undefined
           ?{monitoringGap:item.monitoringGap}:{}),
+        ...(item.quoteSamples!==undefined
+          ?{quoteSamples:item.quoteSamples,
+            maxSampleGapMs:item.maxSampleGapMs}:{}),
         ...(item.levelTouch!==undefined
           ?{levelTouch:{
             kind:item.levelTouch.kind,at:item.levelTouch.at,
