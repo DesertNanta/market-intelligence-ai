@@ -190,6 +190,22 @@ export function HfmV4PaperPanel({
       setAlertMessage("Pengaturan notifikasi tidak dapat disimpan.");
     }
   };
+  const testAlert=()=>{
+    if(!alertEnabled||!("Notification" in window)||
+       Notification.permission!=="granted"){
+      setAlertMessage("Notifikasi belum aktif atau izin Chrome belum tersedia.");
+      return;
+    }
+    try{
+      new Notification("Market Intelligence AI · TES notifikasi",{
+        body:"Ini hanya percobaan pemberitahuan, BUKAN sinyal BUY/SELL atau rekomendasi entry.",
+        tag:"market-v4-notification-test",
+      });
+      setAlertMessage("Notifikasi tes diminta ke Chrome. Ini bukan sinyal trading.");
+    }catch{
+      setAlertMessage("Chrome tidak dapat menampilkan notifikasi tes. Periksa izin situs.");
+    }
+  };
   const toggle=()=>{
     if(!userId||!loaded)return;
     const next=!recording;
@@ -317,6 +333,10 @@ export function HfmV4PaperPanel({
           disabled={!loaded||!userId} onClick={()=>{void toggleAlert();}}>
           {alertEnabled?"Matikan notifikasi":"Aktifkan notifikasi BUY/SELL"}
         </button>
+        {alertEnabled&&(
+          <button type="button" className="text-xs font-semibold text-cyan-200 underline"
+            onClick={testAlert}>Tes notifikasi</button>
+        )}
         <span className="text-xs text-slate-400">
           {alertEnabled?"Aktif selama browser dan MT5 berjalan."
             :"Opsional · membutuhkan izin browser."}
