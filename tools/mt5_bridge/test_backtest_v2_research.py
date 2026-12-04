@@ -8,7 +8,6 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timezone
 
-from audit_5y_history import inspect
 from test_audit_5y_history import valid_payload
 from backtest_v2_research import (analyze, exit_bar, exit_quote, find_candidate_events,
                                   simulate, SCENARIOS)
