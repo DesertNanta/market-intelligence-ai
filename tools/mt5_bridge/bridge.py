@@ -308,6 +308,69 @@ class Mt5Service:
         self.initialized = False
         self.cached_at = 0.0
         self.cached: dict[str, Any] | None = None
+        # No permanent hour setting: require two advancing ticks with the
+        # same whole-hour skew before accepting automatic UTC normalization.
+        # Still assumes the Windows clock is synchronized.
+        self._clock_pending: tuple[int, float, float] | None = None
+        self._clock_confirmed: int | None = None
+
+    def _auto_correct_tick_clock(self, data: dict[str, Any],
+                                 now: float) -> dict[str, Any]:
+        """Fail closed until TWO recent, increasing HFM ticks confirm skew."""
+        if configured_tick_clock_offset_hours() is not None:
+            return data  # explicit operator override wins
+        quote = data.get("quote")
+        if not data.get("brokerVerified") or not isinstance(quote, dict):
+            self._clock_pending = None
+            self._clock_confirmed = None
+            return data
+        try:
+            raw = datetime.fromisoformat(
+                quote["rawTickAt"].replace("Z", "+00:00")).timestamp()
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            self._clock_pending = None
+            self._clock_confirmed = None
+            return data
+        candidate = possible_tick_clock_offset_hours(raw, now)
+        if candidate is None:
+            self._clock_pending = None
+            self._clock_confirmed = None
+            return data  # UTC-aligned or unrecognized skew; never force LIVE
+        if candidate != self._clock_confirmed:
+            previous = self._clock_pending
+            if (previous is not None and previous[0] == candidate
+                    and 1 <= now - previous[1] <= 30
+                    and 0.5 <= raw - previous[2] <= 30):
+                self._clock_confirmed = candidate
+            else:
+                self._clock_confirmed = None
+                self._clock_pending = (candidate, now, raw)
+                return data
+        self._clock_pending = (candidate, now, raw)
+        adjusted = raw - candidate * 3600
+        age = now - adjusted
+        if not -5 <= age <= TICK_MAX_AGE_SECONDS:
+            data["status"] = "STALE"
+            return data
+        quote["tickAt"] = timestamp_iso(adjusted)
+        quote["tickAgeSeconds"] = round(age, 1)
+        quote["clockOffsetHours"] = candidate
+        quote["clockBasis"] = "AUTO_TWO_ADVANCING_TICKS"
+        complete = all(len(data.get("timeframes", {}).get(name, {}).get("bars", [])) >= 200
+                       for name in TIMEFRAMES)
+        data["status"] = "LIVE" if complete else "PARTIAL"
+        data["warnings"] = [
+            w for w in data.get("warnings", [])
+            if not w.startswith("Waktu tick MT5 berbeda")
+            and not w.startswith("Waktu tick HFM tidak cocok")
+        ]
+        data["warnings"].append(
+            "Offset waktu tick broker dikoreksi otomatis setelah dua tick "
+            "yang terus bergerak. Pastikan jam Windows tersinkron dan "
+            "harga Bid/Ask sama dengan MT5. Jika server/DST berubah, "
+            "kalibrasi ulang dilakukan otomatis.")
+        return data
+
 
     def get_history(self) -> dict[str, Any]:
         # Force HFM read-only authentication/symbol checks before reading history.
@@ -335,6 +398,7 @@ class Mt5Service:
                         now)
             try:
                 data = read_snapshot(self.mt5, now)
+                data = self._auto_correct_tick_clock(data, now)
             except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
                 data = fail_snapshot("Terminal gagal menyediakan data harga yang valid.", now)
             if data["status"] == "OFFLINE":
