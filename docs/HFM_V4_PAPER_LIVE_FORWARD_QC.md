@@ -89,6 +89,46 @@ integrated. The panel explicitly says **news risk not checked**,
   insufficient without fill verification and cost-adjusted
   expectancy/drawdown.
 
+## Running Draft V4 without a Vercel Preview (Windows, no paid plan)
+
+The Vercel Free build-rate-limit currently prevents a new immutable
+Preview; **Production remains unchanged**, so the current deployed
+site does NOT yet contain V4. On the same PC as the working HFM MT5
+bridge:
+
+1. Download and unzip this development branch (GitHub ZIP):
+   `https://github.com/DesertNanta/market-intelligence-ai/archive/refs/heads/feat/hfm-v4-live-paper-signals.zip`.
+2. Open extracted `apps\\web` in File Explorer; type `powershell` in the
+   address bar to open PowerShell in that folder.
+3. Copy the **existing** `apps\\web\\.env.local` (Supabase URL and
+   publishable key) from the previously configured app folder into this
+   `apps\\web` folder. Do not paste the key in a chat or upload it to
+   GitHub. You do **not** need EODHD for the HFM read-only panel.
+4. Run `npm ci`, then `npm run dev` with Node >=22; open
+   `http://localhost:3000/workspace/gold` and log in. The account's
+   localhost redirect URL must already be allowed in Supabase.
+5. Keep MT5 HFM open, launch the existing read-only Python bridge
+   in its original PowerShell window (port 8765), then click
+   **Hubungkan MT5 lokal**. New V4 panel appears near the top even
+   while source is WAIT/offline.
+6. Enable **Aktifkan pencatatan paper**. During active US research
+   session (UTC 14:00–20:00 / WITA 22:00–04:00), a qualifying
+   LIVE signal automatically freezes the first observed
+   Bid/Ask-based entry + SL/TP. Most candles may still be WAIT;
+   this is expected, not a mandate to trade.
+7. After trying on demo, choose **Masukkan hasil percobaan** next
+   to the recorded signal, enter observed exit price, or choose
+   **Tidak diambil**. Save/export JSON to preserve a local
+   record. The journal remains visible even with MT5 offline.
+8. Test by stopping bridge (Ctrl+C): current V4 goes WAIT
+   immediately after freshness expires; no stale new
+   paper signals should be recorded.
+
+If login or V4 display fails, capture a screenshot of the Gold
+page **without exposing credentials**. Browser localStorage is
+per-user for display but not a protected broker audit trail;
+do not claim independent outcome verification.
+
 ## Mandatory QC and next steps
 
 - Fake VERIFIED HFM snapshots: BUY/SELL symmetry, current
