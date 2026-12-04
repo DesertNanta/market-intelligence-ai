@@ -8,13 +8,15 @@ import {mkdirSync,readFileSync,writeFileSync,renameSync,rmSync} from "node:fs";
 import {spawn} from "node:child_process";
 import {dirname,join,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
+import {inspectHfmMt5Snapshot} from "../../apps/web/src/lib/hfm-mt5-bridge.ts";
 import {
   backgroundSignalDecision,allowedBrowserOrigin,validMonitorSettings,
   MONITOR_INTERVAL_MS,ACTIVE_BROWSER_MS,
 } from "./background-monitor-core-v4.mjs";
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"../..");
-const DATA=join(ROOT,"data");
+const DATA=process.env.HFM_V4_MONITOR_DATA_DIR
+  ?resolve(process.env.HFM_V4_MONITOR_DATA_DIR):join(ROOT,"data");
 const STATE_PATH=join(DATA,"gold-v4-background-settings.json");
 const STATE_TMP=STATE_PATH+".tmp";
 const MT5_URL="http://127.0.0.1:8765/v1/snapshot";
@@ -81,8 +83,8 @@ async function tick(){
     const result=backgroundSignalDecision(snapshot,now,state,{
       browserActive:Date.now()<browserUntil,
     });
-    bridgeStatus=result.analysis.status==="PAPER_SIGNAL"?"LIVE":
-      result.analysis.reason.startsWith("Sumber belum LIVE")?"WAIT":"LIVE";
+    // Show LIVE only when original HFM source passes ALL freshness/broker checks.
+    bridgeStatus=inspectHfmMt5Snapshot(snapshot,now).dataReady?"LIVE":"WAIT";
     lastReason=result.analysis.reason;
     if(result.candidate){
       latestSignal={
