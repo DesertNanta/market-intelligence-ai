@@ -50,7 +50,9 @@ try {
   & $sourceScript -Root $root
   function AssertEqual([string]$path,[string]$value){
     $actual=(Get-Content -LiteralPath (Join-Path $root $path) -Raw).Trim()
-    if($actual -ne $value)throw "QC expected $path to remain '$value' but found '$actual'"
+    if($actual -ne $value) {
+      throw "QC expected $path to remain '$value' but found '$actual'"
+    }
   }
   AssertEqual "apps\web\package.json" '{"name":"new"}'
   AssertEqual "tools\mt5_bridge\bridge.py" "NEW BRIDGE"
