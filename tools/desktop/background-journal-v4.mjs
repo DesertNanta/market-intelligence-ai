@@ -21,9 +21,36 @@ function validRecord(r){
     return false;
   const diff=Date.parse(r.observedAt)-Date.parse(r.quoteAt);
   if(diff< -5000||diff>15000)return false;
-  return r.side==="BUY"
+  const levelsOk=r.side==="BUY"
     ?r.stopLoss<r.entry&&r.entry<r.takeProfit
     :r.takeProfit<r.entry&&r.entry<r.stopLoss;
+  if(!levelsOk)return false;
+  if(r.monitoringGap!==undefined&&typeof r.monitoringGap!=="boolean")
+    return false;
+  if(r.lastObservedQuoteAt!==undefined&&
+     (!iso(r.lastObservedQuoteAt)||
+      Date.parse(r.lastObservedQuoteAt)<=Date.parse(r.observedAt)))
+    return false;
+  if(r.expiredAt!==undefined){
+    if(!iso(r.expiredAt)||r.levelTouch!==undefined||
+       r.lastObservedQuoteAt!==r.expiredAt)return false;
+  }
+  if(r.levelTouch!==undefined){
+    const touch=r.levelTouch;
+    if(!touch||typeof touch!=="object"||Array.isArray(touch)||
+       (touch.kind!=="TP"&&touch.kind!=="SL")||
+       !iso(touch.at)||!price(touch.quotePrice)||
+       typeof touch.gapDetected!=="boolean"||
+       touch.gapDetected!==(r.monitoringGap===true)||
+       r.lastObservedQuoteAt!==touch.at)return false;
+    const hit=r.side==="BUY"
+      ?touch.kind==="TP"?touch.quotePrice>=r.takeProfit:
+        touch.quotePrice<=r.stopLoss
+      :touch.kind==="TP"?touch.quotePrice<=r.takeProfit:
+        touch.quotePrice>=r.stopLoss;
+    if(!hit)return false;
+  }
+  return true;
 }
 
 export function parseV4BackgroundLog(raw){
@@ -43,6 +70,17 @@ export function parseV4BackgroundLog(raw){
         side:item.side,entry:item.entry,
         stopLoss:item.stopLoss,takeProfit:item.takeProfit,
         quoteAt:item.quoteAt,candleAt:item.candleAt,observedAt:item.observedAt,
+        ...(item.lastObservedQuoteAt!==undefined
+          ?{lastObservedQuoteAt:item.lastObservedQuoteAt}:{}),
+        ...(item.monitoringGap!==undefined
+          ?{monitoringGap:item.monitoringGap}:{}),
+        ...(item.levelTouch!==undefined
+          ?{levelTouch:{
+            kind:item.levelTouch.kind,at:item.levelTouch.at,
+            quotePrice:item.levelTouch.quotePrice,
+            gapDetected:item.levelTouch.gapDetected,
+          }}:{}),
+        ...(item.expiredAt!==undefined?{expiredAt:item.expiredAt}:{}),
       });
     }
     return events;
