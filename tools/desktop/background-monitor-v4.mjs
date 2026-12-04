@@ -4,11 +4,16 @@
  * The watcher only checks localhost/127.0.0.1 and never uses cloud APIs.
  */
 import {createServer} from "node:http";
-import {mkdirSync,readFileSync,writeFileSync,renameSync,rmSync} from "node:fs";
+import {existsSync,mkdirSync,readFileSync,writeFileSync,renameSync} from "node:fs";
 import {spawn} from "node:child_process";
 import {dirname,join,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {inspectHfmMt5Snapshot} from "../../apps/web/src/lib/hfm-mt5-bridge.ts";
+import {
+  V4_BACKGROUND_LOG_SCHEMA,V4_BACKGROUND_LOG_MAX,
+  parseV4BackgroundLog,shouldLogV4BackgroundSignal,
+  appendV4BackgroundLog,v4BackgroundLogDocument,
+} from "./background-journal-v4.mjs";
 import {
   backgroundSignalDecision,allowedBrowserOrigin,validMonitorSettings,
   MONITOR_INTERVAL_MS,ACTIVE_BROWSER_MS,
@@ -19,6 +24,8 @@ const DATA=process.env.HFM_V4_MONITOR_DATA_DIR
   ?resolve(process.env.HFM_V4_MONITOR_DATA_DIR):join(ROOT,"data");
 const STATE_PATH=join(DATA,"gold-v4-background-settings.json");
 const STATE_TMP=STATE_PATH+".tmp";
+const LOG_PATH=join(DATA,"gold-v4-background-paper-signals.json");
+const LOG_TMP=LOG_PATH+".tmp";
 const MT5_URL="http://127.0.0.1:8765/v1/snapshot";
 const HOST="127.0.0.1";
 const PORT=process.env.HFM_V4_MONITOR_PORT
@@ -38,6 +45,27 @@ function loadState(){
   }catch{return freshState();}
 }
 let state=loadState();
+let logWritable=true;
+let journalWarning="";
+function loadLog(){
+  try{
+    if(!existsSync(LOG_PATH))return [];
+    const raw=readFileSync(LOG_PATH,"utf8");
+    const parsed=JSON.parse(raw);
+    if(!parsed||parsed.schema!==V4_BACKGROUND_LOG_SCHEMA||
+       !Array.isArray(parsed.events)||parsed.events.length>V4_BACKGROUND_LOG_MAX)
+      throw Error("Invalid journal schema");
+    const accepted=parseV4BackgroundLog(raw);
+    if(accepted.length!==parsed.events.length)
+      throw Error("Invalid or duplicate journal records");
+    return accepted;
+  }catch{
+    logWritable=false;
+    journalWarning="File jurnal pemantauan rusak/tidak bisa dibaca; penyimpanan baru dihentikan agar data lama tidak tertimpa.";
+    return [];
+  }
+}
+let journal=loadLog();
 let running=false;
 let browserUntil=0;
 let bridgeStatus="WAIT";
@@ -48,6 +76,22 @@ function saveState(){
   mkdirSync(DATA,{recursive:true});
   writeFileSync(STATE_TMP,JSON.stringify(state)+"\n",{encoding:"utf8",mode:0o600});
   renameSync(STATE_TMP,STATE_PATH);
+}
+function saveLog(next){
+  if(!logWritable)return false;
+  try{
+    mkdirSync(DATA,{recursive:true});
+    writeFileSync(LOG_TMP,v4BackgroundLogDocument(next),{
+      encoding:"utf8",mode:0o600,
+    });
+    renameSync(LOG_TMP,LOG_PATH);
+    journal=next;
+    journalWarning="";
+    return true;
+  }catch{
+    journalWarning="Gagal menyimpan jurnal sinyal lokal. Periksa akses folder data.";
+    return false;
+  }
 }
 function toast(signal){
   // Never use shell interpolation or user-controlled text in command strings.
@@ -97,6 +141,11 @@ async function tick(){
       };
     }
     if(result.nextSeenId!==state.lastSeenId){
+      if(shouldLogV4BackgroundSignal(result.candidate,state)){
+        const updated=appendV4BackgroundLog(
+          journal,result.candidate,now.toISOString());
+        if(updated.added)saveLog(updated.events);
+      }
       state.lastSeenId=result.nextSeenId;
       saveState();
       if(result.notify)toast(result.candidate);
@@ -140,8 +189,27 @@ const server=createServer(async(req,res)=>{
       running:true,enabled:state.enabled,bridgeStatus,
       lastReason:lastReason.slice(0,150),
       lastSignal:latestSignal,
+      recordedSignals:journal.length,
+      journalWarning,
       mode:"LOCAL_PAPER_NO_BROKER_ORDERS",
     },origin);return;
+  }
+  if(req.method==="GET"&&req.url==="/v1/history"){
+    // Signals observed on this PC, not Supabase account results or broker fills.
+    // Require the first-party Gold browser origin to read local observations.
+    if(!allowedBrowserOrigin(origin)){
+      send(res,403,{error:"Riwayat hanya dapat dibuka dari Gold lokal."},origin);
+      return;
+    }
+    send(res,200,{
+      version:"HFM_V4_BACKGROUND_HISTORY_V1",
+      schema:V4_BACKGROUND_LOG_SCHEMA,
+      mode:"LOCAL_PAPER_OBSERVATIONS_NOT_TRADES",
+      total:journal.length,
+      warning:journalWarning,
+      events:journal.slice(-50).reverse(),
+    },origin);
+    return;
   }
   if(req.method!=="POST"||!allowedBrowserOrigin(origin)){
     send(res,403,{error:"Perubahan harus dari halaman Gold lokal."},origin);return;
