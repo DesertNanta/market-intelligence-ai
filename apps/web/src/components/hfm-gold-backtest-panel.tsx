@@ -6,6 +6,9 @@ import {
   type HfmBacktestReport,type HfmBacktestProgress,type HfmBacktestStats,
 } from "@/lib/hfm-mt5-backtest";
 import type {HfmResearchVariant} from "@/lib/hfm-mt5-technical";
+import {runHfmV3ResearchBacktest,V3_VARIANT} from "@/lib/hfm-v3-pullback";
+import {HFM_V3_RESEARCH_AUDIT} from "@/lib/hfm-v3-research-audit";
+type StrategyLabVariant=HfmResearchVariant|typeof V3_VARIANT;
 import {HFM_5Y_RESEARCH_AUDIT} from "@/lib/hfm-strategy-research";
 
 const HISTORY_URL="http://127.0.0.1:8765/v1/history";
@@ -42,7 +45,7 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
   const [running,setRunning]=useState(false);
   const [spreadFloor,setSpreadFloor]=useState<34|50|70|100>(50);
   const [historyFile,setHistoryFile]=useState<File|null>(null);
-  const [variant,setVariant]=useState<HfmResearchVariant>("BASELINE");
+  const [variant,setVariant]=useState<StrategyLabVariant>("BASELINE");
   const [comparison,setComparison]=useState<Record<string,HfmBacktestReport>>({});
   const [progress,setProgress]=useState<HfmBacktestProgress|null>(null);
   const [error,setError]=useState("");
@@ -88,11 +91,16 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         raw=await response.json();
       }
       const history=parseHfmHistory(raw);
-      const result=await runHfmHistoricalBacktest(
-        history,updated=>setProgress(updated),{
-          spreadFloorPoints:spreadFloor,researchVariant:variant,
-        },
-      );
+      const result=variant===V3_VARIANT
+        ?await runHfmV3ResearchBacktest(
+          history,updated=>setProgress(updated),
+          {spreadFloorPoints:spreadFloor},
+        )
+        :await runHfmHistoricalBacktest(
+          history,updated=>setProgress(updated),{
+            spreadFloorPoints:spreadFloor,researchVariant:variant,
+          },
+        );
       setReport(result);
       setComparison(previous=>({...previous,
         [spreadFloor+":"+variant]:result,
@@ -156,17 +164,20 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         Strategy Lab · varian penelitian (belum aktif untuk sinyal live)
       </label>
       <select id="hfm-strategy-variant" value={variant}
-        onChange={event=>setVariant(event.target.value as HfmResearchVariant)}
+        onChange={event=>setVariant(event.target.value as StrategyLabVariant)}
         disabled={running}
         className="mt-2 w-full rounded-md border border-white/20 bg-slate-950 px-3 py-2 text-white">
         <option value="BASELINE">V1 Baseline · RR 3–5</option>
         <option value="BODY_CONFIRM_0_3">V2 Riset · body candle M5 ≥ 0,3 ATR</option>
         <option value="TARGET_2R">V2 Riset · TP 2R (win rate ≠ profit)</option>
+        <option value="V3_US_PULLBACK_4R">V3 Riset · US Pullback 14–20 UTC, TP 4R, market next M5</option>
       </select>
       <p className="mt-2 leading-5 text-amber-100">
         Varian di sini hanya untuk backtest. Panel rekomendasi Gold tetap
-        menggunakan V1; data lima tahun sudah pernah dilihat saat memilih
-        kandidat sehingga pengujian ini belum out-of-sample independen.
+        menggunakan V1. V3 menguji entry MARKET pada pembukaan M5
+        berikutnya (bukan LIMIT V1), sesi UTC 14.00–20.00 dan target 4R.
+        Data lima tahun telah dipakai untuk memilih kandidat; angka V3
+        tidak boleh dinyatakan out-of-sample independen.
       </p>
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-200">
@@ -221,6 +232,46 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         Target 2R menaikkan win rate tetapi merugikan Net R. Varian body M5
         hanya sedikit lebih baik pada 50 points dan belum robust pada
         70 points. Tidak ada varian yang layak promosi otomatis.
+      </p>
+    </div>
+    <div className="mt-3 rounded-xl border border-cyan-400/20 p-4">
+      <p className="text-sm font-semibold text-slate-100">
+        V3 US Pullback · temuan eksploratif 5 tahun
+      </p>
+      <p className="mt-2 text-xs leading-6 text-slate-300">
+        Filter H4/H1 EMA50/200 + ADX H1, retracement M15
+        ke EMA20 dan RSI, reversal M5, sesi UTC 14–20, SL ATR/struktur,
+        TP 4R. 179 hari warm-up. Entry MARKET pada M5 berikutnya;
+        hasil tidak sepenuhnya sebanding dengan pending LIMIT V1.
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-xs text-slate-200">
+          <thead><tr className="border-b border-white/10 text-slate-400">
+            <th className="p-2">Spread minimum</th>
+            <th className="p-2">Trade</th>
+            <th className="p-2">Win%</th>
+            <th className="p-2">Net R</th>
+            <th className="p-2">Profit factor</th>
+            <th className="p-2">Max DD (R)</th>
+          </tr></thead>
+          <tbody>{HFM_V3_RESEARCH_AUDIT.scenarios.map(item=>(
+            <tr key={item.spreadFloorPoints} className="border-b border-white/5">
+              <td className="p-2">{item.spreadFloorPoints} points</td>
+              <td className="p-2">{item.trades}</td>
+              <td className="p-2">{nf(100*item.winRate,2)}%</td>
+              <td className="p-2">{nf(item.netR)}</td>
+              <td className="p-2">{nf(item.profitFactor)}</td>
+              <td className="p-2">{nf(item.maxDrawdownR)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-xs leading-6 text-amber-100">
+        Hasil berasal dari port riset Python yang menggunakan data HFM
+        yang sama; pengujian ulang dari engine TypeScript aplikasi perlu
+        dicocokkan sebelum klaim akurasi angka. Banyak kandidat/sesi telah
+        disaring, sehingga terdapat risiko overfitting. V3 tetap
+        RESEARCH ONLY dan tidak memicu order broker.
       </p>
     </div>
     {Object.keys(comparison).length>1&&(
