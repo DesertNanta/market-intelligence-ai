@@ -1,0 +1,23 @@
+name: HFM V2 Research Offline Tests
+
+on:
+  push:
+    branches:
+      - feat/hfm-v2-regime-pullback-research
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile pure-Python HFM research modules
+        run: python -m compileall -q tools/mt5_bridge
+      - name: Verify offline fake-history strategy quality gates
+        run: python -m unittest discover -s tools/mt5_bridge -p 'test_*v2*.py' -v
