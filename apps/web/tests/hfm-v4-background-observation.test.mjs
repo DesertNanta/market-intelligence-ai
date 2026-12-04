@@ -77,6 +77,62 @@ test("BUY TP observes BID, not ASK, using fresh verified HFM snapshot",()=>{
   assert.strictEqual(same.entries,touched.entries);
 });
 
+test("count only newer validated HFM quotes and retain longest sampled interval",()=>{
+  const initial=paper();
+  const first=observeV4BackgroundLevels([initial],
+    validSnapshot(BASE,{bid:3775,ask:3775.3}),BASE);
+  assert.equal(first.entries[0].quoteSamples,1);
+  assert.equal(first.entries[0].maxSampleGapMs,9000);
+  assert.equal(first.entries[0].monitoringGap,false);
+  assert.equal(v4BackgroundObservationStats(first.entries).gapAffectedSignals,0);
+  const secondAt=new Date(BASE.valueOf()+5000);
+  const second=observeV4BackgroundLevels(first.entries,
+    validSnapshot(secondAt,{bid:3776,ask:3776.3}),secondAt);
+  assert.equal(second.entries[0].quoteSamples,2);
+  assert.equal(second.entries[0].maxSampleGapMs,9000,
+    "largest interval must survive later shorter intervals");
+  const repeat=observeV4BackgroundLevels(second.entries,
+    validSnapshot(secondAt,{bid:3776,ask:3776.3}),secondAt);
+  assert.equal(repeat.changed,false);
+  assert.equal(repeat.entries[0].quoteSamples,2,
+    "same quote cannot inflate coverage statistics");
+  assert.deepEqual(parseV4BackgroundLog(v4BackgroundLogDocument(second.entries)),
+    second.entries);
+});
+
+test("legacy log without coverage fields stays readable and gains metrics on new tick",()=>{
+  const legacy={...paper(),lastObservedQuoteAt:iso(BASE.valueOf()-1000),
+    monitoringGap:true};
+  assert.deepEqual(parseV4BackgroundLog(v4BackgroundLogDocument([legacy])),
+    [legacy]);
+  const later=new Date(BASE.valueOf()+5000);
+  const updated=observeV4BackgroundLevels([legacy],
+    validSnapshot(later,{bid:3774.8,ask:3775.1}),later);
+  assert.equal(updated.entries[0].quoteSamples,1);
+  assert.equal(updated.entries[0].maxSampleGapMs,5000);
+  assert.equal(updated.entries[0].monitoringGap,true,
+    "historic interruption must not be cleared by newer samples");
+  assert.deepEqual(parseV4BackgroundLog(v4BackgroundLogDocument(updated.entries)),
+    updated.entries);
+});
+
+test("invalid sample audit metadata is rejected without replacing the old log",()=>{
+  const entry=observeV4BackgroundLevels([paper()],
+    validSnapshot(BASE,{bid:3775,ask:3775.3}),BASE).entries[0];
+  for(const invalid of [
+    {...entry,quoteSamples:0},
+    {...entry,quoteSamples:1.5},
+    {...entry,quoteSamples:1_000_001},
+    {...entry,maxSampleGapMs:-1},
+    {...entry,maxSampleGapMs:60000},
+    {...entry,quoteSamples:undefined},
+    {...entry,maxSampleGapMs:undefined},
+    {...entry,maxSampleGapMs:16000,monitoringGap:false},
+  ]){
+    assert.deepEqual(parseV4BackgroundLog(v4BackgroundLogDocument([invalid])),[]);
+  }
+});
+
 test("SELL TP observes ASK, not BID, and SELL SL observes ASK",()=>{
   const record=paper("SELL");
   const bidOnly=observeV4BackgroundLevels([record],
