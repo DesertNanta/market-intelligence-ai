@@ -14,6 +14,8 @@ import os from "node:os";
 import zlib from "node:zlib";
 import {parseHfmHistory,runHfmHistoricalBacktest} from
   "../src/lib/hfm-mt5-backtest.ts";
+import {runHfmV3ResearchBacktest,V3_VARIANT} from
+  "../src/lib/hfm-v3-pullback.ts";
 
 const downloads=path.join(os.homedir(),"Downloads");
 const defaultFile=path.join(downloads,"HFM_XAUUSDc_history_5years.json.gz");
@@ -27,12 +29,12 @@ function argsFrom(argv){
     }else if(argv[i]==="--variant"&&argv[i+1]){
       variant=argv[++i];
     }else{
-      throw Error("Gunakan --file PATH, --spread 34|50|70|100, atau --variant BASELINE|BODY_CONFIRM_0_3|TARGET_2R.");
+      throw Error("Gunakan --file PATH, --spread 34|50|70|100, atau --variant BASELINE|BODY_CONFIRM_0_3|TARGET_2R|V3_US_PULLBACK_4R.");
     }
   }
   if(![34,50,70,100].includes(spread))
     throw Error("Spread harus salah satu dari 34, 50, 70, 100 points.");
-  if(!["BASELINE","BODY_CONFIRM_0_3","TARGET_2R"].includes(variant))
+  if(!["BASELINE","BODY_CONFIRM_0_3","TARGET_2R","V3_US_PULLBACK_4R"].includes(variant))
     throw Error("Varian backtest belum terdaftar sebagai penelitian.");
   return {file,spread,variant};
 }
@@ -95,7 +97,7 @@ async function main(){
     "| H4:",history.timeframes.H4.length);
   console.log("Menjalankan kembali strategi asli, tanpa optimasi parameter.");
   let lastReported=0;
-  const report=await runHfmHistoricalBacktest(history,progress=>{
+  const progressCallback=progress=>{
     if(progress.processed-lastReported>=4096||
        progress.processed===progress.total){
       lastReported=progress.processed;
@@ -103,11 +105,17 @@ async function main(){
         progress.total.toLocaleString("id-ID"),"candle M5;",
         "setup:",progress.signals,"; transaksi:",progress.trades);
     }
-  },{spreadFloorPoints:spread,researchVariant:variant});
+  };
+  const report=variant===V3_VARIANT
+    ?await runHfmV3ResearchBacktest(history,progressCallback,
+      {spreadFloorPoints:spread})
+    :await runHfmHistoricalBacktest(history,progressCallback,
+      {spreadFloorPoints:spread,researchVariant:variant});
   if(!report.fullRequestedPeriodAvailable){
     console.warn("\nPERINGATAN: HISTORI TIDAK MENUTUP PERIODE DIMINTA.",
       "Jangan menyebut laporan ini 5 tahun penuh.");
   }
+  header.push("- Mesim simulasi yang dieksekusi: "+report.engine);
   const windows=report.annualWindows.map((w,i)=>
     statLine(w.start.slice(0,10)+" → "+w.end.slice(0,10),w.stats));
   const document=[
