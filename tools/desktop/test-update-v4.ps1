@@ -44,7 +44,7 @@ try {
     return [pscustomobject]@{sha=$global:v4FixtureSha}
   }
   function Invoke-WebRequest {
-    param($Uri,$OutFile,$UseBasicParsing,$TimeoutSec)
+    param($Uri,$OutFile,[switch]$UseBasicParsing,$TimeoutSec)
     Copy-Item -LiteralPath $global:v4FixtureArchive -Destination $OutFile
   }
   & $sourceScript -Root $root
