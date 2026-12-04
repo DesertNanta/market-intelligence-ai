@@ -18,7 +18,7 @@ function bars(sec,tf){
     const wave=tf==="M15"?1.5*Math.sin(i*.45):0;
     const close=3759+(i-239)*slope+wave;
     const gap=tf==="M15"?4:tf==="H4"?3:2;
-    const body=i===239&&tf==="M5"?.85:.4;
+    const body=i===239&&tf==="M5"?1.5:.4;
     return {
       time:new Date(now.getTime()-(240-i)*sec*1000).toISOString(),
       open:close-body,high:close+gap,low:close-gap,
@@ -65,6 +65,10 @@ test("V4 only generates an indicative market BUY from a fresh HFM quote and clos
   assert.ok(result.plannedRr>=1.99);
   assert.equal(result.execution,"NONE");
   assert.equal(result.newsRisk,"NOT_CHECKED");
+  assert.ok(result.plannedRr>=3.99);
+  assert.equal(evaluateHfmV4PaperSignal(raw,
+    new Date("2026-12-04T13:59:00Z")).status,"WAIT",
+    "Outside US research session remains WAIT");
   assert.equal("orderSend" in result,false);
 });
 test("V4 bearish mirrored source produces a SELL with broker BID entry",()=>{
@@ -84,6 +88,24 @@ test("V4 bearish mirrored source produces a SELL with broker BID entry",()=>{
   assert.equal(signal.entry,raw.quote.bid);
   assert.ok(signal.stopLoss>signal.entry);
   assert.ok(signal.takeProfit<signal.entry);
+});
+test("V4 rejects an otherwise live quote outside the research session",()=>{
+  const raw=snapshot();
+  const offset=5*3600*1000; // 14:00 UTC to 09:00 UTC
+  const move=t=>new Date(Date.parse(t)-offset).toISOString();
+  const moved={
+    ...raw,generatedAt:move(raw.generatedAt),
+    quote:{...raw.quote,tickAt:move(raw.quote.tickAt)},
+    timeframes:Object.fromEntries(Object.entries(raw.timeframes).map(([tf,v])=>[
+      tf,{...v,lastCompletedAt:move(v.lastCompletedAt),
+        bars:v.bars.map(b=>({...b,time:move(b.time)}))},
+    ])),
+  };
+  const prior=new Date(now.getTime()-offset);
+  assert.equal(inspectHfmMt5Snapshot(moved,prior).dataReady,true);
+  const out=evaluateHfmV4PaperSignal(moved,prior);
+  assert.equal(out.status,"WAIT");
+  assert.ok(out.reason.includes("Di luar sesi riset"));
 });
 test("V4 never signals when source is stale, wrong broker, disconnected or old",()=>{
   const base=snapshot();
