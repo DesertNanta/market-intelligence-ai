@@ -101,8 +101,6 @@ def load_journal(path: Path) -> tuple[list[dict], dict[str, datetime], str]:
                 if raw.get("timeframe") not in TIMEFRAMES:
                     raise ValueError("Timeframe journal tidak valid.")
                 start = parse(raw["time"])
-                if start in ():
-                    raise ValueError("Invalid timestamp.")
                 prior = last_by_tf.get(raw["timeframe"])
                 if prior is not None and start <= prior:
                     raise ValueError("Timestamp duplikat atau mundur.")
@@ -141,7 +139,10 @@ def make_record(row: Any, tf: str, captured: datetime, previous_hash: str,
 
 def collect(mt5: Any, root: Path, manifest_path: Path, journal_path: Path,
             at: datetime | None = None) -> dict:
-    now = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    supplied = at or datetime.now(timezone.utc)
+    if supplied.tzinfo is None:
+        raise ValueError("Waktu UTC harus timezone-aware.")
+    now = supplied.astimezone(timezone.utc)
     spec = ensure_broker(mt5)
     hashes = lock_source_hashes(root)
 
