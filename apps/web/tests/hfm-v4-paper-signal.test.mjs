@@ -172,6 +172,26 @@ test("results are user-reported only; skipped or pending never inflate win rate"
   },new Date(now.getTime()+180000));
   assert.deepEqual(correction,skipped,"reviewed record is immutable");
 });
+test("gross PF and drawdown use all reviewed outcomes, not just winning reports",()=>{
+  const baseline=createV4ForwardEntry(evaluateHfmV4PaperSignal(snapshot(),now),now);
+  const samples=[
+    {...baseline,id:"1",outcome:"REVIEWED",exitPrice:baseline.takeProfit,pnlR:2},
+    {...baseline,id:"2",outcome:"REVIEWED",exitPrice:baseline.stopLoss,pnlR:-1},
+    {...baseline,id:"3",outcome:"REVIEWED",exitPrice:baseline.takeProfit,pnlR:.5},
+    {...baseline,id:"4",outcome:"PENDING"},
+    {...baseline,id:"5",outcome:"SKIPPED"},
+  ];
+  const result=v4ForwardStats(samples);
+  assert.equal(result.signals,5);
+  assert.equal(result.reviewed,3);
+  assert.equal(result.winRate,2/3);
+  assert.equal(result.netR,1.5);
+  assert.equal(result.profitFactor,2.5);
+  assert.equal(result.maxDrawdownR,1);
+  assert.equal(result.pending,1);
+  assert.equal(result.skipped,1);
+});
+
 test("per-user local journal storage is namespaced and rejects malformed imports",()=>{
   const id1="123e4567-e89b-12d3-a456-426614174000";
   const id2="123e4567-e89b-12d3-a456-426614174001";
