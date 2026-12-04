@@ -16,6 +16,10 @@ export type HfmV4ForwardEntry={
   spread:number;plannedRr:number;
   outcome:HfmV4PaperOutcome;exitPrice?:number;reviewedAt?:string;
   pnlR?:number;
+  // Research observation only; separate from self-reported broker/demo results.
+  lastObservedQuoteAt?:string;
+  monitoringGap?:boolean;
+  levelTouch?:{kind:"TP"|"SL";at:string;quotePrice:number;gapDetected:boolean};
 };
 export type HfmV4ForwardStats={
   signals:number;pending:number;skipped:number;reviewed:number;
@@ -147,6 +151,30 @@ export function readV4ForwardRecords(raw:string|null):HfmV4ForwardEntry[]{
       }else if(r.outcome==="REVIEWED")continue;
       else if(r.outcome==="SKIPPED"&&validTime(r.reviewedAt))
         candidate.reviewedAt=r.reviewedAt;
+      // Preserve a validated sampled-price observation, without changing
+      // the manual review status or turning an observation into a win.
+      if(validTime(r.lastObservedQuoteAt)&&
+         Date.parse(r.lastObservedQuoteAt)>=Date.parse(r.quoteAt))
+        candidate.lastObservedQuoteAt=r.lastObservedQuoteAt;
+      if(r.monitoringGap===true)candidate.monitoringGap=true;
+      if(r.levelTouch&&typeof r.levelTouch==="object"){
+        const t=r.levelTouch as Record<string,unknown>;
+        if((t.kind==="TP"||t.kind==="SL")&&validTime(t.at)&&
+           Date.parse(t.at)>Date.parse(r.quoteAt)&&
+           typeof t.quotePrice==="number"&&Number.isFinite(t.quotePrice)&&
+           t.quotePrice>0&&typeof t.gapDetected==="boolean"){
+          // Ensure a tampered/invalid level-touch quote cannot inflate counts.
+          const reached=candidate.side==="BUY"
+            ?(t.kind==="TP"?t.quotePrice>=candidate.takeProfit:
+              t.quotePrice<=candidate.stopLoss)
+            :(t.kind==="TP"?t.quotePrice<=candidate.takeProfit:
+              t.quotePrice>=candidate.stopLoss);
+          if(reached)candidate.levelTouch={
+            kind:t.kind,at:t.at,quotePrice:t.quotePrice,
+            gapDetected:t.gapDetected,
+          };
+        }
+      }
       entries.push(candidate);
     }
     return entries;
