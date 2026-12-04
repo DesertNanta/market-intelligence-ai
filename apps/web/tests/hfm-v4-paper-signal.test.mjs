@@ -7,7 +7,7 @@ import {
 } from "../src/lib/hfm-v4-forward-journal.ts";
 import {inspectHfmMt5Snapshot} from "../src/lib/hfm-mt5-bridge.ts";
 
-const now=new Date("2026-12-04T14:00:00Z");
+const now=new Date("2026-12-04T13:00:00Z");
 const intervals={M5:300,M15:900,H1:3600,H4:14400};
 const spec={digits:2,point:.01,tickSize:.01,stopsLevelPoints:0,
   minimumStopDistancePrice:0,contractSizePerLot:1,
@@ -67,8 +67,8 @@ test("V4 only generates an indicative market BUY from a fresh HFM quote and clos
   assert.equal(result.newsRisk,"NOT_CHECKED");
   assert.ok(result.plannedRr>=3.99);
   assert.equal(evaluateHfmV4PaperSignal(raw,
-    new Date("2026-12-04T13:59:00Z")).status,"WAIT",
-    "Outside US research session remains WAIT");
+    new Date("2026-12-04T14:00:00Z")).status,"WAIT",
+    "22.00 WITA session end remains WAIT");
   assert.equal("orderSend" in result,false);
 });
 test("V4 bearish mirrored source produces a SELL with broker BID entry",()=>{
@@ -89,9 +89,9 @@ test("V4 bearish mirrored source produces a SELL with broker BID entry",()=>{
   assert.ok(signal.stopLoss>signal.entry);
   assert.ok(signal.takeProfit<signal.entry);
 });
-test("V4 rejects an otherwise live quote outside the research session",()=>{
+test("V4 rejects an otherwise live quote outside 06-22 WITA",()=>{
   const raw=snapshot();
-  const offset=5*3600*1000; // 14:00 UTC to 09:00 UTC
+  const offset=-4*3600*1000; // 13:00 UTC to 17:00 UTC (01.00 WITA)
   const move=t=>new Date(Date.parse(t)-offset).toISOString();
   const moved={
     ...raw,generatedAt:move(raw.generatedAt),
@@ -105,7 +105,23 @@ test("V4 rejects an otherwise live quote outside the research session",()=>{
   assert.equal(inspectHfmMt5Snapshot(moved,prior).dataReady,true);
   const out=evaluateHfmV4PaperSignal(moved,prior);
   assert.equal(out.status,"WAIT");
-  assert.ok(out.reason.includes("Di luar sesi riset"));
+  assert.ok(out.reason.includes("Di luar jam analisis"));
+});
+test("V4 accepts a live daytime quote at 06.00 WITA after UTC midnight conversion",()=>{
+  const source=snapshot();
+  const offset=15*3600*1000; // 13:00 UTC -> previous day 22:00 UTC = 06 WITA
+  const move=t=>new Date(Date.parse(t)-offset).toISOString();
+  const moved={
+    ...source,generatedAt:move(source.generatedAt),
+    quote:{...source.quote,tickAt:move(source.quote.tickAt)},
+    timeframes:Object.fromEntries(Object.entries(source.timeframes).map(([tf,v])=>[
+      tf,{...v,lastCompletedAt:move(v.lastCompletedAt),
+        bars:v.bars.map(b=>({...b,time:move(b.time)}))},
+    ])),
+  };
+  const at=new Date(now.getTime()-offset);
+  assert.equal(inspectHfmMt5Snapshot(moved,at).dataReady,true);
+  assert.equal(evaluateHfmV4PaperSignal(moved,at).status,"PAPER_SIGNAL");
 });
 test("V4 never signals when source is stale, wrong broker, disconnected or old",()=>{
   const base=snapshot();
