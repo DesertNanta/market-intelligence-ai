@@ -12,7 +12,7 @@ import {
 } from "./hfm-mt5-bridge.ts";
 import {atr14,emaSeries,rsi14} from "./hfm-mt5-technical.ts";
 
-export const HFM_V4_VERSION="HFM_V4_US_SESSION_PULLBACK_PAPER_V2" as const;
+export const HFM_V4_VERSION="HFM_V4_WITA_DAYTIME_PULLBACK_PAPER_V3" as const;
 export type V4PaperSignal={
   version:typeof HFM_V4_VERSION;
   symbol:"XAUUSDc";
@@ -98,12 +98,12 @@ export function evaluateHfmV4PaperSignal(
   const h4=timeframes.H4?.bars,h1=timeframes.H1?.bars,
     m15=timeframes.M15?.bars,m5=timeframes.M5?.bars;
   if(!h4||!h1||!m15||!m5)return wait("Data empat timeframe belum lengkap.",snapshot);
-  // Reuse the profitable *exploratory* V3 session hypothesis; reject
-  // the preliminary no-session V4 version, which lost at 50pt on 5y OHLC.
-  // HFM Gold 14:00–20:00 UTC roughly corresponds to 22:00–04:00 WITA.
-  const hour=now.getUTCHours();
-  if(hour<14||hour>=20)
-    return wait("Di luar sesi riset V4: 14.00–20.00 UTC (22.00–04.00 WITA).",snapshot);
+  // V4 daytime hypothesis (NOT independently backtested): 06:00–22:00 WITA.
+  // Asia/Makassar is UTC+08, without DST; calculate from UTC so this
+  // does not depend on the user's Windows/browser timezone setting.
+  const hourWita=(now.getUTCHours()+8)%24;
+  if(hourWita<6||hourWita>=22)
+    return wait("Di luar jam analisis 06.00–22.00 WITA.",snapshot);
   const trendH4=alignedRegime(h4),trendH1=alignedRegime(h1);
   if(!trendH4||trendH4!==trendH1)
     return wait("H4 dan H1 belum sepakat pada tren EMA50/EMA200.",snapshot);
@@ -156,8 +156,8 @@ export function evaluateHfmV4PaperSignal(
   const risk=Math.abs(entry-sl);
   if(!Number.isFinite(risk)||risk<minStop||risk>3*atr5)
     return wait("Jarak SL tidak memenuhi risiko ATR / batas broker.",snapshot);
-  // Freeze fixed 4R research hypothesis from V3; do not tune after
-  // observing the 2021–2026 outcomes. Prospective validation still needed.
+  // Keep the 4R research hypothesis; expanded hours must be assessed
+  // prospectively, not presented as a proven win-rate improvement.
   const targetRr=4;
   const tp=snapPrice(entry+(bullish?1:-1)*targetRr*risk,
     tick,spec.digits,bullish?"UP":"DOWN");
@@ -170,7 +170,7 @@ export function evaluateHfmV4PaperSignal(
     stopLoss:sl,takeProfit:tp,plannedRr:actualRr,
     candleAt:last5.time,quoteAt:quote.tickAt,
     generatedAt:snapshot.generatedAt,quoteSpread:quote.spread,
-    reason:"Sesi UTC, H4/H1 ADX, pullback M15, breakout M5 dan spread lolos skrining V4.",
+    reason:"Jam WITA, H4/H1 ADX, pullback M15, breakout M5 dan spread lolos skrining V4.",
     reasons:[
       "Hanya referensi harga Bid/Ask pada tick broker yang lolos pemeriksaan LIVE.",
       "SL struktur 8 candle M5 + ATR; TP 4R. Hasil V3 historis eksploratif belum memvalidasi V4 live.",
