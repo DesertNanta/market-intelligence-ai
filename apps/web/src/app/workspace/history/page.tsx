@@ -1,6 +1,7 @@
 import { BookOpenText, CalendarDays, Plus, Trash2 } from "lucide-react";
 import { EmptyState, PageHeading } from "@/components/workspace-shell";
 import { addJournalEntry, loadWorkspaceData, removeJournalEntry } from "../actions";
+import { SavedSignalMonitor } from "@/components/saved-signal-monitor";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export default async function HistoryPage({ searchParams }: {
       <PageHeading eyebrow="DECISION JOURNAL" title="Analysis Journal" description="Simpan hipotesis dan catatan pengamatanmu secara pribadi. Ini adalah jurnal manual, bukan riwayat sinyal otomatis." />
       {saved && <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">Jurnal berhasil diperbarui.</div>}
       {(error || loadError) && <div role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-200">{loadError || error}</div>}
+      <SavedSignalMonitor/>
       <div className="grid items-start gap-6 xl:grid-cols-[.95fr_1.4fr]">
         <section className="work-card p-6">
           <h2 className="flex items-center gap-2 text-lg font-bold"><Plus size={19} className="text-cyan-300"/> Catatan baru</h2>

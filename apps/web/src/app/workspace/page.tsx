@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const workspaces = [
   { href: "/workspace/stock", icon: BarChart3, label: "Cari Saham BEI", text: "Masukkan kode atau nama saham; ambil data EOD otomatis setelah API diaktifkan.", chip: "AUTO EOD API" },
-  { href: "/workspace/gold", icon: TrendingUp, label: "Gold XAUUSD", text: "Analisis spot emas dari CSV XAUUSD milikmu.", chip: "CSV INPUT" },
+  { href: "/workspace/gold", icon: TrendingUp, label: "Gold XAUUSD", text: "Analisis historis XAUUSD.FOREX otomatis tanpa CSV; data broker CSV tetap opsional.", chip: "AUTO EOD" },
   { href: "/workspace/watchlist", icon: Eye, label: "My Watchlist", text: "Daftar simbol pribadi yang tersimpan di akun.", chip: "PERSISTENT" },
   { href: "/workspace/history", icon: BookOpenText, label: "Analysis Journal", text: "Catatan dan observasi trading pribadi.", chip: "PERSISTENT" },
 ];

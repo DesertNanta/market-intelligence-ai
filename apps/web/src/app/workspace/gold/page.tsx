@@ -1,14 +1,32 @@
 import { PageHeading } from "@/components/workspace-shell";
 import { MarketCsvWorkbench } from "@/components/market-csv-workbench";
+import { AutomaticGoldLookup } from "@/components/automatic-gold-lookup";
+import { GoldTradingViewSignalPanel } from "@/components/gold-tradingview-signal-panel";
+import { GoldIntradayRetestPanel } from "@/components/gold-intraday-retest-panel";
+import { HfmMt5ReadOnlyPanel } from "@/components/hfm-mt5-readonly-panel";
 
 export const metadata = { title: "Gold XAUUSD | Market Intelligence AI" };
 
 export default function GoldAnalysisPage() {
   return (
     <div className="space-y-6">
-      <PageHeading eyebrow="PRECIOUS METALS" title="Gold · XAUUSD" description="Analisis candle XAUUSD yang berasal dari ekspor data spot emasmu. Tidak menggabungkan PAXG atau aset kripto sebagai pengganti spot XAUUSD." />
-      <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-6 text-amber-100">Spread broker, kalender CPI/NFP/FOMC, tick streaming, dan veto risiko otomatis belum terhubung. Jangan menganggap hasil indikator CSV ini sebagai arahan transaksi pada saat berita.</div>
-      <MarketCsvWorkbench market="GOLD" />
+      <PageHeading eyebrow="MARKET INTELLIGENCE AI" title="Analisis Gold" description="Harga HFM LIVE · rekomendasi V4 · jurnal pengujian" />
+      <HfmMt5ReadOnlyPanel />
+      <details className="rounded-xl border border-white/10 p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-300">
+          Analisis lama & data tambahan
+        </summary>
+        <div className="mt-4 space-y-6">
+          <p className="text-xs text-amber-100">
+            Panel lama menggunakan sumber EODHD/TradingView berbeda dari harga broker HFM.
+            Bukan sumber sinyal V4.
+          </p>
+          <GoldIntradayRetestPanel />
+          <GoldTradingViewSignalPanel />
+          <AutomaticGoldLookup />
+        <MarketCsvWorkbench market="GOLD" />
+        </div>
+      </details>
     </div>
   );
 }
