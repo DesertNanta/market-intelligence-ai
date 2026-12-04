@@ -9,6 +9,7 @@
 import {inspectHfmMt5Snapshot} from "../../apps/web/src/lib/hfm-mt5-bridge.ts";
 
 export const V4_LEVEL_SAMPLE_GAP_MS=15000;
+export const V4_MAX_RECORDED_QUOTE_SAMPLES=1_000_000;
 export const V4_LEVEL_MAX_MONITOR_MS=48*60*60*1000;
 
 export function observeV4BackgroundLevels(previous,rawSnapshot,now){
@@ -29,12 +30,21 @@ export function observeV4BackgroundLevels(previous,rawSnapshot,now){
     const lastAt=Date.parse(r.lastObservedQuoteAt??r.observedAt);
     if(!Number.isFinite(startedAt)||!Number.isFinite(lastAt)||
        tickMs<=startedAt||tickMs<=lastAt)return r;
+    const sampleGapMs=tickMs-lastAt;
     const monitoringGap=r.monitoringGap===true||
-      tickMs-lastAt>V4_LEVEL_SAMPLE_GAP_MS;
+      sampleGapMs>V4_LEVEL_SAMPLE_GAP_MS;
+    // Count only validated, strictly newer broker ticks; never claim
+    // complete tick coverage between samples or infer trade outcomes.
+    const quoteSamples=Math.min(
+      (r.quoteSamples??0)+1,V4_MAX_RECORDED_QUOTE_SAMPLES);
+    const maxSampleGapMs=Math.max(r.maxSampleGapMs??0,sampleGapMs);
+    const sampled={
+      lastObservedQuoteAt:quote.tickAt,monitoringGap,
+      quoteSamples,maxSampleGapMs,
+    };
     changed=true;
     if(tickMs-startedAt>V4_LEVEL_MAX_MONITOR_MS){
-      return {...r,lastObservedQuoteAt:quote.tickAt,
-        monitoringGap,expiredAt:quote.tickAt};
+      return {...r,...sampled,expiredAt:quote.tickAt};
     }
     // BUY exits are assessed at Bid; SELL exits at Ask.
     // A sampled touch does NOT establish a broker fill or path ordering.
@@ -44,15 +54,14 @@ export function observeV4BackgroundLevels(previous,rawSnapshot,now){
     const sl=r.side==="BUY"
       ?closingPrice<=r.stopLoss:closingPrice>=r.stopLoss;
     if(tp||sl){
-      return {...r,lastObservedQuoteAt:quote.tickAt,
-        monitoringGap,
+      return {...r,...sampled,
         levelTouch:{
           kind:tp?"TP":"SL",
           at:quote.tickAt,quotePrice:closingPrice,
           gapDetected:monitoringGap,
         }};
     }
-    return {...r,lastObservedQuoteAt:quote.tickAt,monitoringGap};
+    return {...r,...sampled};
   });
   return {
     entries:changed?entries:previous,
@@ -63,9 +72,11 @@ export function observeV4BackgroundLevels(previous,rawSnapshot,now){
 export function v4BackgroundObservationStats(entries){
   const stats={
     signals:entries.length,tpObserved:0,slObserved:0,
-    gapAffectedTouches:0,expired:0,pending:0,
+    gapAffectedTouches:0,gapAffectedSignals:0,
+    expired:0,pending:0,
   };
   for(const r of entries){
+    if(r.monitoringGap===true)stats.gapAffectedSignals++;
     if(r.levelTouch){
       if(r.levelTouch.kind==="TP")stats.tpObserved++;
       else stats.slObserved++;
