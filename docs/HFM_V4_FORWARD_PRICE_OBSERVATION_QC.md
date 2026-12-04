@@ -42,3 +42,5 @@ This follow-up adds **observability**, not a new predictive strategy. The Gold p
 A short largest interval never proves what happened between quotes; it must not be used as a historical fill-path, order outcome, win rate, execution quality score or claimed strategy edge. Existing event log records without the optional fields remain readable. Future observations add fields when the monitor receives another strictly newer validated HFM quote.
 
 **Owner Windows QC:** restart app via Desktop icon, verify HFM LIVE then disable Bridge briefly, confirm WAIT warning, restore HFM LIVE; check sample counter increments only with fresh ticks, retains maximum interval, and exported JSON contains the optional metadata. Confirm existing old paper entries remain readable and no broker order is sent. CI success validates code but not real MT5 quote continuity. Keep `main`/Production unchanged.
+
+Additional regression check: after a quote is repeated unchanged, the observed-sample count must remain unchanged. After reconnecting from an HFM WAIT period, any observed >15 s interval remains flagged, and prior sampled touches are never reclassified as settled trades.
