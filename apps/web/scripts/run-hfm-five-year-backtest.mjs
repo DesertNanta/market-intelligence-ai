@@ -19,18 +19,22 @@ const downloads=path.join(os.homedir(),"Downloads");
 const defaultFile=path.join(downloads,"HFM_XAUUSDc_history_5years.json.gz");
 
 function argsFrom(argv){
-  let file=defaultFile,spread=50;
+  let file=defaultFile,spread=50,variant="BASELINE";
   for(let i=0;i<argv.length;i++){
     if(argv[i]==="--file"&&argv[i+1])file=argv[++i];
     else if(argv[i]==="--spread"&&argv[i+1]){
       spread=Number(argv[++i]);
+    }else if(argv[i]==="--variant"&&argv[i+1]){
+      variant=argv[++i];
     }else{
-      throw Error("Argumen tidak dikenal. Gunakan --file PATH atau --spread 34|50|70|100.");
+      throw Error("Gunakan --file PATH, --spread 34|50|70|100, atau --variant BASELINE|BODY_CONFIRM_0_3|TARGET_2R.");
     }
   }
   if(![34,50,70,100].includes(spread))
     throw Error("Spread harus salah satu dari 34, 50, 70, 100 points.");
-  return {file,spread};
+  if(!["BASELINE","BODY_CONFIRM_0_3","TARGET_2R"].includes(variant))
+    throw Error("Varian backtest belum terdaftar sebagai penelitian.");
+  return {file,spread,variant};
 }
 function n(v,digits=2){
   return typeof v==="number"&&Number.isFinite(v)?v.toFixed(digits):"N/A";
@@ -55,7 +59,7 @@ async function main(){
   if(Number(process.versions.node.split(".")[0])<22){
     throw Error("Node.js minimal versi 22 diperlukan untuk menjalankan kode TypeScript backtest.");
   }
-  const {file,spread}=argsFrom(process.argv.slice(2));
+  const {file,spread,variant}=argsFrom(process.argv.slice(2));
   if(!fs.existsSync(file))
     throw Error("File histori tidak ditemukan: "+file+
       "\nEkspor dulu dari MT5 dengan export_5y_history.py --years 5.");
@@ -82,6 +86,7 @@ async function main(){
     "- H1: "+history.timeframes.H1.length.toLocaleString("id-ID")+" candle",
     "- H4: "+history.timeframes.H4.length.toLocaleString("id-ID")+" candle",
     "- Minimum spread asumsi: "+spread+" points; maksimum spread bar MT5 digunakan jika lebih tinggi",
+    "- Varian penelitian: "+variant+" (BUKAN otorisasi trading live)",
     "",
   ];
   console.log("M5 bars:",history.timeframes.M5.length,
@@ -98,7 +103,7 @@ async function main(){
         progress.total.toLocaleString("id-ID"),"candle M5;",
         "setup:",progress.signals,"; transaksi:",progress.trades);
     }
-  },{spreadFloorPoints:spread});
+  },{spreadFloorPoints:spread,researchVariant:variant});
   if(!report.fullRequestedPeriodAvailable){
     console.warn("\nPERINGATAN: HISTORI TIDAK MENUTUP PERIODE DIMINTA.",
       "Jangan menyebut laporan ini 5 tahun penuh.");
@@ -150,7 +155,7 @@ async function main(){
     "- Tidak ada perdagangan maupun pengiriman riwayat ke cloud. Seluruh file berada di perangkat.",
   ].join("\n");
   const name="HFM_XAUUSDc_Backtest_"+
-    (history.periodYears??"120d")+"y_spread_"+spread;
+    (history.periodYears??"120d")+"y_spread_"+spread+"_"+variant;
   const reportJson=path.join(downloads,name+".json");
   const reportMd=path.join(downloads,name+".md");
   fs.mkdirSync(downloads,{recursive:true});
