@@ -9,6 +9,7 @@ import {
   type HfmV4ForwardEntry,
 } from "@/lib/hfm-v4-forward-journal";
 import type {HfmMt5Snapshot} from "@/lib/hfm-mt5-bridge";
+import {observeV4PaperLevels,v4ObservedLevelStats} from "@/lib/hfm-v4-paper-monitor";
 
 const show=(n:number,d=2)=>n.toLocaleString("id-ID",{
   minimumFractionDigits:d,maximumFractionDigits:d,
@@ -93,7 +94,19 @@ export function HfmV4PaperPanel({
     signal.side,signal.entry,signal.quoteAt,nowMs,
     records,
   ]);
+  useEffect(()=>{
+    if(!loaded||!userId||!recording||!bridgeEnabled||!snapshot?.quote||!nowMs)
+      return;
+    const timer=window.setTimeout(()=>{
+      setRecords(previous=>observeV4PaperLevels(previous,snapshot,new Date(nowMs)));
+    },0);
+    return ()=>window.clearTimeout(timer);
+  },[
+    loaded,userId,recording,bridgeEnabled,snapshot?.quote?.tickAt,
+    snapshot?.generatedAt,
+  ]);
   const stats=v4ForwardStats(records);
+  const observations=v4ObservedLevelStats(records);
   const record=records.find(r=>r.id===selectedId&&r.outcome==="PENDING");
   const toggle=()=>{
     if(!userId||!loaded)return;
@@ -128,7 +141,7 @@ export function HfmV4PaperPanel({
       schema:"HFM_V4_FORWARD_PAPER_LOCAL_V1",
       exportedAt:new Date().toISOString(),
       verdict:"USER_REPORTED_NOT_BROKER_VERIFIED",
-      stats,records,
+      stats,observations,records,
     },null,2)],{type:"application/json;charset=utf-8"});
     const url=URL.createObjectURL(blob);
     const link=document.createElement("a");
@@ -200,6 +213,23 @@ export function HfmV4PaperPanel({
           </div>
         ))}
       </div>
+      {observations.tpObserved+observations.slObserved>0&&(
+        <div className="mt-3 rounded-lg border border-white/10 p-3">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            <span className="text-emerald-200">TP tersentuh: {observations.tpObserved}</span>
+            <span className="text-rose-200">SL tersentuh: {observations.slObserved}</span>
+            {observations.withDataGap>0&&(
+              <span className="text-amber-100">
+                Ada jeda data: {observations.withDataGap}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-slate-400">
+            Pengamatan harga tiap beberapa detik, bukan hasil transaksi.
+            Ini tidak menambah win rate manual.
+          </p>
+        </div>
+      )}
       {records.length>0&&(
         <div className="mt-4 space-y-2">
           <h4 className="text-sm font-semibold text-white">Riwayat Terbaru</h4>
@@ -215,7 +245,17 @@ export function HfmV4PaperPanel({
                     :r.outcome==="SKIPPED"?"Tidak diambil":"Belum dinilai"}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-slate-400">{displayTime(r.capturedAt)} WITA</p>
+              <p className="mt-1 text-xs text-slate-400">
+                {displayTime(r.capturedAt)} WITA
+              </p>
+              {r.levelTouch&&(
+                <p className={"mt-1 text-xs font-semibold "+
+                  (r.levelTouch.kind==="TP"?"text-emerald-200":"text-rose-200")}>
+                  Harga {r.levelTouch.kind} tersentuh pada {displayTime(r.levelTouch.at)} WITA
+                  {r.levelTouch.gapDetected?" · Ada jeda pemantauan":""}
+                  {" · BUKAN fill broker"}
+                </p>
+              )}
               {r.outcome==="PENDING"&&(
                 <button type="button" className="mt-2 text-xs font-semibold text-cyan-200 underline"
                   onClick={()=>{setSelectedId(r.id);setExitPrice("");}}>
@@ -259,6 +299,11 @@ export function HfmV4PaperPanel({
           <p>Jam 06.00–22.00 WITA belum diuji independen. Win rate belum terbukti 75%.
             Sinyal hanya untuk demo/paper, tanpa order otomatis. Kalender berita
             CPI/NFP/PPI/FOMC belum terintegrasi.</p>
+          <p>Harga TP/SL yang teramati hanya berdasarkan snapshot broker saat
+            browser dan Bridge terbuka. Harga bisa menyentuh kedua level
+            di antara polling, terutama ketika jaringan/laptop terputus.
+            Saat terdapat jeda, hasil pengamatan tidak memastikan urutan
+            sentuhan TP dan SL, dan tidak dianggap transaksi riil.</p>
           <p>Data jurnal disimpan hanya di browser ini dan terpisah per akun.
             Ekspor secara berkala. Hasil manual tidak memverifikasi eksekusi broker,
             biaya, spread riil saat order, atau slippage.</p>

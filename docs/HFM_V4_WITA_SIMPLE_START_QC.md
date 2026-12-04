@@ -10,6 +10,18 @@
 - Tampilan Gold sekarang utamakan LIVE Bid/Ask, rekomendasi BUY/SELL/WAIT, Entry/SL/TP, statistik jurnal. Grafik, data diagnostik, panel riset lama bisa dibuka dalam **Detail**.
 - Bridge lokal mencoba menyamakan jam tick broker HFM yang maju jam utuh (misalnya +2h) **hanya setelah dua tick berbeda yang benar-benar bergerak** dengan offset yang konsisten. Sampai terverifikasi: WAIT. Komputer **harus** memiliki jam UTC Windows tersinkron. Jika pasar tutup, jaringan putus, dua tick tidak bergerak, candle tidak cukup, atau offset berubah: tetap WAIT sampai tervalidasi kembali. Tidak pernah mengganti harga Bid/Ask atau mengirim order.
 
+## Pemantauan paper otomatis (Draft PR baru)
+
+- Jika **Aktifkan pencatatan** sudah dipilih, aplikasi menyimpan rekomendasi V4 yang memenuhi aturan.
+- Saat halaman dan MT5 Bridge tetap hidup, setiap snapshot HFM **LIVE** akan memeriksa level:
+  - **BUY:** membandingkan **Bid** dengan TP / SL.
+  - **SELL:** membandingkan **Ask** dengan TP / SL.
+- Menandai `TP tersentuh` atau `SL tersentuh` pada jurnal, termasuk waktu dan harga saat observasi. Hasil ini **bukan order yang terisi di broker** dan **tidak menaikkan win rate manual**.
+- Snapshot browser sekitar lima detik sekali **bukan rekaman tick lengkap**. Harga bisa menyentuh dua level di antara pembacaan; pencatatan hanya menyatakan level yang benar-benar teramati.
+- Jika selisih pembacaan melewati 15 detik, peristiwa berikutnya diberi label `Ada jeda pemantauan`. Saat browser, MT5 atau laptop mati, **tidak ada pengamatan**.
+- Data pengamatan tersimpan di localStorage per akun dan bisa diekspor bersama jurnal. Tidak ada order_send atau modifikasi histori broker.
+- Pengujian terpisah mencakup Bid/Ask BUY/SELL, sumber STALE/salah, duplikasi tick, gap, dan pemisahan statistik manual.
+
 ## Menjalankan di Windows (setiap hari)
 
 1. Unduh ZIP cabang fitur dan ekstrak.
