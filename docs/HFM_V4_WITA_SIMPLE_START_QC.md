@@ -22,6 +22,18 @@
 - Data pengamatan tersimpan di localStorage per akun dan bisa diekspor bersama jurnal. Tidak ada order_send atau modifikasi histori broker.
 - Pengujian terpisah mencakup Bid/Ask BUY/SELL, sumber STALE/salah, duplikasi tick, gap, dan pemisahan statistik manual.
 
+## Ringkasan per jam & pemulihan cadangan (QC lanjutan)
+
+- Halaman utama tetap ringkas. Performa menurut jam WITA disembunyikan dalam panel **Performa menurut jam WITA**.
+- Rentang: **06–10, 10–14, 14–18, 18–22 WITA**. Statistik hanya berasal dari sinyal yang benar-benar tercatat selama halaman MT5 LIVE dan jurnal diaktifkan. Zona WITA dihitung dari UTC+8, tanpa terpengaruh zona Windows.
+- Setiap rentang menampilkan jumlah sinyal, jumlah hasil yang dilaporkan manual, serta jumlah TP/SL **tersentuh**. Sentuhan harga sampel **bukan** fill broker, dan tidak digabung ke win rate.
+- Persentase win rate manual per rentang baru terlihat setelah sedikitnya **30 hasil manual**, masih hanya deskriptif dan tidak menunjukkan strategi terbukti menguntungkan atau bisa digeneralisasi.
+- **Cadangkan / pulihkan jurnal** menyediakan unduhan JSON lokal dan impor kembali tanpa mengirimkan file ke server. File harus cocok versi strategi V4 WITA dan valid secara struktur, data/level/identitas akunnya diperiksa; pencatatan lokal yang sudah tersimpan **tidak ditimpa** pada ID sama.
+- Cadangan yang baru diekspor memuat identitas user untuk menolak impor lintas akun. Arsip lama tanpa identitas dapat diimpor secara eksplisit, dengan peringatan.
+- Kapasitas impor maksimum 5.000 catatan dan 4 MB. Jika cadangan ditolak atau penyimpanan browser penuh, catatan asli tetap tidak berubah.
+- Hasil impor tetap *self-reported*, tidak dapat menjadi bukti kualitas broker fill, tidak terhubung Supabase dan tidak ada eksekusi order.
+- Tes unit: batas 4 rentang WITA, status pending/reviewed terpisah, TP/SL teramati, impor duplikat, versi lain, akun lain, level rusak, berkas kosong/besar, dan proteksi record lama.
+
 ## Menjalankan di Windows (setiap hari)
 
 1. Unduh ZIP cabang fitur dan ekstrak.

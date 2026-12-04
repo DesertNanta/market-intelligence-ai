@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {evaluateHfmV4PaperSignal} from "@/lib/hfm-v4-paper-signal";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/lib/hfm-v4-forward-journal";
 import type {HfmMt5Snapshot} from "@/lib/hfm-mt5-bridge";
 import {observeV4PaperLevels,v4ObservedLevelStats} from "@/lib/hfm-v4-paper-monitor";
+import {planV4JournalRestore,v4SessionInsights} from "@/lib/hfm-v4-journal-insights";
 
 const show=(n:number,d=2)=>n.toLocaleString("id-ID",{
   minimumFractionDigits:d,maximumFractionDigits:d,
@@ -34,6 +35,10 @@ export function HfmV4PaperPanel({
   const [records,setRecords]=useState<HfmV4ForwardEntry[]>([]);
   const [selectedId,setSelectedId]=useState("");
   const [exitPrice,setExitPrice]=useState("");
+  const [importMessage,setImportMessage]=useState("");
+  const [importing,setImporting]=useState(false);
+  const recordsRef=useRef(records);
+  useEffect(()=>{recordsRef.current=records;},[records]);
   useEffect(()=>{
     let active=true;
     try{
@@ -107,6 +112,7 @@ export function HfmV4PaperPanel({
   ]);
   const stats=v4ForwardStats(records);
   const observations=v4ObservedLevelStats(records);
+  const sessions=v4SessionInsights(records);
   const record=records.find(r=>r.id===selectedId&&r.outcome==="PENDING");
   const toggle=()=>{
     if(!userId||!loaded)return;
@@ -136,9 +142,34 @@ export function HfmV4PaperPanel({
     ));
     setSelectedId("");setExitPrice("");setStorageError("");
   };
+  const restoreJson=async(file:File|undefined)=>{
+    if(!file||!userId||!loaded||importing)return;
+    setImporting(true);setImportMessage("");
+    try{
+      if(file.size>4_000_000)throw Error("File terlalu besar (maksimal 4 MB).");
+      const raw=await file.text();
+      // Restore is an intentional local action; do not send file to a server.
+      const plan=planV4JournalRestore(recordsRef.current,raw,userId);
+      const key=v4StorageKey(userId);
+      // Write first; failed browser quota must not replace the active journal.
+      localStorage.setItem(key,JSON.stringify(plan.records));
+      setRecords(plan.records);
+      setImportMessage(
+        plan.added+" sinyal dipulihkan, "+
+        plan.alreadyPresent+" sudah ada dan tidak ditimpa."+
+        (plan.legacyWithoutAccountId
+          ?" File lama tanpa identitas akun: pastikan ini cadangan milikmu.":"")
+      );
+    }catch(cause){
+      setImportMessage(cause instanceof Error
+        ?"Impor dibatalkan: "+cause.message
+        :"File tidak dapat dibaca.");
+    }finally{setImporting(false);}
+  };
   const exportJson=()=>{
     const blob=new Blob([JSON.stringify({
       schema:"HFM_V4_FORWARD_PAPER_LOCAL_V1",
+      accountId:userId,
       exportedAt:new Date().toISOString(),
       verdict:"USER_REPORTED_NOT_BROKER_VERIFIED",
       stats,observations,records,
@@ -205,7 +236,7 @@ export function HfmV4PaperPanel({
         {[
           ["Sinyal",stats.signals],
           ["Sudah dinilai",stats.reviewed],
-          ["Win rate",stats.winRate===null?"—":show(stats.winRate*100,1)+"%"],
+          ["Win rate manual",stats.winRate===null?"—":show(stats.winRate*100,1)+"%"],
         ].map(([label,value])=>(
           <div key={label} className="rounded-lg bg-slate-900/60 p-3">
             <p className="text-xs text-slate-400">{label}</p>
@@ -288,6 +319,88 @@ export function HfmV4PaperPanel({
           </div>
         </div>
       )}
+      {records.length>0&&(
+        <details className="mt-4 rounded-lg border border-white/10 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-slate-200">
+            Performa menurut jam WITA
+          </summary>
+          <p className="mt-2 text-xs text-slate-400">
+            Jumlah sinyal dan hasil manual per rentang waktu. Belum digunakan
+            untuk memilih jam terbaik tanpa sampel independen yang memadai.
+          </p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[470px] text-left text-xs text-slate-200">
+              <thead className="border-b border-white/10 text-slate-400">
+                <tr>
+                  <th scope="col" className="py-2 pr-2">Jam WITA</th>
+                  <th scope="col" className="py-2 pr-2">Sinyal</th>
+                  <th scope="col" className="py-2 pr-2">Dinilai</th>
+                  <th scope="col" className="py-2 pr-2">Win rate manual</th>
+                  <th scope="col" className="py-2">TP/SL tersentuh</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessions.map(row=>(
+                  <tr key={row.label} className="border-b border-white/5">
+                    <td className="py-2 pr-2 whitespace-nowrap">{row.label}</td>
+                    <td className="py-2 pr-2">{row.signals}</td>
+                    <td className="py-2 pr-2">{row.stats.reviewed}</td>
+                    <td className="py-2 pr-2">
+                      {row.stats.reviewed>=30&&row.stats.winRate!==null
+                        ?show(row.stats.winRate*100,1)+"%"
+                        :"—"}
+                    </td>
+                    <td className="py-2">
+                      {row.tpTouched} / {row.slTouched}
+                      {row.withDataGap>0
+                        ?<span className="ml-1 text-amber-200">
+                          ({row.withDataGap} jeda)
+                        </span>:null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-slate-400">
+            Win rate per jam ditampilkan setelah minimal 30 hasil manual,
+            dan tetap bukan bukti akurasi. Sentuhan harga bukan transaksi.
+          </p>
+        </details>
+      )}
+      <details className="mt-3 rounded-lg border border-white/10 px-3 py-2">
+        <summary className="cursor-pointer text-sm font-medium text-slate-200">
+          Cadangkan / pulihkan jurnal
+        </summary>
+        <p className="mt-2 text-xs leading-5 text-slate-400">
+          Cadangkan sebelum mengganti browser atau menghapus data.
+          Impor hanya menerima JSON strategi V4 ini;
+          sinyal yang sudah tersimpan tidak akan ditimpa.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" className="work-button-secondary"
+            disabled={!loaded||!userId} onClick={exportJson}>
+            Unduh cadangan JSON
+          </button>
+          <label className="text-xs text-slate-300">
+            Pulihkan dari file
+            <input type="file" accept=".json,application/json"
+              disabled={!loaded||!userId||importing}
+              aria-label="Pilih file cadangan jurnal V4"
+              className="mt-1 block w-full max-w-xs text-xs text-slate-300"
+              onChange={e=>{
+                const file=e.currentTarget.files?.[0];
+                e.currentTarget.value="";
+                void restoreJson(file);
+              }}/>
+          </label>
+        </div>
+        {importMessage&&(
+          <p role="status" className="mt-2 text-xs text-slate-200">
+            {importMessage}
+          </p>
+        )}
+      </details>
       <details className="mt-4 rounded-lg border border-white/10 px-3 py-2 text-sm">
         <summary className="cursor-pointer font-medium text-slate-200">Detail hasil & catatan penting</summary>
         <div className="mt-3 space-y-2 text-xs leading-5 text-slate-300">
