@@ -136,196 +136,137 @@ export function HfmV4PaperPanel({
     link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   return (
-    <section aria-label="Strategi V4 sinyal Gold dan jurnal forward"
-      className="rounded-xl border border-cyan-400/20 bg-cyan-400/[.035] p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section aria-label="Rekomendasi Gold V4" className="rounded-xl border border-white/10 bg-white/[.025] p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-200">
-            V4 · FORWARD PAPER SIGNAL · READ ONLY
-          </p>
-          <h3 className="mt-1 text-lg font-semibold text-white">
-            US Session Pullback · rekomendasi saat harga LIVE
-          </h3>
-          <p className="mt-2 text-xs leading-6 text-slate-300">
-            H4/H1 EMA50/200 + ADX14 H1 → pullback M15 EMA20/50 + RSI
-            → breakout M5. Sesi 14.00–20.00 UTC (22.00–04.00 WITA).
-            Harga entry referensi mengikuti Bid/Ask HFM saat diperiksa;
-            SL struktur M5, target hipotesis 4R.
-            Tidak ada order yang dikirim ke MT5.
-          </p>
+          <h3 className="text-lg font-bold text-white">Rekomendasi Gold</h3>
+          <p className="mt-1 text-xs text-slate-400">V4 · 06.00–22.00 WITA · HFM LIVE</p>
         </div>
-        <span className={"rounded-lg border px-3 py-2 text-sm font-bold "+
+        <span role="status" className={"rounded-lg px-4 py-2 text-base font-bold "+
           (signal.status==="PAPER_SIGNAL"
-            ?"border-cyan-400/30 text-cyan-100"
-            :"border-amber-400/30 text-amber-100")}>
-          {signal.status==="PAPER_SIGNAL"
-            ?signal.side+" · PAPER SIGNAL":"WAIT"}
+            ?signal.side==="BUY"?"bg-emerald-500/15 text-emerald-200":"bg-rose-500/15 text-rose-200"
+            :"bg-amber-500/10 text-amber-100")}>
+          {signal.status==="PAPER_SIGNAL"?signal.side:"WAIT"}
         </span>
       </div>
       {signal.status==="PAPER_SIGNAL"?(
-        <>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              ["Entry referensi sekarang",show(signal.entry!)],
-              ["Stop Loss",show(signal.stopLoss!)],
-              ["Take Profit",show(signal.takeProfit!)],
-              ["RR bruto indikatif","1:"+show(signal.plannedRr!)],
-            ].map(([label,value])=>(
-              <div className="rounded-lg border border-white/10 p-3" key={label}>
-                <p className="text-xs text-slate-400">{label}</p>
-                <p className="mt-1 font-semibold text-white">{value}</p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-2 text-xs leading-6 text-slate-300">
-            Harga broker saat tick: {signal.quoteAt
-              ?displayTime(signal.quoteAt)+" WITA":"—"}.
-            {" "}Entry referensi ini bersifat sementara: berubah
-            mengikuti Bid/Ask, dan tidak membuktikan harga order benar-benar terisi.
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            ["Entry",show(signal.entry!)],
+            ["Stop Loss",show(signal.stopLoss!)],
+            ["Take Profit",show(signal.takeProfit!)],
+            ["Risk / Reward","1 : "+show(signal.plannedRr!,1)],
+          ].map(([label,value])=>(
+            <div key={label} className="rounded-lg bg-slate-900/70 p-3">
+              <p className="text-xs text-slate-400">{label}</p>
+              <p className="mt-1 text-lg font-bold text-white">{value}</p>
+            </div>
+          ))}
+          <p className="col-span-2 text-xs text-slate-400 sm:col-span-4">
+            Harga referensi {signal.quoteAt?displayTime(signal.quoteAt)+" WITA":"—"};
+            bukan jaminan harga order terisi.
           </p>
-        </>
+        </div>
       ):(
-        <p role="status" className="mt-3 rounded-lg border border-amber-400/20 p-3 text-sm text-amber-100">
+        <p className="mt-4 rounded-lg bg-amber-400/[.06] px-3 py-3 text-sm text-amber-100">
           {signal.reason}
         </p>
       )}
-      <p className="mt-3 text-xs leading-6 text-amber-100">
-        V4 belum memiliki bukti win rate 75% atau backtest independen.
-        Hipotesisnya memanfaatkan temuan eksploratif V3, tetapi model
-        eksekusi harga live berbeda dari backtest V3.
-        Berita CPI/NFP/PPI/FOMC belum diperiksa otomatis.
-        Semua sinyal hanya untuk uji demo/paper, bukan entry otomatis
-        atau instruksi menggunakan dana riil.
-      </p>
-      <div className="mt-4 rounded-lg border border-white/10 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-semibold text-white">Forward Signal Journal</p>
-            <p className="mt-1 text-xs leading-5 text-slate-300">
-              Setelah diaktifkan, setiap sinyal valid di candle M5
-              baru dicatat sekali beserta harga saat pertama kali terlihat.
-              Jurnal bekerja hanya saat halaman dan bridge aktif.
-            </p>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+        <div>
+          <h4 className="font-semibold text-white">Catatan Sinyal</h4>
+          <p className="mt-1 text-xs text-slate-400">
+            {recording?"Pencatatan aktif selama halaman dan MT5 menyala."
+              :"Aktifkan untuk menyimpan sinyal yang muncul."}
+          </p>
+        </div>
+        <button type="button" className="work-button-secondary"
+          disabled={!loaded||!userId||!!storageError} onClick={toggle}>
+          {recording?"Hentikan pencatatan":"Aktifkan pencatatan"}
+        </button>
+      </div>
+      {(authError||storageError)&&(
+        <p role="alert" className="mt-2 text-xs text-amber-200">{authError||storageError}</p>
+      )}
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {[
+          ["Sinyal",stats.signals],
+          ["Sudah dinilai",stats.reviewed],
+          ["Win rate",stats.winRate===null?"—":show(stats.winRate*100,1)+"%"],
+        ].map(([label,value])=>(
+          <div key={label} className="rounded-lg bg-slate-900/60 p-3">
+            <p className="text-xs text-slate-400">{label}</p>
+            <p className="mt-1 text-lg font-bold text-white">{value}</p>
           </div>
-          <button type="button" className="work-button-secondary"
-            disabled={!loaded||!userId||!!storageError}
-            onClick={toggle}>
-            {recording?"Hentikan pencatatan":"Aktifkan pencatatan paper"}
-          </button>
-        </div>
-        <p className="mt-2 text-xs text-slate-400">
-          Penyimpanan lokal pada browser ini, dipisahkan berdasarkan
-          akun login. Tidak dikirim ke Supabase atau broker.
-          Jika browser/storage dihapus, jurnal bisa hilang: gunakan
-          ekspor JSON sebagai cadangan.
-        </p>
-        {(authError||storageError)&&(
-          <p role="alert" className="mt-2 text-xs text-amber-100">
-            {authError||storageError}
-          </p>
-        )}
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            ["Sinyal terekam",stats.signals],
-            ["Belum dinilai",stats.pending],
-            ["Hasil diperiksa manual",stats.reviewed],
-            ["Win rate dilaporkan",stats.winRate===null?"—":show(stats.winRate*100,1)+"%"],
-          ].map(([label,value])=>(
-            <div key={label} className="rounded-lg border border-white/10 p-3">
-              <p className="text-xs text-slate-400">{label}</p>
-              <p className="mt-1 font-semibold text-slate-100">{value}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-2 text-xs leading-6 text-slate-300">
-          Hasil: {stats.wins} profit · {stats.losses} rugi ·
-          {" "}{stats.breakeven} impas · {stats.skipped} tidak diambil ·
-          {" "}Net R kotor {show(stats.netR)} ·
-          {" "}Rata-rata {stats.meanR===null?"—":show(stats.meanR)}R ·
-          {" "}PF {stats.profitFactor===null?"—":show(stats.profitFactor)} ·
-          {" "}Max DD {show(stats.maxDrawdownR)}R.
-          Win rate dihitung hanya dari {stats.reviewed} hasil yang
-          kamu catat, BUKAN diverifikasi dari eksekusi broker.
-        </p>
-        <p className="mt-2 text-xs leading-5 text-amber-100">
-          {stats.reviewed<100
-            ?"Sampel kurang dari 100 hasil terlapor: belum cukup untuk menilai keandalan."
-            :"Sampel 100+ tetap memerlukan pembuktian biaya, keseluruhan sinyal dan verifikasi broker."}
-          {" "}Jangan mengabaikan sinyal yang kalah atau belum dinilai;
-          cek juga proporsi hasil yang belum dilaporkan. Statistik R,
-          profit factor dan drawdown belum mencakup komisi, swaps dan
-          slippage broker; hasil yang terlapor tidak boleh diperlakukan
-          sebagai performa akun.
-        </p>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-slate-200">
-            Rekomendasi terakhir (maks. 12 ditampilkan)
-          </p>
-          <button type="button" onClick={exportJson} disabled={!records.length}
-            className="work-button-secondary">
-            Ekspor jurnal JSON
-          </button>
-        </div>
-        <div className="mt-2 space-y-2">
-          {records.length===0&&(
-            <p className="text-xs text-slate-400">
-              Belum ada sinyal yang dicatat. Aktifkan pencatatan
-              dan biarkan Gold serta bridge terbuka saat pasar aktif.
-            </p>
-          )}
-          {records.slice(-12).reverse().map(r=>(
-            <div key={r.id} className="rounded-lg border border-white/10 p-3 text-xs">
-              <div className="flex flex-wrap justify-between gap-2">
-                <p className="font-semibold text-slate-100">
-                  {r.side} · {show(r.entry)} · SL {show(r.stopLoss)}
-                  {" · "}TP {show(r.takeProfit)}
-                </p>
-                <span className="text-slate-300">
+        ))}
+      </div>
+      {records.length>0&&(
+        <div className="mt-4 space-y-2">
+          <h4 className="text-sm font-semibold text-white">Riwayat Terbaru</h4>
+          {records.slice(-5).reverse().map(r=>(
+            <div key={r.id} className="rounded-lg border border-white/10 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-semibold text-white">
+                  {r.side} · {show(r.entry)} · SL {show(r.stopLoss)} · TP {show(r.takeProfit)}
+                </span>
+                <span className="text-xs text-slate-300">
                   {r.outcome==="REVIEWED"
-                    ?(r.pnlR!>=0?"PROFIT/IMPAS":"RUGI")+" "+show(r.pnlR!)+"R"
-                    :r.outcome==="SKIPPED"?"TIDAK DIAMBIL":"BELUM DINILAI"}
+                    ?(r.pnlR!>=0?"Untung/impas":"Rugi")+" "+show(r.pnlR!)+"R"
+                    :r.outcome==="SKIPPED"?"Tidak diambil":"Belum dinilai"}
                 </span>
               </div>
-              <p className="mt-1 text-slate-400">
-                Dicatat {displayTime(r.capturedAt)} WITA ·
-                candle M5 {displayTime(r.candleAt)} WITA
-              </p>
+              <p className="mt-1 text-xs text-slate-400">{displayTime(r.capturedAt)} WITA</p>
               {r.outcome==="PENDING"&&(
-                <button type="button"
-                  className="mt-2 text-cyan-200 underline"
+                <button type="button" className="mt-2 text-xs font-semibold text-cyan-200 underline"
                   onClick={()=>{setSelectedId(r.id);setExitPrice("");}}>
-                  Masukkan hasil percobaan
+                  Masukkan hasil
                 </button>
               )}
             </div>
           ))}
         </div>
-        {record&&(
-          <div className="mt-3 rounded-lg border border-cyan-400/25 p-3">
-            <p className="text-sm font-semibold text-white">
-              Laporkan hasil · {record.side} dari {show(record.entry)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-slate-300">
-              Masukkan harga keluar yang benar-benar kamu amati/eksekusi.
-              R dihitung dari harga entry rekomendasi yang dibekukan,
-              tanpa biaya transaksi. Tidak ada verifikasi otomatis.
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <input type="number" min="0.01" step="0.01"
-                placeholder="Harga keluar" value={exitPrice}
-                onChange={e=>setExitPrice(e.target.value)}
-                className="min-w-0 flex-1 rounded-md border border-white/20 bg-slate-950 px-3 py-2 text-white"
-              />
-              <button type="button" className="work-button-secondary"
-                onClick={()=>update("REVIEWED")}>Simpan hasil</button>
-              <button type="button" className="work-button-secondary"
-                onClick={()=>update("SKIPPED")}>Tidak diambil</button>
-              <button type="button" className="work-button-secondary"
-                onClick={()=>setSelectedId("")}>Batal</button>
-            </div>
+      )}
+      {record&&(
+        <div className="mt-3 rounded-lg border border-cyan-400/20 p-3">
+          <p className="text-sm font-semibold text-white">
+            Hasil {record.side} · Entry {show(record.entry)}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            Isi harga keluar sebenarnya dari percobaan demo; statistik belum diverifikasi broker.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input type="number" min="0.01" step="0.01" aria-label="Harga keluar"
+              placeholder="Harga keluar" value={exitPrice}
+              onChange={e=>setExitPrice(e.target.value)}
+              className="min-w-0 flex-1 rounded-md border border-white/20 bg-slate-950 px-3 py-2 text-white"/>
+            <button type="button" className="work-button-secondary"
+              onClick={()=>update("REVIEWED")}>Simpan hasil</button>
+            <button type="button" className="work-button-secondary"
+              onClick={()=>update("SKIPPED")}>Tidak diambil</button>
+            <button type="button" className="work-button-secondary"
+              onClick={()=>setSelectedId("")}>Batal</button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+      <details className="mt-4 rounded-lg border border-white/10 px-3 py-2 text-sm">
+        <summary className="cursor-pointer font-medium text-slate-200">Detail hasil & catatan penting</summary>
+        <div className="mt-3 space-y-2 text-xs leading-5 text-slate-300">
+          <p>{stats.wins} untung · {stats.losses} rugi · {stats.breakeven} impas ·
+            {stats.pending} belum dinilai · {stats.skipped} tidak diambil.
+            Net R {show(stats.netR)} · Profit factor {stats.profitFactor===null?"—":show(stats.profitFactor)}
+            · Drawdown {show(stats.maxDrawdownR)}R.
+          </p>
+          <p>Jam 06.00–22.00 WITA belum diuji independen. Win rate belum terbukti 75%.
+            Sinyal hanya untuk demo/paper, tanpa order otomatis. Kalender berita
+            CPI/NFP/PPI/FOMC belum terintegrasi.</p>
+          <p>Data jurnal disimpan hanya di browser ini dan terpisah per akun.
+            Ekspor secara berkala. Hasil manual tidak memverifikasi eksekusi broker,
+            biaya, spread riil saat order, atau slippage.</p>
+          <button type="button" className="work-button-secondary" onClick={exportJson}>
+            Ekspor jurnal JSON
+          </button>
+        </div>
+      </details>
     </section>
   );
 }

@@ -28,7 +28,7 @@ const validTime=(t:unknown):t is string=>typeof t==="string"&&
 export function v4StorageKey(userId:string){
   if(!/^[0-9a-f-]{20,50}$/i.test(userId))
     throw Error("Identitas login tidak valid untuk penyimpanan jurnal.");
-  return "market-intel:hfm-v4-paper-forward:v1:"+userId;
+  return "market-intel:hfm-v4-paper-forward:daytime-v3:"+userId;
 }
 export function createV4ForwardEntry(
   signal:V4PaperSignal,capturedAt:Date,

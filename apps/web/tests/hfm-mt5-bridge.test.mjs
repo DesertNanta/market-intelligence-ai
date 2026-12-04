@@ -154,6 +154,23 @@ test("browser rejects impossible age metadata and future quote even if bridge cl
   assert.equal(futureGenerated.dataReady,false);
 });
 
+test("automatically normalized broker +2h quote passes only with consistent raw timestamps",()=>{
+  const base=fixture();
+  const quote={...base.quote,
+    rawTickAt:new Date(now.getTime()+7199000).toISOString(),
+    rawTickAgeSeconds:-7199,
+    clockOffsetHours:2,
+    clockBasis:"AUTO_TWO_ADVANCING_TICKS",
+  };
+  const valid=inspectHfmMt5Snapshot({...base,quote},now);
+  assert.equal(valid.dataReady,true,JSON.stringify(valid.blockers));
+  const falsified=inspectHfmMt5Snapshot({...base,quote:{
+    ...quote,clockOffsetHours:3,
+  }},now);
+  assert.equal(falsified.dataReady,false);
+  assert.equal(falsified.snapshot.quote,null);
+});
+
 test("bad payload or invalid current clock does not produce a signal",()=>{
   assert.equal(inspectHfmMt5Snapshot(null,now).dataReady,false);
   assert.throws(()=>inspectHfmMt5Snapshot(fixture(),new Date("bad")),/Waktu/);
