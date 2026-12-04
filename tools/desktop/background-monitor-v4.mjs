@@ -207,7 +207,7 @@ const server=createServer(async(req,res)=>{
       mode:"LOCAL_PAPER_OBSERVATIONS_NOT_TRADES",
       total:journal.length,
       warning:journalWarning,
-      events:journal.slice(-50).reverse(),
+      events:journal.slice().reverse(),
     },origin);
     return;
   }
