@@ -21,9 +21,11 @@ export function backgroundSignalDecision(snapshot,now,state,{
   // First valid quote after initial opt-in can be the old/current candle:
   // baseline without sending a notification for a possibly stale setup.
   const first=typeof state.lastSeenId!=="string";
+  const startedAt=Number.isFinite(state.enabledAtMs)?state.enabledAtMs:now.valueOf();
+  const newCandle=Date.parse(candidate.candleAt)>=startedAt;
   return {
     analysis,candidate,
-    notify:!browserActive&&!first,
+    notify:!browserActive&&(!first||newCandle),
     nextSeenId:candidate.id,
   };
 }
