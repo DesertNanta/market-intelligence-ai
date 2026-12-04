@@ -9,7 +9,7 @@ import {
   HFM_MT5_TIMEFRAMES,
   type HfmMt5Bar,type HfmMt5Snapshot,type HfmTimeframe,
 } from "./hfm-mt5-bridge.ts";
-import {evaluateHfmTechnicalSetup,type HfmTechnicalSignal} from "./hfm-mt5-technical.ts";
+import {evaluateHfmTechnicalSetup,hfmEmaTrend,type HfmTechnicalSignal} from "./hfm-mt5-technical.ts";
 
 export type HfmHistoryBar=HfmMt5Bar&{spreadPoints:number};
 export type HfmHistory={
@@ -205,6 +205,8 @@ function summarize(trades:HfmBacktestTrade[]):HfmBacktestStats{
 export type HfmBacktestOptions={
   spreadFloorPoints?:number;slippagePrice?:number;
   commissionPrice?:number;limitExpiryBars?:number;maxHoldBars?:number;
+  /** Only for QC: reproduce the unoptimized reference signal path. */
+  disableTrendPrefilter?:boolean;
 };
 
 /**
@@ -262,6 +264,9 @@ export async function runHfmHistoricalBacktest(
   }
 
   const tfs=Object.keys(HFM_MT5_TIMEFRAMES) as HfmTimeframe[];
+  const trendCache:Record<"H4"|"H1",{
+    cursor:number;trend:"BULLISH"|"BEARISH"|"NEUTRAL";
+  }>={H4:{cursor:-1,trend:"NEUTRAL"},H1:{cursor:-1,trend:"NEUTRAL"}};
   for(let i=0;i<m5.length;i++){
     const bar=m5[i];
     const closeTime=Date.parse(bar.time)+300_000;
@@ -317,10 +322,9 @@ export async function runHfmHistoricalBacktest(
           volumeKind:"MT5_TICK_VOLUME_NOT_TRADED_LOTS",
           lastCompletedAt:window.at(-1)!.time,
           lastCompletedAgeSeconds:(closeTime-lastClosed)/1000,
-          bars:window.map(b=>({
-            time:b.time,open:b.open,high:b.high,low:b.low,
-            close:b.close,tickVolume:b.tickVolume,
-          })),
+          // The source validator will copy/validate these once. Avoid
+          // another 960 object allocations per M5 decision over 5 years.
+          bars:window,
         };
       }
       if(enough){
@@ -338,20 +342,41 @@ export async function runHfmHistoricalBacktest(
         const source=inspectHfmMt5Snapshot(payload,new Date(closeTime));
         if(source.dataReady){
           if(firstEligibleAt===null)firstEligibleAt=isoTime;
-          const signal:HfmTechnicalSignal=evaluateHfmTechnicalSetup(
-            payload,new Date(closeTime));
-          if(signal.status==="TECHNICAL_SETUP"&&
-             signal.side&&signal.orderType&&
-             signal.entry!==null&&signal.stopLoss!==null&&
-             signal.takeProfit!==null){
-            signals++;
-            pending={placedBar:i,plan:{
-              side:signal.side,orderType:signal.orderType,
-              entry:signal.entry,stopLoss:signal.stopLoss,
-              takeProfit:signal.takeProfit,signaledAt:isoTime,
-            }};
-          }else if(signal.status==="WAIT"){
-            noteWait(signal.reasons[0]??"Tanpa konfirmasi setup yang valid.");
+          // Cache the EXACT same H4/H1 trend function as the live evaluator
+          // until a new fully closed candle arrives on that timeframe.
+          // A mismatch has always been a hard WAIT; skip expensive M15/M5
+          // structure calculations without changing BUY/SELL decisions.
+          let mismatch=false;
+          if(!options.disableTrendPrefilter){
+            for(const tf of ["H4","H1"] as const){
+              if(trendCache[tf].cursor!==cursors[tf]){
+                trendCache[tf]={
+                  cursor:cursors[tf],
+                  trend:hfmEmaTrend(tfPayload[tf]!.bars),
+                };
+              }
+            }
+            mismatch=trendCache.H4.trend==="NEUTRAL"||
+              trendCache.H4.trend!==trendCache.H1.trend;
+          }
+          if(mismatch){
+            noteWait("Arah EMA20/50/200 H4 dan H1 belum sejalan.");
+          }else{
+            const signal:HfmTechnicalSignal=evaluateHfmTechnicalSetup(
+              payload,new Date(closeTime));
+            if(signal.status==="TECHNICAL_SETUP"&&
+               signal.side&&signal.orderType&&
+               signal.entry!==null&&signal.stopLoss!==null&&
+               signal.takeProfit!==null){
+              signals++;
+              pending={placedBar:i,plan:{
+                side:signal.side,orderType:signal.orderType,
+                entry:signal.entry,stopLoss:signal.stopLoss,
+                takeProfit:signal.takeProfit,signaledAt:isoTime,
+              }};
+            }else if(signal.status==="WAIT"){
+              noteWait(signal.reasons[0]??"Tanpa konfirmasi setup yang valid.");
+            }
           }
         }else{
           noteWait(source.blockers[0]??"Sumber candle historis belum valid.");
