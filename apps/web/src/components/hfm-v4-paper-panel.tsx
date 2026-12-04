@@ -144,12 +144,13 @@ export function HfmV4PaperPanel({
             V4 · FORWARD PAPER SIGNAL · READ ONLY
           </p>
           <h3 className="mt-1 text-lg font-semibold text-white">
-            Adaptive MTF Pullback · rekomendasi saat harga LIVE
+            US Session Pullback · rekomendasi saat harga LIVE
           </h3>
           <p className="mt-2 text-xs leading-6 text-slate-300">
-            H4/H1 EMA50/200 → pullback M15 EMA20/50 + RSI → breakout
-            M5 dan ATR. Harga entry referensi mengikuti Bid/Ask
-            HFM saat diperiksa; SL struktur M5, target hipotesis 2R.
+            H4/H1 EMA50/200 + ADX14 H1 → pullback M15 EMA20/50 + RSI
+            → breakout M5. Sesi 14.00–20.00 UTC (22.00–04.00 WITA).
+            Harga entry referensi mengikuti Bid/Ask HFM saat diperiksa;
+            SL struktur M5, target hipotesis 4R.
             Tidak ada order yang dikirim ke MT5.
           </p>
         </div>
@@ -190,6 +191,8 @@ export function HfmV4PaperPanel({
       )}
       <p className="mt-3 text-xs leading-6 text-amber-100">
         V4 belum memiliki bukti win rate 75% atau backtest independen.
+        Hipotesisnya memanfaatkan temuan eksploratif V3, tetapi model
+        eksekusi harga live berbeda dari backtest V3.
         Berita CPI/NFP/PPI/FOMC belum diperiksa otomatis.
         Semua sinyal hanya untuk uji demo/paper, bukan entry otomatis
         atau instruksi menggunakan dana riil.
