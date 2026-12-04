@@ -230,7 +230,7 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
           }):"—"}. Bukan 70/30 dari tanggal awal file.
         </p>
         <div className="rounded-lg border border-white/10 p-3 text-xs text-slate-200">
-          <p>Cakupan lima tahun penuh:{" "}
+          <p>Cakupan rentang diminta ({report.daysRequested} hari):{" "}
             <span className={report.fullRequestedPeriodAvailable
               ?"font-semibold text-cyan-100":"font-semibold text-amber-100"}>
               {report.fullRequestedPeriodAvailable?"TERSEDIA":"TIDAK LENGKAP"}
@@ -249,7 +249,7 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
             </p>}
         </div>
         <StatGroup name="Seluruh histori" stats={report.all}/>
-        <StatGroup name="12 bulan terbaru (uji periode akhir)" stats={report.last12Months}/>
+        <StatGroup name="12 bulan terakhir (bukan OOS independen jika strategi dituning)" stats={report.last12Months}/>
         {report.annualWindows.length>1&&(
           <div className="rounded-xl border border-white/10 p-4">
             <p className="text-sm font-semibold text-slate-100">
