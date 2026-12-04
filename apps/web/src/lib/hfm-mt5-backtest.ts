@@ -383,7 +383,8 @@ export async function runHfmHistoricalBacktest(
   const annualWindows:Array<{start:string;end:string;stats:HfmBacktestStats}>=[];
   let windowEnd=Date.parse(history.to);
   for(let y=0;y<5&&windowEnd>Date.parse(history.from);y++){
-    const windowStart=Math.max(Date.parse(history.from),windowEnd-365*86400000);
+    const windowStart=y===4?Date.parse(history.from):
+      Math.max(Date.parse(history.from),windowEnd-365*86400000);
     const windowTrades=trades.filter(t=>Date.parse(t.entryAt)>=windowStart&&
       Date.parse(t.entryAt)<windowEnd);
     annualWindows.unshift({start:new Date(windowStart).toISOString(),
