@@ -1,7 +1,6 @@
 """Synthetic offline QC tests for diagnosis of HFM V2 backtest JSON only."""
 from __future__ import annotations
 
-import copy
 import unittest
 
 from diagnose_v2_backtest import diagnose, SCENARIOS, PERIODS
@@ -59,7 +58,6 @@ class V2DiagnosisTests(unittest.TestCase):
 
     def test_reject_direction_mismatch(self):
         report = fixture()
-        report["scenarios"]["reference_10_10"]["byPeriod"]["train_3y"]
         report["scenarios"]["reference_10_10"]["byPeriod"]["train_3y"]["byDirection"]["BUY"]["netR"] = 2
         with self.assertRaisesRegex(ValueError, "BUY/SELL"):
             diagnose(report)
