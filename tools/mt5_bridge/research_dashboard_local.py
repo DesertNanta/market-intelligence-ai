@@ -14,6 +14,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from research_monitor_health import build_monitor_health
+from research_paper_analytics import calculate_paper_analytics
+
 SYMBOL = "XAUUSDc"
 FIRST_HASH = "0" * 64
 MAX_JSONL_BYTES = 64 * 1024 * 1024
@@ -184,6 +187,7 @@ def read_dashboard(root: Path) -> dict:
                 "direction": direction, "reason": reason,
                 "candleClosedAtUTC": at_close, "observedAtUTC": observed,
             }
+    closed_trades: list[dict] = []
     if paper is not None:
         if (paper.get("ledgerName") != JOURNALS["paper"]
                 or paper.get("strategySHA256") != source.get("sourceFilesSHA256")
@@ -236,6 +240,10 @@ def read_dashboard(root: Path) -> dict:
                                   "MAX_32_M15_ELAPSED"):
                     raise ValueError("Alasan exit paper tidak valid.")
                 paper_summary["closes"] += 1
+                closed_trades.append({
+                    "closedAtUTC": at, "side": active["side"],
+                    "reason": reason, "grossRBeforeFeesSwaps": risk_result,
+                })
                 paper_summary["lastEvent"] = {
                     "event": "CLOSE", "atUTC": at, "reason": reason,
                     "grossRBeforeFeesSwaps": risk_result,
@@ -252,12 +260,17 @@ def read_dashboard(root: Path) -> dict:
                 raise ValueError("Jenis peristiwa paper tidak dikenal.")
         paper_summary["openPosition"] = active
 
+    paper_summary["analytics"] = calculate_paper_analytics(closed_trades)
+    # Process evidence is best-effort, separate from immutable trade research.
+    # It never authorizes a signal/order and never reports OS command lines.
+    health = build_monitor_health(root, forward_summary, signal_summary, paper_summary)
     return {
         "version": "HFM_V2_LOCAL_RESEARCH_DASHBOARD_V1",
         "source": "LOCAL_HFM_JSONL_ONLY",
         "broker": "HFM", "symbol": SYMBOL, "tradeReady": False,
         "generatedAtUTC": datetime.now(timezone.utc).isoformat(),
         "forward": forward_summary, "signal": signal_summary, "paper": paper_summary,
+        "health": health,
         "warnings": [
             "Data hanya dari file lokal; status monitor aktif tidak dapat dibuktikan dari file.",
             "BUY/SELL adalah hasil penelitian, bukan rekomendasi eksekusi.",
