@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from forward_v2_journal import DEFAULT_MANIFEST as DATA_MANIFEST
-from forward_v2_journal import lock_source_hashes, sha256
+from forward_v2_journal import lock_source_hashes
 from forward_v2_signal_monitor import (
     JOURNAL_NAME, MANIFEST_NAME, compute_candidate, cycle, read_decisions,
     rows_from_mt5,
@@ -70,7 +70,11 @@ class MonitorTests(unittest.TestCase):
         }), encoding="utf-8")
         self.mt5 = FakeMT5()
         self.fixture = patch("forward_v2_signal_monitor.rows_from_mt5",
-                             side_effect=lambda _mt5, tf, _now: raw(tf))
+                             side_effect=lambda _mt5, tf, _now: [
+                                 b for b in raw(tf)
+                                 if datetime.fromisoformat(b["time"]) + timedelta(
+                                     seconds=900 if tf == "M15" else 3600) <= _now
+                             ])
         self.snapshot = patch("forward_v2_signal_monitor.read_snapshot",
                               return_value={"status": "LIVE",
                                             "quote": {"bid": 3501.0, "ask": 3501.2}})
