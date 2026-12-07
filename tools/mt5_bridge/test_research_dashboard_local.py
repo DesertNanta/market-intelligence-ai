@@ -1,0 +1,171 @@
+"""Offline regression tests: HFM web research summaries are local and tamper-evident."""
+from __future__ import annotations
+
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from research_dashboard_local import read_dashboard, JOURNALS, MANIFESTS, VERSIONS
+
+
+def hashed(row: dict) -> dict:
+    body = json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return {**row, "hash": hashlib.sha256(body.encode()).hexdigest()}
+
+
+def save_json(path: Path, obj: dict) -> None:
+    path.write_text(json.dumps(obj), encoding="utf-8")
+
+
+class ResearchDashboardTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.original = Path(__file__).parent
+        self.locked = ("v2_research_signals.py", "backtest_v2_research.py",
+                       "audit_5y_history.py")
+        for filename in self.locked:
+            (self.root / filename).write_bytes(b"# frozen\n")
+        self.hashes = {n: hashlib.sha256((self.root / n).read_bytes()).hexdigest()
+                       for n in self.locked}
+        self.freeze = "2026-12-04T12:09:19.767837+00:00"
+        self.begin = "2026-12-07T14:00:40.445251+00:00"
+        self.paper_start = "2026-12-07T15:00:00+00:00"
+        self.seed_forward()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def seed_forward(self):
+        save_json(self.root / MANIFESTS["forward"], {
+            "version": VERSIONS["forward"], "symbol": "XAUUSDc",
+            "broker": "HFM", "tradeReady": False,
+            "sourceFilesSHA256": self.hashes,
+            "journalName": JOURNALS["forward"], "frozenAtUTC": self.freeze,
+        })
+        record = hashed({
+            "version": VERSIONS["forward"], "broker": "HFM",
+            "symbol": "XAUUSDc", "prevHash": "0" * 64,
+            "timeframe": "M15", "time": "2026-12-04T12:15:00+00:00",
+            "capturedAtUTC": "2026-12-04T12:31:00+00:00",
+            "closeAtUTC": "2026-12-04T12:30:00+00:00",
+            "open": 3500.0, "high": 3502.0, "low": 3498.0,
+            "close": 3501.0, "tickVolume": 100, "spreadPoints": 10,
+        })
+        (self.root / JOURNALS["forward"]).write_text(json.dumps(record) + "\n")
+
+    def seed_signal(self):
+        (self.root / "forward_v2_signal_monitor.py").write_bytes(
+            (self.original / "forward_v2_signal_monitor.py").read_bytes())
+        sha = hashlib.sha256((self.root / "forward_v2_signal_monitor.py").read_bytes()).hexdigest()
+        save_json(self.root / MANIFESTS["signal"], {
+            "version": VERSIONS["signal"], "symbol": "XAUUSDc",
+            "broker": "HFM", "tradeReady": False,
+            "strategySHA256": self.hashes, "signalEngineSHA256": sha,
+            "originalDataFrozenAtUTC": self.freeze, "startedAtUTC": self.begin,
+            "journalName": JOURNALS["signal"],
+        })
+        row = hashed({
+            "version": VERSIONS["signal"], "broker": "HFM",
+            "symbol": "XAUUSDc", "tradeReady": False, "prevHash": "0" * 64,
+            "direction": "WAIT", "reason": "NO_M15_PULLBACK_RECLAIM",
+            "candleClosedAtUTC": "2026-12-07T14:45:00+00:00",
+            "observedAtUTC": "2026-12-07T14:45:09.930790+00:00",
+        })
+        (self.root / JOURNALS["signal"]).write_text(json.dumps(row) + "\n")
+        return sha
+
+    def seed_paper(self, signal_sha: str):
+        (self.root / "paper_v2_quote_simulator.py").write_bytes(
+            (self.original / "paper_v2_quote_simulator.py").read_bytes())
+        sha = hashlib.sha256((self.root / "paper_v2_quote_simulator.py").read_bytes()).hexdigest()
+        save_json(self.root / MANIFESTS["paper"], {
+            "version": VERSIONS["paper"], "symbol": "XAUUSDc",
+            "broker": "HFM", "tradeReady": False,
+            "strategySHA256": self.hashes,
+            "signalEngineSHA256": signal_sha,
+            "paperEngineSHA256": sha, "dataFrozenAtUTC": self.freeze,
+            "signalMonitorStartedAtUTC": self.begin,
+            "startedAtUTC": self.paper_start,
+            "ledgerName": JOURNALS["paper"],
+        })
+        row = hashed({
+            "version": VERSIONS["paper"], "broker": "HFM",
+            "symbol": "XAUUSDc", "tradeReady": False,
+            "brokerOrderSent": False, "prevHash": "0" * 64,
+            "event": "OPEN", "tradeId": "hypothetical-one",
+            "signalHash": "simulated-research-hash",
+            "side": "BUY", "atUTC": "2026-12-07T15:15:09+00:00",
+            "entryReference": 3501.3, "stop": 3483.8, "target": 3536.3,
+        })
+        (self.root / JOURNALS["paper"]).write_text(json.dumps(row) + "\n")
+        return row
+
+    def test_only_frozen_data_available(self):
+        result = read_dashboard(self.root)
+        self.assertEqual(result["forward"]["m15Bars"], 1)
+        self.assertEqual(result["forward"]["h1Bars"], 0)
+        self.assertEqual(result["signal"]["total"], 0)
+        self.assertFalse(result["paper"]["initialized"])
+        self.assertFalse(result["tradeReady"])
+
+    def test_show_recent_wait_and_open_hypothetical_position(self):
+        sha = self.seed_signal()
+        self.seed_paper(sha)
+        result = read_dashboard(self.root)
+        self.assertEqual(result["signal"]["total"], 1)
+        self.assertEqual(result["signal"]["WAIT"], 1)
+        self.assertEqual(result["signal"]["lastDecision"]["reason"],
+                         "NO_M15_PULLBACK_RECLAIM")
+        self.assertEqual(result["paper"]["opens"], 1)
+        self.assertEqual(result["paper"]["openPosition"]["side"], "BUY")
+        self.assertEqual(result["paper"]["openPosition"]["stop"], 3483.8)
+        body = json.dumps(result).lower()
+        for secret in ("login", "password", "balance", "equity", "server",
+                       "account", "api_token", "order_send"):
+            self.assertNotIn(secret, body)
+
+    def test_reject_hacked_hash_and_mutated_strategy_source(self):
+        self.seed_signal()
+        target = self.root / JOURNALS["signal"]
+        target.write_text(target.read_text().replace(
+            "NO_M15_PULLBACK_RECLAIM", "V2A_CANDIDATE_RESEARCH_ONLY"))
+        with self.assertRaisesRegex(ValueError, "gagal validasi"):
+            read_dashboard(self.root)
+        target.unlink()
+        (self.root / self.locked[0]).write_bytes(b"# changed\n")
+        with self.assertRaisesRegex(ValueError, "berbeda dengan freeze"):
+            read_dashboard(self.root)
+
+    def test_closed_paper_position_is_not_active(self):
+        sha = self.seed_signal()
+        row = self.seed_paper(sha)
+        close = hashed({
+            "version": VERSIONS["paper"], "broker": "HFM",
+            "symbol": "XAUUSDc", "tradeReady": False,
+            "brokerOrderSent": False, "prevHash": row["hash"],
+            "event": "CLOSE", "tradeId": "hypothetical-one",
+            "atUTC": "2026-12-07T15:30:00+00:00",
+            "reason": "SAMPLED_TARGET_TOUCH",
+            "simulatedGrossRBeforeFeesSwaps": 2.15,
+        })
+        with (self.root / JOURNALS["paper"]).open("a") as stream:
+            stream.write(json.dumps(close) + "\n")
+        result = read_dashboard(self.root)
+        self.assertEqual(result["paper"]["closes"], 1)
+        self.assertIsNone(result["paper"]["openPosition"])
+        self.assertEqual(result["paper"]["lastEvent"]["grossRBeforeFeesSwaps"], 2.15)
+
+    def test_no_manifest_returns_empty_non_live_status(self):
+        (self.root / MANIFESTS["forward"]).unlink()
+        (self.root / JOURNALS["forward"]).unlink()
+        result = read_dashboard(self.root)
+        self.assertFalse(result["forward"]["initialized"])
+        self.assertEqual(result["signal"]["total"], 0)
+        self.assertFalse(result["paper"]["initialized"])
+
+
+if __name__ == "__main__":
+    unittest.main()
