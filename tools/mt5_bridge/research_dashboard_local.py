@@ -120,6 +120,9 @@ def read_dashboard(root: Path) -> dict:
     source = _manifest(root, "forward")
     signal = _manifest(root, "signal")
     paper = _manifest(root, "paper")
+    for kind, manifest in (("forward", source), ("signal", signal), ("paper", paper)):
+        if manifest is None and (root / JOURNALS[kind]).exists():
+            raise ValueError("Ada jurnal lokal tanpa manifest. Jangan menampilkan status palsu.")
     if source is None and (signal is not None or paper is not None):
         raise ValueError("Manifest forward tidak ada; sistem tidak boleh menebak data.")
     if paper is not None and signal is None:
