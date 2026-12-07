@@ -237,8 +237,8 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
       opens: p.opens, closes: p.closes, skipped: p.skipped,
       openPosition: pos as HfmResearchView["paper"]["openPosition"],
       lastEvent: e as HfmResearchView["paper"]["lastEvent"],
-      analytics: paperStats,
+      analytics: paperStats ?? undefined,
     },
-    health,
+    health: health ?? undefined,
   };
 }
