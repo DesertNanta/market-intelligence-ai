@@ -21,3 +21,29 @@ jobs:
         run: python -m compileall -q tools/mt5_bridge
       - name: Verify offline fake-history strategy quality gates
         run: python -m unittest discover -s tools/mt5_bridge -p 'test_*v2*.py' -v
+      - name: Verify local research dashboard integrity and MT5 bridge offline
+        run: |
+          python -m unittest discover -s tools/mt5_bridge -p 'test_bridge.py' -v
+          python -m unittest discover -s tools/mt5_bridge -p 'test_research_dashboard_local.py' -v
+
+  web-hfm-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Next.js dependencies
+        working-directory: apps/web
+        run: npm ci --no-audit --no-fund
+      - name: Lint and typecheck HFM Gold UI
+        working-directory: apps/web
+        run: |
+          npm run lint
+          npm run typecheck
+      - name: Run UI data-validation regression tests
+        working-directory: apps/web
+        run: npm run test:market
+      - name: Build Next.js Gold workspace
+        working-directory: apps/web
+        run: npm run build
