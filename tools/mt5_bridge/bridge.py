@@ -14,6 +14,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
+from pathlib import Path
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -388,6 +389,15 @@ def make_handler(service: Mt5Service) -> type[BaseHTTPRequestHandler]:
                     "version": "HFM_MT5_BRIDGE_V1", "mode": "LOCAL_READ_ONLY",
                     "symbol": SYMBOL, "health": "LISTENING",
                 })
+            if self.path == "/v1/research":
+                # Strictly local read-only journal summaries. No account data,
+                # broker orders, raw CSV or file-path parameters can be accessed.
+                try:
+                    from research_dashboard_local import read_dashboard
+                    return self._response(200, read_dashboard(Path(__file__).resolve().parent))
+                except (OSError, ValueError, TypeError, KeyError,
+                        OverflowError, MemoryError, json.JSONDecodeError):
+                    return self._response(422, {"error": "Jurnal penelitian lokal belum siap atau gagal validasi. Periksa file cohort tanpa mengubah manifest."})
             if self.path == "/v1/history":
                 try:
                     return self._response(200, service.get_history())
