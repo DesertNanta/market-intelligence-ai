@@ -157,6 +157,13 @@ class ResearchDashboardTests(unittest.TestCase):
         self.assertEqual(result["paper"]["closes"], 1)
         self.assertIsNone(result["paper"]["openPosition"])
         self.assertEqual(result["paper"]["lastEvent"]["grossRBeforeFeesSwaps"], 2.15)
+        analytics = result["paper"]["analytics"]
+        self.assertEqual(analytics["closedPositions"], 1)
+        self.assertEqual(analytics["wins"], 1)
+        self.assertEqual(analytics["winRatePct"], 100)
+        self.assertIsNone(analytics["grossProfitFactor"])
+        self.assertAlmostEqual(analytics["totalGrossR"], 2.15)
+        self.assertEqual(analytics["recentClosed"][0]["side"], "BUY")
 
     def test_orphan_journal_without_manifest_fails_closed(self):
         (self.root / MANIFESTS["forward"]).unlink()
