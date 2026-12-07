@@ -95,3 +95,63 @@ test("reject decision timestamps before candle close and unknown direction", () 
     },
   }}), null);
 });
+
+
+test("Phase 3 process evidence and zero paper sample remain research-only", () => {
+  const base = fixture();
+  const process = (status, processMatched, lockPresent) => ({
+    status, processMatched, lockPresent, lastRecordedAtUTC: null,
+  });
+  const health = {
+    mode: "WINDOWS_PROCESS_EVIDENCE_READ_ONLY", bridge: {status: "RESPONDING"},
+    collector: {...process("PROCESS_MATCH", true, true),
+      lastHeartbeatAtUTC: fixed, heartbeatStatus: "OK", heartbeatFresh: true},
+    signal: process("PROCESS_MATCH", true, true),
+    paper: process("NOT_OBSERVED", false, false),
+    disclaimer: "Local process-name evidence only; NOT broker readiness.",
+  };
+  const analytics = {
+    closedPositions: 0, wins: 0, losses: 0, flat: 0,
+    winRatePct: null, averageGrossR: null, totalGrossR: 0,
+    grossProfitFactor: null, maxDrawdownGrossR: 0,
+    sampleSufficientForReview: false, recentClosed: [],
+  };
+  const validated = inspectHfmResearch({
+    ...base, health, paper: {...base.paper, analytics},
+  });
+  assert.ok(validated);
+  assert.equal(validated.health.collector.status, "PROCESS_MATCH");
+  assert.equal(validated.paper.analytics.winRatePct, null);
+  assert.equal(validated.paper.analytics.grossProfitFactor, null);
+  assert.equal(validated.signal.BUY, 0);
+
+  assert.equal(inspectHfmResearch({
+    ...base, health: {...health, signal: process("PROCESS_MATCH", false, true)},
+  }), null);
+  assert.equal(inspectHfmResearch({
+    ...base, paper: {...base.paper, analytics: {...analytics, closedPositions: 1}},
+  }), null);
+});
+
+test("Phase 3 validates hypothetical closed trade series and rejects NaN", () => {
+  const base = fixture();
+  const analytics = {
+    closedPositions: 1, wins: 1, losses: 0, flat: 0,
+    winRatePct: 100, averageGrossR: 2.15, totalGrossR: 2.15,
+    grossProfitFactor: null, maxDrawdownGrossR: 0,
+    sampleSufficientForReview: false,
+    recentClosed: [{
+      closedAtUTC: fixed, side: "BUY", reason: "SAMPLED_TARGET_TOUCH",
+      grossRBeforeFeesSwaps: 2.15, cumulativeGrossR: 2.15,
+    }],
+  };
+  const withPaper = { ...base.paper, opens: 1, closes: 1, analytics,
+    lastEvent: {event: "CLOSE", atUTC: fixed, grossRBeforeFeesSwaps: 2.15} };
+  const parsed = inspectHfmResearch({...base, paper: withPaper});
+  assert.ok(parsed);
+  assert.equal(parsed.paper.analytics.totalGrossR, 2.15);
+  assert.equal(parsed.paper.analytics.recentClosed.length, 1);
+  assert.equal(inspectHfmResearch({
+    ...base, paper: {...withPaper, analytics: {...analytics, totalGrossR: NaN}},
+  }), null);
+});
