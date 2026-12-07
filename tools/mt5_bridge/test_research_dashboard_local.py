@@ -158,6 +158,11 @@ class ResearchDashboardTests(unittest.TestCase):
         self.assertIsNone(result["paper"]["openPosition"])
         self.assertEqual(result["paper"]["lastEvent"]["grossRBeforeFeesSwaps"], 2.15)
 
+    def test_orphan_journal_without_manifest_fails_closed(self):
+        (self.root / MANIFESTS["forward"]).unlink()
+        with self.assertRaisesRegex(ValueError, "jurnal lokal tanpa manifest"):
+            read_dashboard(self.root)
+
     def test_no_manifest_returns_empty_non_live_status(self):
         (self.root / MANIFESTS["forward"]).unlink()
         (self.root / JOURNALS["forward"]).unlink()
