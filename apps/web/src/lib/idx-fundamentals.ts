@@ -30,15 +30,20 @@ const result=(status:IdxFundamentalEvaluation["status"],reasons:string[]):
  * are outside this screen, so it cannot establish intrinsic fair value.
  */
 export function evaluateIdxFundamentals(
-  payload:unknown,now:Date=new Date(),
+  payload:unknown,now:Date=new Date(),expectedTicker?:string,
 ):IdxFundamentalEvaluation{
   const data=dict(payload),h=dict(data.Highlights),v=dict(data.Valuation);
+  const general=dict(data.General);
+  const code=String(general.Code??"").toUpperCase().replace(/\.JK$/,"");
+  const currency=String(general.CurrencyCode??"").toUpperCase();
   const roe=numeric(h.ReturnOnEquityTTM);
   const margin=numeric(h.ProfitMargin);
   const pe=numeric(v.TrailingPE)??numeric(h.PERatio);
   const eps=numeric(h.EarningsShare);
   const yearly=dict(dict(dict(data.Financials).Income_Statement).yearly);
   const available=Object.keys(yearly).filter(d=>/^\d{4}-12-31$/.test(d)).sort().reverse();
+  const futureReports=available.some(date=>
+    Date.parse(date+"T00:00:00Z")>now.valueOf());
   const dates=available.slice(0,2);
   const latest=dict(yearly[dates[0]??""]);
   const before=dict(yearly[dates[1]??""]);
@@ -55,6 +60,14 @@ export function evaluateIdxFundamentals(
   };
   const calendarYear=now.getUTCFullYear();
   const financialYear=r.financialYear?Number(r.financialYear):0;
+  if(expectedTicker && (!/^[A-Z0-9]{2,7}$/.test(expectedTicker)||
+    code!==expectedTicker||currency!=="IDR"))
+    r.reasons.push("Identitas kode saham atau mata uang laporan fundamental tidak sesuai IDX/IDR.");
+  if(futureReports)
+    r.reasons.push("Ada laporan keuangan tahunan bertanggal setelah waktu evaluasi.");
+  if(dates.length===2&&Number(dates[0].slice(0,4))-
+    Number(dates[1].slice(0,4))!==1)
+    r.reasons.push("Dua laporan laba bersih tidak berasal dari tahun fiskal berurutan.");
   if(!Number.isFinite(now.valueOf())||financialYear<calendarYear-2)
     r.reasons.push("Laporan laba tahunan terbaru terlalu lama atau tanggal tidak ada.");
   if(dates.length<2||net===null||prior===null||net<=0||prior<=0)
