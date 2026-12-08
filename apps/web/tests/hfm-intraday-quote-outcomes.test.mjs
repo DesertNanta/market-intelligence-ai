@@ -46,6 +46,14 @@ test("older 8 December candidates are NOT_MONITORED, never backfilled after new 
     assert.equal(report.realizedPnlAvailable,false);
   }finally{t.cleanup();}
 });
+test("an expired signal is never newly enrolled even within 120s after its observation",()=>{
+  const t=fixture();try{
+    const state=verifiedOutcomeJournal(t.file);
+    assert.equal(startOutcome(t.file,state,buy,later(108)),false);
+    assert.equal(state.rows.length,0);
+    assert.equal(outcomeSummary(state,[buy]).counts.NOT_MONITORED,1);
+  }finally{t.cleanup();}
+});
 test("forward BUY quote observations use bid for mark and TP, never fill/PNL",()=>{
   const t=fixture();try{
     const state=verifiedOutcomeJournal(t.file);
