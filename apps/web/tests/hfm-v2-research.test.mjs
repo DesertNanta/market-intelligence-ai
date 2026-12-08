@@ -219,3 +219,28 @@ test("Phase 4 candidate without paper event is unprocessed, not silently SKIPPED
     ...lifecycle, recent: [{...lifecycle.recent[0], state: "CLOSED"}],
   }}), null);
 });
+
+test("Phase 4.2 validates immutable paper OPEN deadline and initial-risk metadata", () => {
+  const base = fixture();
+  const openedAtUTC = "2026-12-08T03:15:16.182510+00:00";
+  const current = {
+    tradeId: "paper-open-test", side: "BUY", openedAtUTC,
+    entryReference: 3782.28, stop: 3766.89, target: 3813.06,
+    initialRiskPrice: 15.39, timeoutAtUTC: "2026-12-08T11:15:00+00:00",
+  };
+  const paper = {...base.paper, opens: 1, openPosition: current,
+    lastEvent: {event: "OPEN", side: "BUY", atUTC: openedAtUTC}};
+  const response = inspectHfmResearch({...base, paper});
+  assert.ok(response);
+  assert.equal(response.paper.openPosition.timeoutAtUTC, current.timeoutAtUTC);
+  assert.ok(Math.abs(response.paper.openPosition.initialRiskPrice - 15.39) < 1e-10);
+  for (const invalid of [
+    {...current, initialRiskPrice: 15.8},
+    {...current, initialRiskPrice: -1},
+    {...current, timeoutAtUTC: "2026-12-08T03:00:00+00:00"},
+    {...current, timeoutAtUTC: "invalid"},
+  ]) {
+    assert.equal(inspectHfmResearch({...base,
+      paper: {...paper, openPosition: invalid}}), null);
+  }
+});
