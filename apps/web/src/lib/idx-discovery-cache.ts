@@ -35,6 +35,7 @@ function validReport(raw:unknown,now:number,ttlMs:number):raw is AutomaticIdxDis
      !Array.isArray(raw.topBuys)||raw.topBuys.length>5||
      !Array.isArray(raw.errors)||raw.errors.length>8||
      !Array.isArray(raw.notes)||raw.notes.length>12||
+     !record(raw.funnel)||
      typeof raw.testedCount!=="number"||
      !Number.isSafeInteger(raw.testedCount)||raw.testedCount<0||
      typeof raw.candidateUniverseCount!=="number"||
@@ -45,6 +46,22 @@ function validReport(raw:unknown,now:number,ttlMs:number):raw is AutomaticIdxDis
      !money(raw.providerCreditsPerDiscovery)||
      !money(raw.priceHistoryRequests)||
      !money(raw.fundamentalRequests))return false;
+  const f=raw.funnel;
+  const metrics=["universeSelected","historyAnalyzed","technicalEligible",
+    "fundamentalsPassed","fundamentalsUnavailable",
+    "finalEligible","shortlisted"] as const;
+  if(metrics.some(k=>typeof f[k]!=="number"||
+    !Number.isSafeInteger(f[k])||(f[k] as number)<0))return false;
+  const get=(k:typeof metrics[number])=>f[k] as number;
+  if(get("universeSelected")>8||
+     get("historyAnalyzed")!==raw.candidates.length||
+     get("universeSelected")<get("historyAnalyzed")||
+     get("technicalEligible")>get("historyAnalyzed")||
+     get("fundamentalsPassed")>get("technicalEligible")||
+     get("fundamentalsUnavailable")>get("technicalEligible")||
+     get("finalEligible")>get("fundamentalsPassed")||
+     get("shortlisted")!==raw.topBuys.length||
+     get("shortlisted")>get("finalEligible"))return false;
   const time=Date.parse(raw.generatedAt);
   if(!Number.isFinite(time)||time>now||now-time>=ttlMs)return false;
   const symbols=new Set<string>();
@@ -68,11 +85,21 @@ function validReport(raw:unknown,now:number,ttlMs:number):raw is AutomaticIdxDis
       candidate.summary.close<=50||candidate.summary.close>5000||
       candidate.summary.recentQuality!=="NO_FLAGS"||
       candidate.summary.staleByCalendarDays!==false||
+      !money(candidate.summary.entry)||
+      candidate.summary.entry<candidate.summary.close||
+      candidate.summary.entry>candidate.summary.close*1.07||
+      !money(candidate.summary.stopLoss)||
+      candidate.summary.stopLoss>=candidate.summary.entry||
+      !money(candidate.summary.takeProfit1)||
+      candidate.summary.takeProfit1<=candidate.summary.entry||
       !money(candidate.estimated20DayTurnoverIdr)||
       candidate.estimated20DayTurnoverIdr<1_000_000_000)){
       return false;
     }
   }
+  if([...entries.values()].filter(item=>
+    (item as Record<string,unknown>).eligibleBuy===true).length!==
+    get("finalEligible"))return false;
   const topSeen=new Set<string>();
   for(const item of raw.topBuys){
     if(!record(item)||typeof item.symbol!=="string"||
