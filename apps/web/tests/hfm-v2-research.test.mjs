@@ -244,3 +244,77 @@ test("Phase 4.2 validates immutable paper OPEN deadline and initial-risk metadat
       paper: {...paper, openPosition: invalid}}), null);
   }
 });
+
+test("Phase 4.3 accepts queued second BUY and rejects contradictory process/position claims", () => {
+  const base = fixture();
+  const openedAtUTC = "2026-12-08T03:15:16.182510+00:00";
+  const firstObserved = "2026-12-08T03:15:13.966123+00:00";
+  const secondObserved = "2026-12-08T03:45:05+00:00";
+  const deadline = "2026-12-08T11:15:00+00:00";
+  const process = (status, matched, lock) => ({
+    status, processMatched: matched, lockPresent: lock, lastRecordedAtUTC: null,
+  });
+  const health = {
+    mode: "WINDOWS_PROCESS_EVIDENCE_READ_ONLY",
+    bridge: {status: "RESPONDING"},
+    collector: {...process("PROCESS_MATCH", true, true),
+      lastHeartbeatAtUTC: firstObserved, heartbeatStatus: "OK", heartbeatFresh: true},
+    signal: process("PROCESS_MATCH", true, true),
+    paper: {...process("PROCESS_MATCH", true, true), lastRecordedAtUTC: openedAtUTC},
+    disclaimer: "Read-only process name evidence.",
+  };
+  const recent = [
+    {direction: "BUY", candleClosedAtUTC: "2026-12-08T03:15:00+00:00",
+      observedAtUTC: firstObserved, state: "OPEN", actionAtUTC: openedAtUTC,
+      latencySeconds: 2.216, paperExitAtUTC: null, paperExitReason: null,
+      simulatedGrossRBeforeFeesSwaps: null},
+    {direction: "BUY", candleClosedAtUTC: "2026-12-08T03:45:00+00:00",
+      observedAtUTC: secondObserved, state: "UNPROCESSED", actionAtUTC: null,
+      latencySeconds: null, paperExitAtUTC: null, paperExitReason: null,
+      simulatedGrossRBeforeFeesSwaps: null},
+  ];
+  const lifecycle = {
+    version: "HFM_V2A_SIGNAL_PAPER_LIFECYCLE_V1",
+    paperInitialized: true, prospectiveCandidates: 2,
+    excludedBeforePaperStart: 0, open: 1, closed: 0,
+    skipped: 0, unprocessed: 1, recent,
+  };
+  const paper = {...base.paper, opens: 1,
+    openPosition: {
+      tradeId: "candidate-first", side: "BUY", openedAtUTC,
+      entryReference: 3782.28, stop: 3766.89, target: 3813.06,
+      initialRiskPrice: 15.39, timeoutAtUTC: deadline,
+    },
+    lastEvent: {event: "OPEN", side: "BUY", atUTC: openedAtUTC},
+  };
+  const reliability = {
+    version: "HFM_V2A_PAPER_RELIABILITY_V1",
+    mode: "READ_ONLY_JOURNAL_AND_PROCESS_EVIDENCE",
+    status: "OBSERVING", paperProcessStatus: "PROCESS_MATCH",
+    openPositionPresent: true, openDeadlineAtUTC: deadline,
+    openDeadlineOverdueSeconds: null,
+    unprocessedCandidates: 1, oldestUnprocessedAtUTC: secondObserved,
+    oldestUnprocessedAgeSeconds: 1800, blockedByOpenPosition: true,
+    flags: ["CANDIDATES_WAITING_DURING_OPEN"],
+  };
+  const input = {...base, health, lifecycle, reliability, paper,
+    signal: {...base.signal, BUY: 2, WAIT: 0, total: 2,
+      lastDecision: {direction: "BUY", reason: "V2A_CANDIDATE_RESEARCH_ONLY",
+        candleClosedAtUTC: "2026-12-08T03:45:00+00:00",
+        observedAtUTC: secondObserved}},
+  };
+  assert.equal(inspectHfmResearch(input)?.reliability?.blockedByOpenPosition, true);
+  assert.equal(inspectHfmResearch(input)?.reliability?.unprocessedCandidates, 1);
+  const invalid = [
+    {...reliability, unprocessedCandidates: 2},
+    {...reliability, openPositionPresent: false},
+    {...reliability, paperProcessStatus: "NOT_OBSERVED"},
+    {...reliability, openDeadlineAtUTC: "2026-12-08T12:00:00+00:00"},
+    {...reliability, blockedByOpenPosition: false},
+    {...reliability, flags: ["OPEN_PAST_DEADLINE"]},
+    {...reliability, oldestUnprocessedAtUTC: null},
+  ];
+  for (const fake of invalid) {
+    assert.equal(inspectHfmResearch({...input, reliability: fake}), null);
+  }
+});
