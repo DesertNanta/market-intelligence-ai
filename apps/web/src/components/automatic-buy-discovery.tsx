@@ -75,6 +75,31 @@ export function AutomaticBuyDiscovery() {
             <span className="work-tag">{report.topBuys.length} kandidat BUY</span>
             <span className="work-tag">{cached?"Cache akun, maks. 30 menit":"Dihitung dari provider"}</span>
           </div>
+          <div className="mt-4 rounded-xl border border-white/10 bg-white/[.02] p-4">
+            <p className="text-sm font-semibold text-slate-200">
+              Audit penyaringan saham · sumber EODHD
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 xl:grid-cols-6">
+              {([
+                ["Universe diuji",report.funnel.universeSelected],
+                ["Riwayat valid",report.funnel.historyAnalyzed],
+                ["Teknikal lolos",report.funnel.technicalEligible],
+                ["Fundamental PASS",report.funnel.fundamentalsPassed],
+                ["Fundamental tidak ada",report.funnel.fundamentalsUnavailable],
+                ["BUY bersyarat",report.funnel.shortlisted],
+              ] as [string,number][]).map(([label,value])=>
+                <div key={label} className="rounded-lg border border-white/10 p-3">
+                  <p className="text-[11px] text-slate-400">{label}</p>
+                  <p className="mt-1 text-xl font-semibold text-slate-100">{value}</p>
+                </div>)}
+            </div>
+            <p className="mt-2 text-xs leading-5 text-slate-400">
+              Hanya hasil yang memenuhi teknikal, volume, harga Rp50–Rp5.000,
+              laporan laba dua tahun berurutan, identitas emiten, mata uang
+              IDR, dan rasio fundamental yang dapat masuk daftar final.
+              Tidak ada pemaksaan rekomendasi jika tidak lolos.
+            </p>
+          </div>
           <p className="mt-3 text-xs leading-6 text-slate-400">
             {report.coverageNote} Terakhir dihitung: {new Date(report.generatedAt).toLocaleString("id-ID")}.
             Pencarian provider menggunakan {report.providerCreditsPerDiscovery} kredit Screener
