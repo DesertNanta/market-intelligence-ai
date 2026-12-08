@@ -185,21 +185,27 @@ class ResearchDashboardTests(unittest.TestCase):
             "event": "CLOSE", "tradeId": row["tradeId"],
             "atUTC": "2026-12-07T15:30:00+00:00",
             "reason": "SAMPLED_TARGET_TOUCH",
-            "simulatedGrossRBeforeFeesSwaps": 2.15,
+            "exitQuoteObserved": 3539.15,
+            "exitPriceAssumed": 3539.10,
+            "simulatedGrossRBeforeFeesSwaps": 2.16,
         })
         with (self.root / JOURNALS["paper"]).open("a") as stream:
             stream.write(json.dumps(close) + "\n")
         result = read_dashboard(self.root)
         self.assertEqual(result["paper"]["closes"], 1)
         self.assertIsNone(result["paper"]["openPosition"])
-        self.assertEqual(result["paper"]["lastEvent"]["grossRBeforeFeesSwaps"], 2.15)
+        self.assertEqual(result["paper"]["lastEvent"]["grossRBeforeFeesSwaps"], 2.16)
         analytics = result["paper"]["analytics"]
         self.assertEqual(analytics["closedPositions"], 1)
         self.assertEqual(analytics["wins"], 1)
         self.assertEqual(analytics["winRatePct"], 100)
         self.assertIsNone(analytics["grossProfitFactor"])
-        self.assertAlmostEqual(analytics["totalGrossR"], 2.15)
+        self.assertAlmostEqual(analytics["totalGrossR"], 2.16)
         self.assertEqual(analytics["recentClosed"][0]["side"], "BUY")
+        self.assertEqual(result["exitAudit"]["closedPositions"], 1)
+        self.assertEqual(result["exitAudit"]["arithmeticVerifiedCloses"], 1)
+        self.assertTrue(result["exitAudit"]["recent"][0]["arithmeticVerified"])
+        self.assertEqual(result["exitAudit"]["recent"][0]["exitPriceAssumed"], 3539.10)
         self.assertEqual(result["lifecycle"]["closed"], 1)
         self.assertEqual(result["lifecycle"]["recent"][0]["state"], "CLOSED")
 
