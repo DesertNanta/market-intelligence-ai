@@ -18,12 +18,14 @@ const buy={
   id:"2026-12-08T08:10:00.000Z:BUY:M5_PULLBACK",
   side:"BUY",pattern:"M5_PULLBACK",
   observedAtUTC:epoch.toISOString(),
+  expiresAtUTC:"2026-12-08T08:12:00.000Z",
   indicativeEntry:3779.35,stopLoss:3772.86,takeProfit:3789.74,riskPrice:6.49,
 };
 const sell={
   id:"2026-12-08T08:10:00.000Z:SELL:M5_PULLBACK",
   side:"SELL",pattern:"M5_PULLBACK",
   observedAtUTC:epoch.toISOString(),
+  expiresAtUTC:"2026-12-08T08:12:00.000Z",
   indicativeEntry:3779.35,stopLoss:3785.84,takeProfit:3768.96,riskPrice:6.49,
 };
 const later=(seconds)=>new Date(epoch.valueOf()+seconds*1000);
