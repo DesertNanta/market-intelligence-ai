@@ -78,7 +78,7 @@ test("BUY stop observed with bid, SELL stop/TP observed with ask",()=>{
     at=later(30);
     observeOutcomes(t.file,state,snapshot(at,3768.70,3768.90),at);
     assert.equal(state.index.get(sell.id).lastKind,"TP_OBSERVED");
-    assert.ok(quoteMarkR(sell,3768.70,3768.90)>1.6);
+    assert.ok(quoteMarkR(state.index.get(sell.id).candidate,3768.70,3768.90)>1.6);
   }finally{t.cleanup();}
 });
 test("stale quote, wrong identity, and absent tick never create outcome evidence",()=>{
