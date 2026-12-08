@@ -189,7 +189,7 @@ class ResearchDashboardTests(unittest.TestCase):
         for item in invalid:
             bare = dict(item)
             bare.pop("hash")
-            path.write_text(json.dumps(hashed(bare)) + "\\n")
+            path.write_text(json.dumps(hashed(bare)) + "\n")
             with self.assertRaisesRegex(ValueError, "tidak cocok|sebelum OPEN"):
                 read_dashboard(self.root)
 
