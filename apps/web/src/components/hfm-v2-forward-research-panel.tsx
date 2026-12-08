@@ -9,6 +9,7 @@ import { HfmV2OperationsPanel } from "@/components/hfm-v2-operations-panel";
 import { HfmSignalPaperLifecyclePanel } from "@/components/hfm-signal-paper-lifecycle-panel";
 import { HfmPaperLivePositionPanel } from "@/components/hfm-paper-live-position-panel";
 import { HfmPaperReliabilityPanel } from "@/components/hfm-paper-reliability-panel";
+import { HfmPaperExitAuditPanel } from "@/components/hfm-paper-exit-audit-panel";
 import {
   HFM_RESEARCH_LOCAL_URL, inspectHfmResearch,
   type HfmResearchView,
@@ -215,6 +216,7 @@ export function HfmV2ForwardResearchPanel() {
           <HfmPaperReliabilityPanel reliability={data.reliability}/>
           <HfmV2OperationsPanel health={data.health} stats={data.paper.analytics}/>
           <HfmSignalPaperLifecyclePanel lifecycle={data.lifecycle}/>
+          <HfmPaperExitAuditPanel exitAudit={data.exitAudit}/>
           <p className="text-xs leading-5 text-slate-500">
             Freeze: {wita(data.forward.freezeAtUTC)} · Forward M15: {data.forward.m15Bars}
             {" · "}Forward H1: {data.forward.h1Bars}
