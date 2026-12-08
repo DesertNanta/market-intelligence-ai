@@ -229,10 +229,25 @@ def read_dashboard(root: Path) -> dict:
                     raise ValueError("Level harga paper tidak konsisten.")
                 if not isinstance(row.get("tradeId"), str):
                     raise ValueError("ID posisi paper tidak tersedia.")
+                # The frozen paper engine persists timeoutAtUTC on OPEN.
+                # Expose its exact deadline, never infer it from the last
+                # signal decision (which may have changed since OPEN).
+                timeout = row.get("timeoutAtUTC")
+                if timeout is not None:
+                    timeout = _utc(timeout)
+                    if timeout <= at:
+                        raise ValueError("Deadline paper sebelum OPEN.")
+                risk = abs(entry - stop)
+                recorded_risk = row.get("initialRiskPrice")
+                if recorded_risk is not None:
+                    recorded_risk = _safe_number(recorded_risk)
+                    if recorded_risk <= 0 or abs(recorded_risk - risk) > 0.00001:
+                        raise ValueError("Risiko awal paper tidak cocok dengan entry/stop.")
                 seen.add(signal_hash)
                 active = {"tradeId": row["tradeId"], "side": side,
                           "openedAtUTC": at, "entryReference": entry,
-                          "stop": stop, "target": target}
+                          "stop": stop, "target": target,
+                          "initialRiskPrice": risk, "timeoutAtUTC": timeout}
                 paper_summary["opens"] += 1
                 paper_summary["lastEvent"] = {"event": "OPEN", "atUTC": at,
                                               "side": side}
