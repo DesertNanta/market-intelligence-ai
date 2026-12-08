@@ -29,6 +29,8 @@ test("Daily research view is concise with advanced audit hidden by native detail
   assert.ok(details > 0 && summary > details && endDetails > summary);
   assert.ok(ops > summary && ops < endDetails);
   assert.ok(lifecycle > summary && lifecycle < endDetails);
+  const exits = research.indexOf("<HfmPaperExitAuditPanel exitAudit=");
+  assert.ok(exits > summary && exits < endDetails);
   assert.ok(reliability > summary && reliability < endDetails);
   assert.match(research, /<HfmPaperLivePositionPanel paper=/);
   assert.match(research, /Kandidat belum diproses/);
