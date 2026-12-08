@@ -498,7 +498,7 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
   const exitAudit = root.exitAudit === undefined ? undefined : parsePaperExitAudit(root.exitAudit);
   if (root.exitAudit !== undefined &&
       (!exitAudit || exitAudit.closedPositions !== p.closes ||
-       (paperStats !== undefined && exitAudit.closedPositions !== paperStats.closedPositions) ||
+       (paperStats != null && exitAudit.closedPositions !== paperStats.closedPositions) ||
        (exitAudit.recent.length > 0 && e?.event === "CLOSE" &&
         exitAudit.recent.at(-1)?.closedAtUTC !== e.atUTC))) return null;
   return {
