@@ -155,3 +155,67 @@ test("Phase 3 validates hypothetical closed trade series and rejects NaN", () =>
     ...base, paper: {...withPaper, analytics: {...analytics, totalGrossR: NaN}},
   }), null);
 });
+
+test("Phase 4 validates the first prospective BUY -> OPEN lifecycle", () => {
+  const base = fixture();
+  const observed = "2026-12-08T03:15:13.966123+00:00";
+  const openedAt = "2026-12-08T03:15:16.182510+00:00";
+  const candle = "2026-12-08T03:15:00+00:00";
+  const lifecycle = {
+    version: "HFM_V2A_SIGNAL_PAPER_LIFECYCLE_V1",
+    paperInitialized: true, prospectiveCandidates: 1,
+    excludedBeforePaperStart: 0,
+    open: 1, closed: 0, skipped: 0, unprocessed: 0,
+    recent: [{
+      direction: "BUY", candleClosedAtUTC: candle, observedAtUTC: observed,
+      state: "OPEN", actionAtUTC: openedAt, latencySeconds: 2.216,
+      paperExitAtUTC: null, paperExitReason: null,
+      simulatedGrossRBeforeFeesSwaps: null,
+    }],
+  };
+  const paper = {...base.paper, opens: 1,
+    openPosition: {
+      tradeId: "redacted", side: "BUY", openedAtUTC: openedAt,
+      entryReference: 3782.28, stop: 3766.89, target: 3813.06,
+    },
+    lastEvent: {event: "OPEN", atUTC: openedAt, side: "BUY"},
+  };
+  const input = {...base, paper, lifecycle};
+  assert.equal(inspectHfmResearch(input)?.lifecycle?.open, 1);
+  assert.equal(inspectHfmResearch(input)?.lifecycle?.recent[0].state, "OPEN");
+
+  assert.equal(inspectHfmResearch({
+    ...input, lifecycle: {...lifecycle, open: 0},
+  }), null);
+  assert.equal(inspectHfmResearch({
+    ...input, lifecycle: {...lifecycle, recent: [
+      {...lifecycle.recent[0], latencySeconds: -1},
+    ]},
+  }), null);
+  assert.equal(inspectHfmResearch({
+    ...input, lifecycle: {...lifecycle, recent: [
+      {...lifecycle.recent[0], paperExitAtUTC: openedAt},
+    ]},
+  }), null);
+});
+
+test("Phase 4 candidate without paper event is unprocessed, not silently SKIPPED", () => {
+  const base = fixture();
+  const lifecycle = {
+    version: "HFM_V2A_SIGNAL_PAPER_LIFECYCLE_V1",
+    paperInitialized: true, prospectiveCandidates: 1,
+    excludedBeforePaperStart: 0,
+    open: 0, closed: 0, skipped: 0, unprocessed: 1,
+    recent: [{
+      direction: "SELL", candleClosedAtUTC: "2026-12-08T03:15:00+00:00",
+      observedAtUTC: "2026-12-08T03:15:08+00:00",
+      state: "UNPROCESSED", actionAtUTC: null, latencySeconds: null,
+      paperExitAtUTC: null, paperExitReason: null,
+      simulatedGrossRBeforeFeesSwaps: null,
+    }],
+  };
+  assert.equal(inspectHfmResearch({...base, lifecycle})?.lifecycle?.unprocessed, 1);
+  assert.equal(inspectHfmResearch({...base, lifecycle: {
+    ...lifecycle, recent: [{...lifecycle.recent[0], state: "CLOSED"}],
+  }}), null);
+});
