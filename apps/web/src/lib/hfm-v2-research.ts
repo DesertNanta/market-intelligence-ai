@@ -70,6 +70,7 @@ export type HfmResearchView = {
     openPosition: null | {
       tradeId: string; side: "BUY" | "SELL";
       openedAtUTC: string; entryReference: number; stop: number; target: number;
+      initialRiskPrice?: number; timeoutAtUTC?: string | null;
     };
     lastEvent: null | {
       event: "OPEN" | "CLOSE" | "SKIP"; atUTC: string;
@@ -286,7 +287,14 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
       !finite(pos.stop) || !finite(pos.target) ||
       !(pos.side === "BUY"
         ? pos.stop < pos.entryReference && pos.entryReference < pos.target
-        : pos.target < pos.entryReference && pos.entryReference < pos.stop))) return null;
+        : pos.target < pos.entryReference && pos.entryReference < pos.stop) ||
+      (pos.initialRiskPrice !== undefined &&
+        (!finite(pos.initialRiskPrice) || pos.initialRiskPrice <= 0 ||
+         Math.abs(pos.initialRiskPrice - Math.abs(pos.entryReference - pos.stop)) > 0.00001)) ||
+      (pos.timeoutAtUTC !== undefined &&
+        (!maybeTime(pos.timeoutAtUTC) ||
+         (pos.timeoutAtUTC !== null &&
+          Date.parse(pos.timeoutAtUTC) <= Date.parse(pos.openedAtUTC))))) return null;
   if ((p.opens > p.closes) !== (p.openPosition !== null) || p.opens - p.closes > 1) return null;
   const e = p.lastEvent === null ? null : record(p.lastEvent);
   if (p.lastEvent !== null && (!e || !validTime(e.atUTC) ||
