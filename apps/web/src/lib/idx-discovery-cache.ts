@@ -35,7 +35,9 @@ function validReport(raw:unknown,now:number,ttlMs:number):raw is AutomaticIdxDis
      !Array.isArray(raw.topBuys)||raw.topBuys.length>5||
      !Array.isArray(raw.errors)||raw.errors.length>8||
      !Array.isArray(raw.notes)||raw.notes.length>12||
+     typeof raw.testedCount!=="number"||
      !Number.isSafeInteger(raw.testedCount)||raw.testedCount<0||
+     typeof raw.candidateUniverseCount!=="number"||
      !Number.isSafeInteger(raw.candidateUniverseCount)||
      raw.candidateUniverseCount<0||
      raw.testedCount!==raw.candidates.length||
