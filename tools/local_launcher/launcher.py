@@ -233,7 +233,15 @@ def ensure_mt5(cfg: dict) -> str:
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    return "MT5 diminta dibuka; identitas broker tetap harus divalidasi oleh bridge."
+    # Starting a terminal process does NOT establish an HFM session.
+    # Give Windows time to create terminal64.exe before workers initialize.
+    for _ in range(16):
+        time.sleep(0.5)
+        if mt5_running():
+            time.sleep(2)
+            return ("MT5 terminal terdeteksi; login/koneksi HFM belum dijamin. "
+                    "Lihat status kuotasi di dashboard.")
+    raise RuntimeError("MT5 belum berjalan setelah permintaan start; tidak menjalankan worker.")
 
 
 def preflight_and_external(cfg: dict) -> tuple[set[str], list[str]]:
@@ -325,6 +333,12 @@ def supervisor() -> None:
             env.pop("HFM_MT5_TICK_CLOCK_OFFSET_HOURS", None)
         else:
             env["HFM_MT5_TICK_CLOCK_OFFSET_HOURS"] = str(cfg["tickOffsetHours"])
+        # If the user explicitly configured a terminal, pin each read-only
+        # bridge/collector to that terminal; never infer a different account.
+        if cfg["mt5Executable"]:
+            env["HFM_MT5_TERMINAL_PATH"] = cfg["mt5Executable"]
+        else:
+            env.pop("HFM_MT5_TERMINAL_PATH", None)
 
         external_scripts, warnings = preflight_and_external(cfg)
         notes.extend(warnings)
@@ -376,8 +390,14 @@ def supervisor() -> None:
         phase = "ERROR"
         notes.append(type(exc).__name__ + ": " + str(exc)[:240])
         print("SUPERVISOR:", notes[-1], flush=True)
-        # If any services already started and an error occurs, do not force-kill
-        # them or delete locks. Explicit recovery is safer.
+        # If startup failed after creating children, attempt graceful Ctrl+C
+        # across only this supervisor's own console; never force-kill
+        # manual processes or remove their locks.
+        if children:
+            try:
+                request_console_ctrl_c()
+            except OSError:
+                notes.append("Tidak dapat mengirim Ctrl+C otomatis; cek log dan status.")
     finally:
         remaining = []
         for name, proc in children.items():
