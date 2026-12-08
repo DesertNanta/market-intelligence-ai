@@ -101,6 +101,8 @@ def validate_config(cfg: dict) -> dict:
                              ". Jangan membuat cohort atau jurnal baru.")
     if not (web / "package.json").is_file():
         raise ValueError("apps/web Next.js tidak ditemukan.")
+    if not (web / "scripts" / "hfm-intraday-background.mjs").is_file():
+        raise ValueError("Intraday background observer belum terpasang. Jalankan git pull pada folder web.")
     package = json.loads((web / "package.json").read_text(encoding="utf-8"))
     if package.get("name") != "market-intelligence-web":
         raise ValueError("Web folder tidak cocok dengan Market Intelligence AI.")
@@ -176,6 +178,21 @@ def bridge_is_valid() -> bool:
                 and data.get("broker") == "HFM"
                 and data.get("symbol") == "XAUUSDc"
                 and data.get("mode") == "LOCAL_READ_ONLY")
+    except (OSError, ValueError, urllib.error.URLError, TimeoutError):
+        return False
+
+
+def intraday_is_valid() -> bool:
+    """Only adopt an existing observer if its localhost identity matches."""
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8766/v1/intraday", timeout=3) as res:
+            data = json.load(res)
+        return (isinstance(data, dict)
+                and data.get("version") == "HFM_INTRADAY_OBSERVER_V1"
+                and data.get("broker") == "HFM"
+                and data.get("symbol") == "XAUUSDc"
+                and data.get("mode") == "LOCAL_READ_ONLY"
+                and data.get("tradeReady") is False)
     except (OSError, ValueError, urllib.error.URLError, TimeoutError):
         return False
 
@@ -260,6 +277,11 @@ def preflight_and_external(cfg: dict) -> tuple[set[str], list[str]]:
         notices.append("bridge: endpoint HFM lain sudah merespons; tidak diambil alih.")
     elif "bridge.py" in existing:
         notices.append("bridge.py terdeteksi tetapi endpoint belum merespons; jangan duplikasi.")
+    if is_local_port_open(8766):
+        if not intraday_is_valid():
+            raise RuntimeError("Port 8766 dipakai layanan bukan observer HFM yang tervalidasi. Tidak diganti.")
+        existing.add("hfm-intraday-background.mjs")
+        notices.append("intraday: observer lain sudah berjalan; tidak diduplikasi.")
     if is_local_port_open(3000):
         notices.append("Website di port 3000 sudah ada; tidak menjalankan Next.js kedua.")
     return existing, notices
@@ -355,6 +377,19 @@ def supervisor() -> None:
             notes.append(name + ": proses penelitian dijalankan.")
             # Observe immediate failure; never loop duplicate retries.
             time.sleep(0.25)
+        # The new M5 observer is separate from immutable V2-A research and
+        # shares the SAME TypeScript scanner as browser fallback. Persisted
+        # data is in LOCALAPPDATA, never in the original MT5 research cohort.
+        if "hfm-intraday-background.mjs" in external_scripts:
+            external.add("intraday")
+        else:
+            children["intraday"] = launch_worker(
+                ["node.exe", "--experimental-strip-types",
+                 str(web / "scripts" / "hfm-intraday-background.mjs")],
+                web, "intraday", env, logs,
+            )
+            notes.append("intraday: pemindai M5 background lokal dimulai (read-only).")
+            time.sleep(0.25)
         if is_local_port_open(3000):
             external.add("web")
         else:
@@ -432,6 +467,8 @@ def start() -> None:
     old = read_json(STATUS_FILE)
     if supervisor_is_fresh(old):
         print("Supervisor sudah aktif; tidak membuat instance ganda.")
+        if "intraday" not in (old.get("services") or {}):
+            print("Observer M5 baru perlu STOP/START aman nanti; tidak dapat ditambahkan otomatis ke sesi lama.")
         display_status()
         return
     # Initial preflight avoids starting a separate console if prerequisites fail.
@@ -491,6 +528,7 @@ def display_status() -> None:
     print("Log:", status.get("logsDir", str(STATE_DIR / "logs")))
     if fresh:
         print("Bridge HFM lokal valid:", bridge_is_valid())
+        print("Observer M5 lokal valid:", intraday_is_valid())
         print("Port website 3000 merespons:", is_local_port_open(3000))
     print("Tidak ada perintah trading live dan proses manual tidak diambil alih.")
 
