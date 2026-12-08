@@ -137,6 +137,32 @@ class ResearchDashboardTests(unittest.TestCase):
                        "account", "api_token", "order_send"):
             self.assertNotIn(secret, body)
 
+    def test_second_buy_waiting_behind_open_paper_is_normal_reliability_state(self):
+        sha = self.seed_signal(candidate=True)
+        self.seed_paper(sha)
+        path = self.root / JOURNALS["signal"]
+        original = json.loads(path.read_text().splitlines()[0])
+        next_row = hashed({
+            "version": VERSIONS["signal"], "broker": "HFM",
+            "symbol": "XAUUSDc", "tradeReady": False,
+            "prevHash": original["hash"],
+            "direction": "BUY", "reason": "V2A_CANDIDATE_RESEARCH_ONLY",
+            "candleClosedAtUTC": "2026-12-07T15:15:00+00:00",
+            "observedAtUTC": "2026-12-07T15:15:05+00:00",
+        })
+        with path.open("a", encoding="utf-8") as journal:
+            journal.write(json.dumps(next_row) + "\n")
+        result = read_dashboard(self.root)
+        self.assertEqual(result["lifecycle"]["prospectiveCandidates"], 2)
+        self.assertEqual(result["lifecycle"]["open"], 1)
+        self.assertEqual(result["lifecycle"]["unprocessed"], 1)
+        monitor = result["reliability"]
+        self.assertEqual(monitor["version"], "HFM_V2A_PAPER_RELIABILITY_V1")
+        self.assertTrue(monitor["blockedByOpenPosition"])
+        self.assertEqual(monitor["unprocessedCandidates"], 1)
+        self.assertIn("CANDIDATES_WAITING_DURING_OPEN", monitor["flags"])
+        self.assertNotIn("UNPROCESSED_WITHOUT_OPEN", monitor["flags"])
+
     def test_reject_hacked_hash_and_mutated_strategy_source(self):
         self.seed_signal()
         target = self.root / JOURNALS["signal"]
