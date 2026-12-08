@@ -138,11 +138,13 @@ function append(file,state,base){
 }
 export function startOutcome(file,state,candidate,at=new Date()){
   if(!Number.isFinite(at.valueOf()))throw Error("M5_OUTCOME_INVALID_TIME");
-  if(!candidate||!iso(candidate.observedAtUTC))return false;
-  // Never backfill a historical candidate, even if its original entry
-  // appears in today's valid source ledger after a software update.
+  if(!candidate||!iso(candidate.observedAtUTC)||!iso(candidate.expiresAtUTC))
+    return false;
+  // Never backfill a historical or expired entry, even if its original
+  // decision remains in today's verified journal after software update.
   const delay=at.valueOf()-Date.parse(candidate.observedAtUTC);
-  if(delay<0||delay>120000)return false;
+  if(delay<0||delay>120000||at.valueOf()>Date.parse(candidate.expiresAtUTC))
+    return false;
   if(state.index.has(candidate.id))return false;
   const meta=entryMeta(candidate);
   if(!candidateValid(meta))throw Error("M5_OUTCOME_INVALID_CANDIDATE");
