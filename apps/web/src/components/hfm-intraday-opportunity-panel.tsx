@@ -4,7 +4,7 @@ import {useEffect, useMemo, useState} from "react";
 import {Activity, Clock3, ShieldAlert, Wifi, WifiOff} from "lucide-react";
 import {
   INTRADAY_OBSERVER_URL, inspectIntradayBackground,
-  type IntradayBackgroundSummary,
+  type IntradayBackgroundSummary, type M5OutcomeStatus,
 } from "@/lib/hfm-intraday-observer";
 import type {HfmMt5Snapshot} from "@/lib/hfm-mt5-bridge";
 import {
@@ -55,6 +55,14 @@ function storedCandidates(raw: string | null, day: string): IntradayCandidate[] 
     return [];
   }
 }
+const outcomes: Record<M5OutcomeStatus,string> = {
+  NOT_MONITORED:"Belum dipantau (data lama)",
+  OBSERVING:"Sedang diamati",
+  TP_OBSERVED:"Kuotasi TP teramati",
+  SL_OBSERVED:"Kuotasi SL teramati",
+  TIME_LIMIT:"Batas observasi 60 menit",
+  DATA_GAP:"Data terputus · hasil tidak pasti",
+};
 const patterns: Record<IntradayCandidate["pattern"],string> = {
   M5_PULLBACK: "Pullback EMA20 M5",
   M5_BREAKOUT: "Breakout M5",
@@ -231,6 +239,63 @@ export function HfmIntradayOpportunityPanel({
         </div>
       </details>}
     </div>}
+    {fromBackground && background.outcomes && <details
+      className="mt-3 rounded-xl border border-white/10 p-3">
+      <summary className="cursor-pointer text-xs font-semibold text-slate-100">
+        Audit prospektif pergerakan Bid/Ask setelah kandidat M5
+      </summary>
+      <p className="mt-2 text-xs leading-6 text-slate-400">
+        Bukti berasal dari sampel harga HFM kira-kira setiap 15 detik,
+        dengan batas pengamatan 60 menit dan toleransi jeda 45 detik.
+        Label TP/SL hanya berarti kuotasi tersampel menyentuh level;
+        tidak membuktikan order terjadi, urutan semua pergerakan harga,
+        atau PnL. Kandidat sebelum fitur dipasang bertanda belum dipantau.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
+        {([
+          "NOT_MONITORED","OBSERVING","TP_OBSERVED",
+          "SL_OBSERVED","TIME_LIMIT","DATA_GAP",
+        ] as M5OutcomeStatus[]).map(key=>
+          <div key={key} className="rounded-lg border border-white/10 p-2">
+            <p className="text-[11px] text-slate-400">{outcomes[key]}</p>
+            <p className="mt-1 text-lg font-semibold text-white">
+              {background.outcomes!.counts[key]}
+            </p>
+          </div>)}
+      </div>
+      {background.outcomes.results.length>0&&<div className="mt-3 overflow-x-auto">
+        <table className="min-w-[660px] w-full text-left text-xs">
+          <thead className="text-slate-400">
+            <tr><th className="p-2">Kandidat WITA</th>
+              <th className="p-2">Arah</th>
+              <th className="p-2">Hasil observasi</th>
+              <th className="p-2">Mark gross R*</th>
+              <th className="p-2">Terakhir diamati</th></tr>
+          </thead>
+          <tbody>{[...background.outcomes.results].reverse().map(x=>
+            <tr key={x.id} className="border-t border-white/10 text-slate-300">
+              <td className="p-2">{wita(x.observedAtUTC)}</td>
+              <td className="p-2">{x.side}</td>
+              <td className="p-2">{outcomes[x.status]}</td>
+              <td className="p-2">
+                {x.grossQuoteR===null?"—":x.grossQuoteR.toFixed(3)+"R"}
+              </td>
+              <td className="p-2">{x.atUTC?wita(x.atUTC):"Tidak ada rekaman"}</td>
+            </tr>)}</tbody>
+        </table>
+      </div>}
+      <p className="mt-2 text-[11px] leading-5 text-amber-100">
+        *Gross R dihitung dari referensi entry indikatif dan Bid/Ask
+        yang tersampel. Tidak memasukkan biaya, slippage, keterlambatan,
+        requote, fill broker, atau lintasan harga antara sampel.
+        Jangan gunakan sebagai win rate atau bukti profitable.
+      </p>
+    </details>}
+    {fromBackground && !background.outcomes &&
+      <p className="mt-3 text-xs text-slate-400">
+        Audit quote-side 60 menit belum aktif pada proses observer ini.
+        Memerlukan pembaruan kode dan restart launcher yang aman.
+      </p>}
     {!enabled ? <p className="mt-4 text-xs text-slate-400">
       Hubungkan bridge MT5 read-only untuk mulai memantau kandidat.
     </p> : shownCandidate && freshness ? (
