@@ -23,6 +23,7 @@ jobs:
         run: |
           python -m compileall -q tools/local_launcher
           python -m unittest discover -s tools/local_launcher -p 'test_local_launcher.py' -v
+          python -m unittest discover -s tools/local_launcher -p 'test_qc.py' -v
       - name: Verify offline fake-history strategy quality gates
         run: python -m unittest discover -s tools/mt5_bridge -p 'test_*v2*.py' -v
       - name: Verify local research dashboard integrity and MT5 bridge offline
@@ -45,6 +46,7 @@ jobs:
         run: |
           python -m compileall -q tools/local_launcher
           python -m unittest discover -s tools/local_launcher -p 'test_local_launcher.py' -v
+          python -m unittest discover -s tools/local_launcher -p 'test_qc.py' -v
 
   web-hfm-dashboard:
     runs-on: ubuntu-latest
