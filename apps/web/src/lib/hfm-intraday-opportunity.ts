@@ -74,7 +74,7 @@ function patternForSide(
   const ePrev = ema.at(-2)!;
   const body = Math.abs(latest.close - latest.open);
   const direction = bull ? latest.close > latest.open : latest.close < latest.open;
-  const rsiOK = bull ? rsi >= 49 && rsi <= 76 : rsi >= 24 && rsi <= 51;
+  const rsiOK = bull ? rsi >= 49 && rsi <= 92 : rsi >= 8 && rsi <= 51;
   if (!direction || !rsiOK || body < 0.22 * atr ||
       body > 1.9 * atr ||
       (bull ? latest.close <= eNow : latest.close >= eNow)) return null;
