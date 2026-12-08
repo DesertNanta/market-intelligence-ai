@@ -382,6 +382,9 @@ def supervisor() -> None:
                 if not request_console_ctrl_c():
                     notes.append("Ctrl+C otomatis tidak dapat dikirim. Buka jendela supervisor dan tekan Ctrl+C.")
                     raise RuntimeError("Ctrl+C konsol supervisor gagal.")
+                # Even if the Windows event does not interrupt this Python
+                # process, leave the loop rather than remaining STOPPING.
+                raise KeyboardInterrupt
             time.sleep(2)
     except KeyboardInterrupt:
         phase = "STOPPING"
@@ -451,7 +454,15 @@ def start() -> None:
         if supervisor_is_fresh(status) and status.get("phase") == "RUNNING":
             print("Launcher berjalan. Status layanan bisa dicek lewat STATUS_MARKET_INTELLIGENCE.bat")
             print("Dashboard: http://localhost:3000/workspace/gold")
-            # Browser launch only after user explicitly started launcher.
+            # Check the port briefly before opening the browser. A RUNNING
+            # supervisor is not proof the Next.js child has bound port 3000.
+            for _ in range(12):
+                if is_local_port_open(3000):
+                    break
+                time.sleep(0.4)
+            if not is_local_port_open(3000):
+                print("Website belum merespons di port 3000. Periksa STATUS / logs/web.log.")
+                return
             import webbrowser
             webbrowser.open("http://localhost:3000/workspace/gold")
             return
