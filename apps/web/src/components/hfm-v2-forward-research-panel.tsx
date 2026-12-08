@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { HfmV2OperationsPanel } from "@/components/hfm-v2-operations-panel";
 import { HfmSignalPaperLifecyclePanel } from "@/components/hfm-signal-paper-lifecycle-panel";
+import { HfmPaperLivePositionPanel } from "@/components/hfm-paper-live-position-panel";
 import {
   HFM_RESEARCH_LOCAL_URL, inspectHfmResearch,
   type HfmResearchView,
@@ -211,6 +212,7 @@ export function HfmV2ForwardResearchPanel() {
                 </p>}
             </article>
           </div>
+          <HfmPaperLivePositionPanel paper={data.paper} paperProcess={data.health}/>
           <HfmV2OperationsPanel health={data.health} stats={data.paper.analytics}/>
           <HfmSignalPaperLifecyclePanel lifecycle={data.lifecycle}/>
           <div className="rounded-xl border border-white/10 bg-white/[.025] p-4 text-xs leading-6 text-slate-400">
