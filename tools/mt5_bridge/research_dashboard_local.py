@@ -16,6 +16,7 @@ from typing import Any
 
 from research_monitor_health import build_monitor_health
 from research_paper_analytics import calculate_paper_analytics
+from research_signal_paper_lifecycle import audit_lifecycle
 
 SYMBOL = "XAUUSDc"
 FIRST_HASH = "0" * 64
@@ -157,6 +158,7 @@ def read_dashboard(root: Path) -> dict:
             captured = _utc(row["capturedAtUTC"])
             if forward_summary["lastCapturedAtUTC"] is None or captured > forward_summary["lastCapturedAtUTC"]:
                 forward_summary["lastCapturedAtUTC"] = captured
+    signal_rows: list[dict] = []
     if signal is not None:
         if (signal.get("journalName") != JOURNALS["signal"]
                 or signal.get("strategySHA256") != source.get("sourceFilesSHA256")
@@ -168,6 +170,7 @@ def read_dashboard(root: Path) -> dict:
         signal_summary["startedAtUTC"] = _utc(signal["startedAtUTC"])
         last_close = None
         for row in _records(root, "signal"):
+            signal_rows.append(row)
             if row.get("tradeReady") is not False:
                 raise ValueError("Keputusan sinyal bukan mode penelitian.")
             direction = row.get("direction")
@@ -188,6 +191,7 @@ def read_dashboard(root: Path) -> dict:
                 "candleClosedAtUTC": at_close, "observedAtUTC": observed,
             }
     closed_trades: list[dict] = []
+    paper_rows: list[dict] = []
     if paper is not None:
         if (paper.get("ledgerName") != JOURNALS["paper"]
                 or paper.get("strategySHA256") != source.get("sourceFilesSHA256")
@@ -203,6 +207,7 @@ def read_dashboard(root: Path) -> dict:
         seen: set[str] = set()
         last_time = None
         for row in _records(root, "paper"):
+            paper_rows.append(row)
             if row.get("tradeReady") is not False or row.get("brokerOrderSent") is not False:
                 raise ValueError("Paper event tidak aman.")
             at = _utc(row["atUTC"])
@@ -261,6 +266,13 @@ def read_dashboard(root: Path) -> dict:
         paper_summary["openPosition"] = active
 
     paper_summary["analytics"] = calculate_paper_analytics(closed_trades)
+    # Cross-journal lineage is derived only from already hash-validated rows.
+    # No raw hash, account ID, or journal row is returned in the projection.
+    lifecycle = audit_lifecycle(signal_rows, paper_rows, paper_summary["startedAtUTC"])
+    if (lifecycle["open"] != paper_summary["opens"] - paper_summary["closes"]
+            or lifecycle["closed"] != paper_summary["closes"]
+            or lifecycle["skipped"] != paper_summary["skipped"]):
+        raise ValueError("Jumlah lifecycle tidak cocok dengan paper ledger.")
     # Process evidence is best-effort, separate from immutable trade research.
     # It never authorizes a signal/order and never reports OS command lines.
     health = build_monitor_health(root, forward_summary, signal_summary, paper_summary)
@@ -270,7 +282,7 @@ def read_dashboard(root: Path) -> dict:
         "broker": "HFM", "symbol": SYMBOL, "tradeReady": False,
         "generatedAtUTC": datetime.now(timezone.utc).isoformat(),
         "forward": forward_summary, "signal": signal_summary, "paper": paper_summary,
-        "health": health,
+        "health": health, "lifecycle": lifecycle,
         "warnings": [
             "Data hanya dari file lokal; status monitor aktif tidak dapat dibuktikan dari file.",
             "BUY/SELL adalah hasil penelitian, bukan rekomendasi eksekusi.",
