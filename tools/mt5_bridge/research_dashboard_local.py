@@ -18,6 +18,7 @@ from research_monitor_health import build_monitor_health
 from research_paper_analytics import calculate_paper_analytics
 from research_signal_paper_lifecycle import audit_lifecycle
 from research_paper_reliability import paper_reliability
+from research_paper_exit_audit import audit_paper_exit
 
 SYMBOL = "XAUUSDc"
 FIRST_HASH = "0" * 64
@@ -282,6 +283,9 @@ def read_dashboard(root: Path) -> dict:
         paper_summary["openPosition"] = active
 
     paper_summary["analytics"] = calculate_paper_analytics(closed_trades)
+    exit_audit = audit_paper_exit(paper_rows)
+    if exit_audit["closedPositions"] != paper_summary["closes"]:
+        raise ValueError("Jumlah audit keluar tidak sesuai paper ledger.")
     # Cross-journal lineage is derived only from already hash-validated rows.
     # No raw hash, account ID, or journal row is returned in the projection.
     lifecycle = audit_lifecycle(signal_rows, paper_rows, paper_summary["startedAtUTC"])
@@ -312,6 +316,7 @@ def read_dashboard(root: Path) -> dict:
         "generatedAtUTC": datetime.now(timezone.utc).isoformat(),
         "forward": forward_summary, "signal": signal_summary, "paper": paper_summary,
         "health": health, "lifecycle": lifecycle, "reliability": reliability,
+        "exitAudit": exit_audit,
         "warnings": [
             "Data hanya dari file lokal; status monitor aktif tidak dapat dibuktikan dari file.",
             "BUY/SELL adalah hasil penelitian, bukan rekomendasi eksekusi.",
