@@ -108,11 +108,11 @@ export function HfmPaperLivePositionPanel({
   const observed = monitor.status === "OBSERVED";
   const sideText = position?.side ?? "NONE";
   return <section className="rounded-xl border border-white/10 p-4 md:p-5"
-    aria-label="Phase 4.2 live HFM hypothetical paper position monitor">
+    aria-label="Pemantauan posisi simulasi paper HFM">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-cyan-200">
-          <Activity size={15}/> Phase 4.2 · Paper Position Monitor
+          <Activity size={15}/> Pemantauan Posisi Simulasi
         </p>
         <h3 className="mt-2 text-lg font-bold text-white">
           XAUUSDc · {position ? sideText + " PAPER OPEN" : "Tidak ada posisi paper terbuka"}
@@ -194,7 +194,7 @@ export function HfmPaperLivePositionPanel({
           </p>
           <p className="mt-1 text-xs text-slate-400">
             {monitor.timeoutAtUTC ? wita(monitor.timeoutAtUTC) :
-              "Perlu bridge Phase 4.2 untuk membaca deadline asli dari jurnal."}
+              "Deadline tidak tersedia pada jurnal lokal."}
           </p>
         </div>
         <p className="max-w-sm text-xs leading-5 text-slate-400">
