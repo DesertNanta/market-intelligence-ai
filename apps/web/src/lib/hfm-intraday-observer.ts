@@ -49,9 +49,9 @@ function validateCandidate(raw:unknown):IntradayCandidate|null{
   const entry=raw.indicativeEntry as number;
   const stop=raw.stopLoss as number;
   const tp=raw.takeProfit as number;
-  if(entry<=0||stop<=0||tp<=0||raw.riskPrice as number<=0||
+  if(entry<=0||stop<=0||tp<=0||(raw.riskPrice as number) <= 0||
      (raw.riskRewardGross as number)<1.5||
-     (side==="BUY"?! (stop<entry&&entry<tp):!(tp<entry&&entry<stop))||
+     (side==="BUY" ? !(stop<entry&&entry<tp) : !(tp<entry&&entry<stop))||
      Date.parse(raw.expiresAtUTC)<Date.parse(raw.observedAtUTC)||
      Date.parse(raw.expiresAtUTC)-Date.parse(raw.confirmedM5AtUTC)>121000)
     return null;
