@@ -50,6 +50,25 @@ export type HfmPaperLifecycle = {
   }>;
 };
 
+export type HfmPaperReliability = {
+  version: "HFM_V2A_PAPER_RELIABILITY_V1";
+  mode: "READ_ONLY_JOURNAL_AND_PROCESS_EVIDENCE";
+  status: "OBSERVING" | "ATTENTION" | "UNVERIFIED" | "UNINITIALIZED";
+  paperProcessStatus: HfmProcessHealth["status"];
+  openPositionPresent: boolean;
+  openDeadlineAtUTC: string | null;
+  openDeadlineOverdueSeconds: number | null;
+  unprocessedCandidates: number;
+  oldestUnprocessedAtUTC: string | null;
+  oldestUnprocessedAgeSeconds: number | null;
+  blockedByOpenPosition: boolean;
+  flags: Array<
+    "PAPER_PROCESS_NOT_OBSERVED" | "PAPER_PROCESS_UNVERIFIED" |
+    "OPEN_PAST_DEADLINE" | "CANDIDATES_WAITING_DURING_OPEN" |
+    "UNPROCESSED_WITHOUT_OPEN" | "NEW_CANDIDATES_PENDING"
+  >;
+};
+
 export type HfmResearchView = {
   generatedAtUTC: string;
   forward: {
@@ -80,6 +99,7 @@ export type HfmResearchView = {
   };
   health?: HfmResearchHealth;
   lifecycle?: HfmPaperLifecycle;
+  reliability?: HfmPaperReliability;
 };
 
 function record(v: unknown): Record<string, unknown> | null {
@@ -253,6 +273,56 @@ function parseLifecycle(raw: unknown): HfmPaperLifecycle | null {
   };
 }
 
+const paperReliabilityStatuses = [
+  "OBSERVING", "ATTENTION", "UNVERIFIED", "UNINITIALIZED",
+];
+const paperReliabilityFlags = [
+  "PAPER_PROCESS_NOT_OBSERVED", "PAPER_PROCESS_UNVERIFIED",
+  "OPEN_PAST_DEADLINE", "CANDIDATES_WAITING_DURING_OPEN",
+  "UNPROCESSED_WITHOUT_OPEN", "NEW_CANDIDATES_PENDING",
+];
+function parseReliability(raw: unknown): HfmPaperReliability | null {
+  const r = record(raw);
+  if (!r || r.version !== "HFM_V2A_PAPER_RELIABILITY_V1" ||
+      r.mode !== "READ_ONLY_JOURNAL_AND_PROCESS_EVIDENCE" ||
+      !paperReliabilityStatuses.includes(String(r.status)) ||
+      !healthStates.includes(String(r.paperProcessStatus)) ||
+      typeof r.openPositionPresent !== "boolean" ||
+      !maybeTime(r.openDeadlineAtUTC) ||
+      !(r.openDeadlineOverdueSeconds === null || count(r.openDeadlineOverdueSeconds)) ||
+      !count(r.unprocessedCandidates) ||
+      !maybeTime(r.oldestUnprocessedAtUTC) ||
+      !(r.oldestUnprocessedAgeSeconds === null || count(r.oldestUnprocessedAgeSeconds)) ||
+      typeof r.blockedByOpenPosition !== "boolean" ||
+      !Array.isArray(r.flags) || r.flags.length > 6 ||
+      !r.flags.every(f => paperReliabilityFlags.includes(String(f))) ||
+      new Set(r.flags).size !== r.flags.length ||
+      (r.unprocessedCandidates === 0) !== (r.oldestUnprocessedAtUTC === null) ||
+      (r.unprocessedCandidates === 0) !== (r.oldestUnprocessedAgeSeconds === null) ||
+      r.blockedByOpenPosition !== (r.openPositionPresent && r.unprocessedCandidates > 0) ||
+      (r.openDeadlineAtUTC === null && r.openDeadlineOverdueSeconds !== null) ||
+      (!r.openPositionPresent &&
+        (r.openDeadlineAtUTC !== null || r.openDeadlineOverdueSeconds !== null)) ||
+      r.flags.includes("OPEN_PAST_DEADLINE") !==
+        (r.openDeadlineOverdueSeconds !== null) ||
+      r.flags.includes("CANDIDATES_WAITING_DURING_OPEN") !==
+        r.blockedByOpenPosition) return null;
+  return {
+    version: "HFM_V2A_PAPER_RELIABILITY_V1",
+    mode: "READ_ONLY_JOURNAL_AND_PROCESS_EVIDENCE",
+    status: r.status as HfmPaperReliability["status"],
+    paperProcessStatus: r.paperProcessStatus as HfmProcessHealth["status"],
+    openPositionPresent: r.openPositionPresent,
+    openDeadlineAtUTC: r.openDeadlineAtUTC,
+    openDeadlineOverdueSeconds: r.openDeadlineOverdueSeconds,
+    unprocessedCandidates: r.unprocessedCandidates,
+    oldestUnprocessedAtUTC: r.oldestUnprocessedAtUTC,
+    oldestUnprocessedAgeSeconds: r.oldestUnprocessedAgeSeconds,
+    blockedByOpenPosition: r.blockedByOpenPosition,
+    flags: r.flags as HfmPaperReliability["flags"],
+  };
+}
+
 export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
   const root = record(raw);
   if (!root || root.version !== "HFM_V2_LOCAL_RESEARCH_DASHBOARD_V1" ||
@@ -310,6 +380,14 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
       lifecycle.open !== p.opens - p.closes ||
       lifecycle.closed !== p.closes || lifecycle.skipped !== p.skipped ||
       lifecycle.paperInitialized !== p.initialized)) return null;
+  const reliability = root.reliability === undefined ? undefined : parseReliability(root.reliability);
+  if (root.reliability !== undefined &&
+      (!reliability || !lifecycle || !health ||
+        reliability.openPositionPresent !== (p.openPosition !== null) ||
+        reliability.unprocessedCandidates !== lifecycle.unprocessed ||
+        reliability.paperProcessStatus !== health.paper.status ||
+        reliability.openDeadlineAtUTC !== (pos?.timeoutAtUTC ?? null) ||
+        (reliability.status === "UNINITIALIZED") !== (p.initialized === false))) return null;
   return {
     generatedAtUTC: root.generatedAtUTC,
     forward: {
@@ -331,5 +409,6 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
     },
     health: health ?? undefined,
     lifecycle: lifecycle ?? undefined,
+    reliability: reliability ?? undefined,
   };
 }
