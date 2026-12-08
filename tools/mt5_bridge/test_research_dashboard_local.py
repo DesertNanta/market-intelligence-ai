@@ -101,6 +101,8 @@ class ResearchDashboardTests(unittest.TestCase):
             "signalHash": candidate["hash"],
             "side": "BUY", "atUTC": "2026-12-07T14:45:12+00:00",
             "entryReference": 3501.3, "stop": 3483.8, "target": 3536.3,
+            "initialRiskPrice": 17.5,
+            "timeoutAtUTC": "2026-12-07T22:45:00+00:00",
         })
         (self.root / JOURNALS["paper"]).write_text(json.dumps(row) + "\n")
         return row
@@ -124,6 +126,9 @@ class ResearchDashboardTests(unittest.TestCase):
         self.assertEqual(result["paper"]["opens"], 1)
         self.assertEqual(result["paper"]["openPosition"]["side"], "BUY")
         self.assertEqual(result["paper"]["openPosition"]["stop"], 3483.8)
+        self.assertEqual(result["paper"]["openPosition"]["initialRiskPrice"], 17.5)
+        self.assertEqual(result["paper"]["openPosition"]["timeoutAtUTC"],
+                         "2026-12-07T22:45:00+00:00")
         self.assertEqual(result["lifecycle"]["open"], 1)
         self.assertEqual(result["lifecycle"]["recent"][0]["state"], "OPEN")
         self.assertAlmostEqual(result["lifecycle"]["recent"][0]["latencySeconds"], 2.069, places=3)
@@ -171,6 +176,22 @@ class ResearchDashboardTests(unittest.TestCase):
         self.assertEqual(analytics["recentClosed"][0]["side"], "BUY")
         self.assertEqual(result["lifecycle"]["closed"], 1)
         self.assertEqual(result["lifecycle"]["recent"][0]["state"], "CLOSED")
+
+    def test_reject_paper_open_risk_or_deadline_tampering_even_when_rehashed(self):
+        sha = self.seed_signal(candidate=True)
+        self.seed_paper(sha)
+        path = self.root / JOURNALS["paper"]
+        original = json.loads(path.read_text())
+        invalid = [
+            {**original, "initialRiskPrice": 99.99},
+            {**original, "timeoutAtUTC": "2026-12-07T14:40:00+00:00"},
+        ]
+        for item in invalid:
+            bare = dict(item)
+            bare.pop("hash")
+            path.write_text(json.dumps(hashed(bare)) + "\\n")
+            with self.assertRaisesRegex(ValueError, "tidak cocok|sebelum OPEN"):
+                read_dashboard(self.root)
 
     def test_orphan_journal_without_manifest_fails_closed(self):
         (self.root / MANIFESTS["forward"]).unlink()
