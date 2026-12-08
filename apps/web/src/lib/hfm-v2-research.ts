@@ -69,6 +69,26 @@ export type HfmPaperReliability = {
   >;
 };
 
+export type HfmPaperExitAudit = {
+  version: "HFM_V2A_PAPER_EXIT_AUDIT_V1";
+  mode: "LOCAL_HASH_CHAINED_PAPER_EVENTS_READ_ONLY";
+  closedPositions: number;
+  arithmeticVerifiedCloses: number;
+  insufficientEvidenceCloses: number;
+  reasonCounts: Record<"SAMPLED_STOP_TOUCH" | "SAMPLED_TARGET_TOUCH" |
+    "MAX_32_M15_ELAPSED", number>;
+  recent: Array<{
+    side: "BUY" | "SELL";
+    openedAtUTC: string; closedAtUTC: string; holdingSeconds: number;
+    entryReference: number; initialRiskPrice: number;
+    stop: number; target: number;
+    exitQuoteObserved: number | null; exitPriceAssumed: number | null;
+    reason: "SAMPLED_STOP_TOUCH" | "SAMPLED_TARGET_TOUCH" | "MAX_32_M15_ELAPSED";
+    grossRBeforeFeesSwaps: number;
+    arithmeticVerified: boolean;
+  }>;
+};
+
 export type HfmResearchView = {
   generatedAtUTC: string;
   forward: {
@@ -100,6 +120,7 @@ export type HfmResearchView = {
   health?: HfmResearchHealth;
   lifecycle?: HfmPaperLifecycle;
   reliability?: HfmPaperReliability;
+  exitAudit?: HfmPaperExitAudit;
 };
 
 function record(v: unknown): Record<string, unknown> | null {
@@ -323,6 +344,92 @@ function parseReliability(raw: unknown): HfmPaperReliability | null {
   };
 }
 
+const exitReasons = [
+  "SAMPLED_STOP_TOUCH", "SAMPLED_TARGET_TOUCH", "MAX_32_M15_ELAPSED",
+] as const;
+function parsePaperExitAudit(raw: unknown): HfmPaperExitAudit | null {
+  const a = record(raw);
+  const rc = record(a?.reasonCounts);
+  if (!a || a.version !== "HFM_V2A_PAPER_EXIT_AUDIT_V1" ||
+      a.mode !== "LOCAL_HASH_CHAINED_PAPER_EVENTS_READ_ONLY" ||
+      !count(a.closedPositions) || !count(a.arithmeticVerifiedCloses) ||
+      !count(a.insufficientEvidenceCloses) ||
+      a.closedPositions !== a.arithmeticVerifiedCloses + a.insufficientEvidenceCloses ||
+      !rc || Object.keys(rc).sort().join(",") !== [...exitReasons].sort().join(",") ||
+      !exitReasons.every(reason => count(rc[reason])) ||
+      exitReasons.reduce((sum, reason) => sum + (rc[reason] as number), 0) !== a.closedPositions ||
+      !Array.isArray(a.recent) || a.recent.length > 15 ||
+      a.recent.length > a.closedPositions ||
+      (a.closedPositions === 0 && a.recent.length !== 0)) return null;
+  const recent: HfmPaperExitAudit["recent"] = [];
+  let lastClosed = 0;
+  for (const rawRow of a.recent) {
+    const row = record(rawRow);
+    if (!row || !side(row.side) ||
+        !validTime(row.openedAtUTC) || !validTime(row.closedAtUTC) ||
+        !finite(row.holdingSeconds) || row.holdingSeconds <= 0 ||
+        Date.parse(row.closedAtUTC) <= Date.parse(row.openedAtUTC) ||
+        Math.abs((Date.parse(row.closedAtUTC) - Date.parse(row.openedAtUTC)) / 1000
+          - row.holdingSeconds) > 0.01 ||
+        Date.parse(row.closedAtUTC) < lastClosed ||
+        !finite(row.entryReference) || !finite(row.initialRiskPrice) ||
+        !finite(row.stop) || !finite(row.target) ||
+        row.initialRiskPrice <= 0 ||
+        !(row.side === "BUY"
+          ? row.stop > 0 && row.stop < row.entryReference && row.entryReference < row.target
+          : row.target > 0 && row.target < row.entryReference && row.entryReference < row.stop) ||
+        Math.abs(Math.abs(row.entryReference - row.stop) - row.initialRiskPrice) > 0.00001 ||
+        !(row.exitQuoteObserved === null ||
+          (finite(row.exitQuoteObserved) && row.exitQuoteObserved > 0)) ||
+        !(row.exitPriceAssumed === null ||
+          (finite(row.exitPriceAssumed) && row.exitPriceAssumed > 0)) ||
+        (row.exitQuoteObserved === null) !== (row.exitPriceAssumed === null) ||
+        !exitReasons.includes(row.reason as typeof exitReasons[number]) ||
+        !finite(row.grossRBeforeFeesSwaps) ||
+        typeof row.arithmeticVerified !== "boolean" ||
+        (row.arithmeticVerified && row.exitQuoteObserved === null)) return null;
+    if (row.exitPriceAssumed !== null && row.exitQuoteObserved !== null) {
+      const expected = (row.side === "BUY"
+        ? row.exitPriceAssumed - row.entryReference
+        : row.entryReference - row.exitPriceAssumed) / row.initialRiskPrice;
+      if (Math.abs(expected - row.grossRBeforeFeesSwaps) > 1.1e-6 ||
+          (row.side === "BUY" && row.exitPriceAssumed > row.exitQuoteObserved + 1e-8) ||
+          (row.side === "SELL" && row.exitPriceAssumed < row.exitQuoteObserved - 1e-8) ||
+          (row.reason === "SAMPLED_STOP_TOUCH" &&
+            !(row.side === "BUY"
+              ? row.exitQuoteObserved <= row.stop : row.exitQuoteObserved >= row.stop)) ||
+          (row.reason === "SAMPLED_TARGET_TOUCH" &&
+            !(row.side === "BUY"
+              ? row.exitQuoteObserved >= row.target : row.exitQuoteObserved <= row.target))) return null;
+    }
+    lastClosed = Date.parse(row.closedAtUTC);
+    recent.push({
+      side: row.side, openedAtUTC: row.openedAtUTC,
+      closedAtUTC: row.closedAtUTC, holdingSeconds: row.holdingSeconds,
+      entryReference: row.entryReference, initialRiskPrice: row.initialRiskPrice,
+      stop: row.stop, target: row.target,
+      exitQuoteObserved: row.exitQuoteObserved,
+      exitPriceAssumed: row.exitPriceAssumed,
+      reason: row.reason as HfmPaperExitAudit["recent"][number]["reason"],
+      grossRBeforeFeesSwaps: row.grossRBeforeFeesSwaps,
+      arithmeticVerified: row.arithmeticVerified,
+    });
+  }
+  return {
+    version: "HFM_V2A_PAPER_EXIT_AUDIT_V1",
+    mode: "LOCAL_HASH_CHAINED_PAPER_EVENTS_READ_ONLY",
+    closedPositions: a.closedPositions,
+    arithmeticVerifiedCloses: a.arithmeticVerifiedCloses,
+    insufficientEvidenceCloses: a.insufficientEvidenceCloses,
+    reasonCounts: {
+      SAMPLED_STOP_TOUCH: rc.SAMPLED_STOP_TOUCH as number,
+      SAMPLED_TARGET_TOUCH: rc.SAMPLED_TARGET_TOUCH as number,
+      MAX_32_M15_ELAPSED: rc.MAX_32_M15_ELAPSED as number,
+    },
+    recent,
+  };
+}
+
 export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
   const root = record(raw);
   if (!root || root.version !== "HFM_V2_LOCAL_RESEARCH_DASHBOARD_V1" ||
@@ -388,6 +495,12 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
         reliability.paperProcessStatus !== health.paper.status ||
         reliability.openDeadlineAtUTC !== (pos?.timeoutAtUTC ?? null) ||
         (reliability.status === "UNINITIALIZED") !== (p.initialized === false))) return null;
+  const exitAudit = root.exitAudit === undefined ? undefined : parsePaperExitAudit(root.exitAudit);
+  if (root.exitAudit !== undefined &&
+      (!exitAudit || exitAudit.closedPositions !== p.closes ||
+       (paperStats !== undefined && exitAudit.closedPositions !== paperStats.closedPositions) ||
+       (exitAudit.recent.length > 0 && e?.event === "CLOSE" &&
+        exitAudit.recent.at(-1)?.closedAtUTC !== e.atUTC))) return null;
   return {
     generatedAtUTC: root.generatedAtUTC,
     forward: {
@@ -410,5 +523,6 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
     health: health ?? undefined,
     lifecycle: lifecycle ?? undefined,
     reliability: reliability ?? undefined,
+    exitAudit: exitAudit ?? undefined,
   };
 }
