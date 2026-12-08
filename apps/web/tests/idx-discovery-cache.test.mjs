@@ -89,3 +89,19 @@ test("calendar age, ahead-of-now timestamps and oversized records invalidate cac
   assert.throws(()=>signIdxDiscoveryCache(huge,uidA,secret),/bounded/);
   assert.equal(verifyIdxDiscoveryCache(null,uidA,secret,now),null);
 });
+
+
+test("signed cache still rejects impossible funnel totals and malformed entry/stop levels",()=>{
+  for(const change of [
+    x=>{x.funnel.shortlisted=3;},
+    x=>{x.funnel.fundamentalsPassed=3;},
+    x=>{x.funnel.historyAnalyzed=0;},
+    x=>{x.funnel.finalEligible=0;},
+    x=>{x.topBuys[0].summary.entry=1200;x.candidates[0].summary.entry=1200;},
+    x=>{x.topBuys[0].summary.stopLoss=1050;x.candidates[0].summary.stopLoss=1050;},
+  ]){
+    const x=report();change(x);
+    const signed=signIdxDiscoveryCache(x,uidA,secret);
+    assert.equal(verifyIdxDiscoveryCache(signed,uidA,secret,now),null);
+  }
+});
