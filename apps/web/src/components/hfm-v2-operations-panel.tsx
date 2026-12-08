@@ -89,7 +89,7 @@ export function HfmV2OperationsPanel({
   return <div className="space-y-4">
     <section className="rounded-xl border border-white/10 p-4 md:p-5">
       <h3 className="flex items-center gap-2 text-sm font-bold text-white">
-        <ServerCog size={17} className="text-cyan-200"/> Phase 3 · Monitor Health
+        <ServerCog size={17} className="text-cyan-200"/> Kondisi Proses Lokal
       </h3>
       <p className="mt-2 text-xs leading-6 text-slate-400">
         Bridge: {health ? "merespons permintaan lokal" : "perlu pembaruan bridge untuk pemeriksaan proses"}.
@@ -102,7 +102,7 @@ export function HfmV2OperationsPanel({
         <HealthCard title="Forward Signal Monitor" data={health.signal}/>
         <HealthCard title="Paper Trading Engine" data={health.paper}/>
       </div> : <p className="mt-3 text-xs text-amber-200">
-        Informasi proses belum tersedia. Perbarui bridge Python ke versi Phase 3.
+        Informasi proses belum tersedia. Periksa versi modul pembaca bridge.
       </p>}
       {health && <p className="mt-3 text-xs text-slate-500">
         Pemeriksaan lokal berbasis nama proses dan keberadaan lock. Status
@@ -113,10 +113,10 @@ export function HfmV2OperationsPanel({
     <section className="rounded-xl border border-white/10 p-4 md:p-5">
       <h3 className="flex items-center gap-2 text-sm font-bold text-white">
         <ChartNoAxesCombined size={17} className="text-cyan-200"/>
-        Phase 3 · Paper Trading Analytics
+        Statistik Simulasi
       </h3>
       {!stats ? <p className="mt-3 text-xs text-slate-400">
-        Statistik belum tersedia pada bridge ini. Perbarui file backend Phase 3.
+        Statistik belum tersedia pada bridge ini. Periksa versi modul pembaca bridge.
       </p> : <>
         <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
           {[
