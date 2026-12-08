@@ -17,6 +17,7 @@ from typing import Any
 from research_monitor_health import build_monitor_health
 from research_paper_analytics import calculate_paper_analytics
 from research_signal_paper_lifecycle import audit_lifecycle
+from research_paper_reliability import paper_reliability
 
 SYMBOL = "XAUUSDc"
 FIRST_HASH = "0" * 64
@@ -291,13 +292,26 @@ def read_dashboard(root: Path) -> dict:
     # Process evidence is best-effort, separate from immutable trade research.
     # It never authorizes a signal/order and never reports OS command lines.
     health = build_monitor_health(root, forward_summary, signal_summary, paper_summary)
+    # Candidates waiting while one paper trade is OPEN are NOT implicitly
+    # malfunctioning. Check the complete validated cohort, not recent[-15].
+    consumed_hashes = {r["signalHash"] for r in paper_rows
+                       if r["event"] in ("OPEN", "SKIP")}
+    pending_times = [
+        row["observedAtUTC"] for row in signal_rows
+        if paper_summary["startedAtUTC"] is not None
+        and row["direction"] in ("BUY", "SELL")
+        and _utc(row["observedAtUTC"]) >= paper_summary["startedAtUTC"]
+        and row["hash"] not in consumed_hashes
+    ]
+    reliability = paper_reliability(
+        paper_summary, lifecycle, health["paper"], pending_times)
     return {
         "version": "HFM_V2_LOCAL_RESEARCH_DASHBOARD_V1",
         "source": "LOCAL_HFM_JSONL_ONLY",
         "broker": "HFM", "symbol": SYMBOL, "tradeReady": False,
         "generatedAtUTC": datetime.now(timezone.utc).isoformat(),
         "forward": forward_summary, "signal": signal_summary, "paper": paper_summary,
-        "health": health, "lifecycle": lifecycle,
+        "health": health, "lifecycle": lifecycle, "reliability": reliability,
         "warnings": [
             "Data hanya dari file lokal; status monitor aktif tidak dapat dibuktikan dari file.",
             "BUY/SELL adalah hasil penelitian, bukan rekomendasi eksekusi.",
