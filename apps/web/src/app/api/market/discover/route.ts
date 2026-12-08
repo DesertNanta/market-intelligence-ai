@@ -8,13 +8,15 @@ import {
 import {
   rankIdxCandidate,selectIdxBuyCandidates,type RankedIdxCandidate,
 } from "@/lib/idx-market-recommendations";
+import {signIdxDiscoveryCache,verifyIdxDiscoveryCache} from "@/lib/idx-discovery-cache";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"} as const;
 const json=(x:unknown,status=200)=>NextResponse.json(x,{status,headers});
-const cacheKey="idx_auto_recommendations_v2_fundamentals";
-const cacheTtlMs=30*60_000;
+// app_settings is user-writable: only accept HMAC-signed SERVER-produced
+// snapshots, bound to the authenticated user and current private EODHD key.
+const cacheKey="idx_auto_recommendations_v3_signed";
 type CandidateError={symbol:string;code:string;message:string};
 export type AutomaticIdxDiscoveryResponse={
   version:"IDX_AUTODISCOVERY_V2";
@@ -29,21 +31,15 @@ export type AutomaticIdxDiscoveryResponse={
   testedCount:number;
   candidates:RankedIdxCandidate[];
   topBuys:RankedIdxCandidate[];
+  funnel:{
+    universeSelected:number;historyAnalyzed:number;
+    technicalEligible:number;fundamentalsPassed:number;
+    fundamentalsUnavailable:number;finalEligible:number;
+    shortlisted:number;
+  };
   errors:CandidateError[];
   notes:string[];
 };
-function parseCached(value:unknown,now:number):AutomaticIdxDiscoveryResponse|null{
-  if(!value||typeof value!=="object"||Array.isArray(value))return null;
-  const v=value as Partial<AutomaticIdxDiscoveryResponse>;
-  const timestamp=typeof v.generatedAt==="string"?Date.parse(v.generatedAt):NaN;
-  if(v.version!=="IDX_AUTODISCOVERY_V2"||!Number.isFinite(timestamp)
-    ||timestamp>now||now-timestamp>=cacheTtlMs
-    ||!Array.isArray(v.candidates)||!Array.isArray(v.topBuys)
-    ||v.candidates.length>8||v.topBuys.length>5||!Array.isArray(v.errors)
-    ||v.errors.length>8||!Array.isArray(v.notes))return null;
-  return v as AutomaticIdxDiscoveryResponse;
-}
-
 export async function GET(){
   let client:Awaited<ReturnType<typeof createClient>>;
   let uid:string;
@@ -63,7 +59,8 @@ export async function GET(){
       .select("setting_value")
       .eq("user_id",uid).eq("setting_key",cacheKey).maybeSingle();
     if(readError)throw Error("Supabase tidak dapat membaca cache rekomendasi.");
-    const previous=parseCached(cached?.setting_value,Date.now());
+    const previous=verifyIdxDiscoveryCache(cached?.setting_value,uid,
+      process.env.EODHD_API_TOKEN,Date.now());
     if(previous)return json({ok:true,cached:true,data:previous});
 
     const universe=await discoverIdxUniverse();
@@ -92,6 +89,7 @@ export async function GET(){
       }
       if(errors.some(e=>e.code==="PROVIDER_QUOTA"))break;
     }
+    const technicalEligibleCount=rows.filter(row=>row.eligibleBuy).length;
     let fundamentalRequests=0;
     // A price/volume BUY candidate is NOT published as fundamental-qualified
     // before real, positive financial statements have been checked.
@@ -99,7 +97,7 @@ export async function GET(){
       try{
         fundamentalRequests++;
         const financials=await fetchIdxFundamentals(item.symbol);
-        item.fundamentals=evaluateIdxFundamentals(financials,now);
+        item.fundamentals=evaluateIdxFundamentals(financials,now,item.symbol);
       }catch(error){
         const description=error instanceof MarketDataError
           ?error.message:"Fundamental dari vendor tidak dapat diverifikasi.";
@@ -133,6 +131,14 @@ export async function GET(){
       candidateUniverseCount:universe.candidateUniverseCount,
       testedCount:rows.length,
       candidates:rows,topBuys,errors,
+      funnel:{
+        universeSelected:selected.length,historyAnalyzed:rows.length,
+        technicalEligible:technicalEligibleCount,
+        fundamentalsPassed:rows.filter(row=>row.fundamentals?.status==="PASS").length,
+        fundamentalsUnavailable:rows.filter(row=>row.fundamentals?.status==="UNAVAILABLE").length,
+        finalEligible:rows.filter(row=>row.eligibleBuy).length,
+        shortlisted:topBuys.length,
+      },
       notes:[
         "Kandidat BUY adalah hasil prioritas teknikal EOD bersyarat, BUKAN instruksi langsung membeli atau probabilitas keuntungan.",
         "Skor 0–100 adalah heuristik pemeringkatan lokal dari EMA/RSI/volume/liquiditas dan tidak dilatih dengan hasil transaksi.",
@@ -141,13 +147,14 @@ export async function GET(){
         "Pencarian awal mengambil maksimal 8 saham dan menampilkan sampai 5 kandidat. Ini bukan pemeriksaan seluruh saham BEI.",
         "Chart pihak ketiga memiliki sumber dan latensi terpisah dari EODHD; harga dapat berbeda.",
         "Jika tidak ada saham yang memenuhi semua syarat, daftar kosong adalah hasil yang benar (WAIT pasar sampel).",
-        "Hasil per akun disimpan dalam cache 30 menit untuk mengendalikan kuota EODHD, bukan live feed.",
+        "Cache per akun dibatasi 30 menit dan ditandatangani server agar isi setting yang diubah lewat browser tidak menyamar sebagai Fundamental PASS.",
       ],
     };
-    // Cache only verified analytical research, never API credentials, and
-    // never elevate Supabase permissions beyond the user's RLS scope.
+    // User-writable app_settings cannot be a trusted source of BUY results.
+    // Sign with server-only token; token itself is never persisted or returned.
+    const signed=signIdxDiscoveryCache(response,uid,process.env.EODHD_API_TOKEN??"");
     const {error:writeError}=await client.from("app_settings").upsert({
-      user_id:uid,setting_key:cacheKey,setting_value:response,
+      user_id:uid,setting_key:cacheKey,setting_value:signed,
     },{onConflict:"user_id,setting_key"});
     if(writeError){
       // Still show a genuine result, but explicitly report that cache failed.
