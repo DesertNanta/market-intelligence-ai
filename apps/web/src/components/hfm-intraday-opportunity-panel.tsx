@@ -77,21 +77,28 @@ export function HfmIntradayOpportunityPanel({
     let initial: IntradayCandidate[] = [];
     try { initial = storedCandidates(localStorage.getItem(DAY_PREFIX + day), day); }
     catch {/* Private browser mode: history remains in memory. */}
-    setHistory(initial);
-    setHydratedDay(day);
+    // Subscribe-style scheduled update avoids an extra synchronous render
+    // inside a React effect. The same candidates are never invented.
+    const timer = window.setTimeout(() => {
+      setHistory(initial);
+      setHydratedDay(day);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [day, enabled]);
   useEffect(() => {
     if (!enabled || !day || day !== hydratedDay || !candidate ||
         dayWita(new Date(candidate.observedAtUTC)) !== day) return;
-    setHistory(previous => {
-      if (previous.some(row => row.id === candidate.id)) return previous;
-      // Each confirmed M5 bar is recorded once, never manufactured retroactively.
-      const next = [...previous, candidate].slice(-60);
-      try { localStorage.setItem(DAY_PREFIX + day, JSON.stringify(next)); }
-      catch {/* no persistent storage; browser display remains usable */}
-      return next;
-    });
+    const timer = window.setTimeout(() => {
+      setHistory(previous => previous.some(row => row.id === candidate.id)
+        ? previous : [...previous, candidate].slice(-60));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [key, candidate, day, enabled, hydratedDay]);
+  useEffect(() => {
+    if (!enabled || !day || day !== hydratedDay) return;
+    try { localStorage.setItem(DAY_PREFIX + day, JSON.stringify(history)); }
+    catch {/* private browsing: session display remains usable */}
+  }, [history, day, enabled, hydratedDay]);
   const visibleHistory = hydratedDay === day ? history : [];
   const freshness = candidate && nowMs <= Date.parse(candidate.expiresAtUTC);
   return <section className="rounded-xl border border-white/10 p-4 md:p-5"
