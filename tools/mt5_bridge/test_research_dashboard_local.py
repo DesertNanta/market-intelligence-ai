@@ -32,7 +32,7 @@ class ResearchDashboardTests(unittest.TestCase):
                        for n in self.locked}
         self.freeze = "2026-12-04T12:09:19.767837+00:00"
         self.begin = "2026-12-07T14:00:40.445251+00:00"
-        self.paper_start = "2026-12-07T15:00:00+00:00"
+        self.paper_start = "2026-12-07T14:00:00+00:00"
         self.seed_forward()
 
     def tearDown(self):
@@ -56,7 +56,7 @@ class ResearchDashboardTests(unittest.TestCase):
         })
         (self.root / JOURNALS["forward"]).write_text(json.dumps(record) + "\n")
 
-    def seed_signal(self):
+    def seed_signal(self, candidate=False):
         (self.root / "forward_v2_signal_monitor.py").write_bytes(
             (self.original / "forward_v2_signal_monitor.py").read_bytes())
         sha = hashlib.sha256((self.root / "forward_v2_signal_monitor.py").read_bytes()).hexdigest()
@@ -70,7 +70,8 @@ class ResearchDashboardTests(unittest.TestCase):
         row = hashed({
             "version": VERSIONS["signal"], "broker": "HFM",
             "symbol": "XAUUSDc", "tradeReady": False, "prevHash": "0" * 64,
-            "direction": "WAIT", "reason": "NO_M15_PULLBACK_RECLAIM",
+            "direction": "BUY" if candidate else "WAIT",
+            "reason": "V2A_CANDIDATE_RESEARCH_ONLY" if candidate else "NO_M15_PULLBACK_RECLAIM",
             "candleClosedAtUTC": "2026-12-07T14:45:00+00:00",
             "observedAtUTC": "2026-12-07T14:45:09.930790+00:00",
         })
@@ -91,13 +92,14 @@ class ResearchDashboardTests(unittest.TestCase):
             "startedAtUTC": self.paper_start,
             "ledgerName": JOURNALS["paper"],
         })
+        candidate = json.loads((self.root / JOURNALS["signal"]).read_text().splitlines()[-1])
         row = hashed({
             "version": VERSIONS["paper"], "broker": "HFM",
             "symbol": "XAUUSDc", "tradeReady": False,
             "brokerOrderSent": False, "prevHash": "0" * 64,
-            "event": "OPEN", "tradeId": "hypothetical-one",
-            "signalHash": "simulated-research-hash",
-            "side": "BUY", "atUTC": "2026-12-07T15:15:09+00:00",
+            "event": "OPEN", "tradeId": candidate["hash"][:24],
+            "signalHash": candidate["hash"],
+            "side": "BUY", "atUTC": "2026-12-07T14:45:12+00:00",
             "entryReference": 3501.3, "stop": 3483.8, "target": 3536.3,
         })
         (self.root / JOURNALS["paper"]).write_text(json.dumps(row) + "\n")
@@ -111,17 +113,20 @@ class ResearchDashboardTests(unittest.TestCase):
         self.assertFalse(result["paper"]["initialized"])
         self.assertFalse(result["tradeReady"])
 
-    def test_show_recent_wait_and_open_hypothetical_position(self):
-        sha = self.seed_signal()
+    def test_show_buy_candidate_and_open_hypothetical_position(self):
+        sha = self.seed_signal(candidate=True)
         self.seed_paper(sha)
         result = read_dashboard(self.root)
         self.assertEqual(result["signal"]["total"], 1)
-        self.assertEqual(result["signal"]["WAIT"], 1)
+        self.assertEqual(result["signal"]["BUY"], 1)
         self.assertEqual(result["signal"]["lastDecision"]["reason"],
-                         "NO_M15_PULLBACK_RECLAIM")
+                         "V2A_CANDIDATE_RESEARCH_ONLY")
         self.assertEqual(result["paper"]["opens"], 1)
         self.assertEqual(result["paper"]["openPosition"]["side"], "BUY")
         self.assertEqual(result["paper"]["openPosition"]["stop"], 3483.8)
+        self.assertEqual(result["lifecycle"]["open"], 1)
+        self.assertEqual(result["lifecycle"]["recent"][0]["state"], "OPEN")
+        self.assertAlmostEqual(result["lifecycle"]["recent"][0]["latencySeconds"], 2.069, places=3)
         body = json.dumps(result).lower()
         for secret in ("login", "password", "balance", "equity", "server",
                        "account", "api_token", "order_send"):
@@ -140,13 +145,13 @@ class ResearchDashboardTests(unittest.TestCase):
             read_dashboard(self.root)
 
     def test_closed_paper_position_is_not_active(self):
-        sha = self.seed_signal()
+        sha = self.seed_signal(candidate=True)
         row = self.seed_paper(sha)
         close = hashed({
             "version": VERSIONS["paper"], "broker": "HFM",
             "symbol": "XAUUSDc", "tradeReady": False,
             "brokerOrderSent": False, "prevHash": row["hash"],
-            "event": "CLOSE", "tradeId": "hypothetical-one",
+            "event": "CLOSE", "tradeId": row["tradeId"],
             "atUTC": "2026-12-07T15:30:00+00:00",
             "reason": "SAMPLED_TARGET_TOUCH",
             "simulatedGrossRBeforeFeesSwaps": 2.15,
@@ -164,6 +169,8 @@ class ResearchDashboardTests(unittest.TestCase):
         self.assertIsNone(analytics["grossProfitFactor"])
         self.assertAlmostEqual(analytics["totalGrossR"], 2.15)
         self.assertEqual(analytics["recentClosed"][0]["side"], "BUY")
+        self.assertEqual(result["lifecycle"]["closed"], 1)
+        self.assertEqual(result["lifecycle"]["recent"][0]["state"], "CLOSED")
 
     def test_orphan_journal_without_manifest_fails_closed(self):
         (self.root / MANIFESTS["forward"]).unlink()
