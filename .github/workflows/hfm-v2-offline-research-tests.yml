@@ -26,6 +26,7 @@ jobs:
           python -m unittest discover -s tools/mt5_bridge -p 'test_bridge.py' -v
           python -m unittest discover -s tools/mt5_bridge -p 'test_research_dashboard_local.py' -v
           python -m unittest discover -s tools/mt5_bridge -p 'test_signal_paper_lifecycle.py' -v
+          python -m unittest discover -s tools/mt5_bridge -p 'test_research_paper_reliability.py' -v
 
   web-hfm-dashboard:
     runs-on: ubuntu-latest
