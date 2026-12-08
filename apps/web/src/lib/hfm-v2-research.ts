@@ -32,6 +32,24 @@ export type HfmResearchHealth = {
   disclaimer: string;
 };
 
+export type HfmPaperLifecycle = {
+  version: "HFM_V2A_SIGNAL_PAPER_LIFECYCLE_V1";
+  paperInitialized: boolean;
+  prospectiveCandidates: number;
+  excludedBeforePaperStart: number;
+  open: number; closed: number; skipped: number; unprocessed: number;
+  recent: Array<{
+    direction: "BUY" | "SELL";
+    candleClosedAtUTC: string; observedAtUTC: string;
+    state: "OPEN" | "CLOSED" | "SKIPPED" | "UNPROCESSED";
+    actionAtUTC: string | null;
+    latencySeconds: number | null;
+    paperExitAtUTC: string | null;
+    paperExitReason: string | null;
+    simulatedGrossRBeforeFeesSwaps: number | null;
+  }>;
+};
+
 export type HfmResearchView = {
   generatedAtUTC: string;
   forward: {
@@ -60,6 +78,7 @@ export type HfmResearchView = {
     analytics?: HfmPaperStats;
   };
   health?: HfmResearchHealth;
+  lifecycle?: HfmPaperLifecycle;
 };
 
 function record(v: unknown): Record<string, unknown> | null {
@@ -175,6 +194,64 @@ function parsePaperStats(raw: unknown): HfmPaperStats | null {
   };
 }
 
+const lifecycleStates = ["OPEN", "CLOSED", "SKIPPED", "UNPROCESSED"];
+function parseLifecycle(raw: unknown): HfmPaperLifecycle | null {
+  const l = record(raw);
+  if (!l || l.version !== "HFM_V2A_SIGNAL_PAPER_LIFECYCLE_V1" ||
+      typeof l.paperInitialized !== "boolean" ||
+      !count(l.prospectiveCandidates) || !count(l.excludedBeforePaperStart) ||
+      !count(l.open) || !count(l.closed) || !count(l.skipped) ||
+      !count(l.unprocessed) ||
+      l.prospectiveCandidates !== l.open + l.closed + l.skipped + l.unprocessed ||
+      l.open > 1 || !Array.isArray(l.recent) ||
+      l.recent.length > 15 || l.recent.length > l.prospectiveCandidates) return null;
+  const recent: HfmPaperLifecycle["recent"] = [];
+  for (const item of l.recent) {
+    const i = record(item);
+    if (!i || !side(i.direction) ||
+        !validTime(i.candleClosedAtUTC) || !validTime(i.observedAtUTC) ||
+        !lifecycleStates.includes(String(i.state)) ||
+        !maybeTime(i.actionAtUTC) ||
+        !maybeTime(i.paperExitAtUTC) ||
+        !(i.latencySeconds === null || (finite(i.latencySeconds) && i.latencySeconds >= 0)) ||
+        !(i.paperExitReason === null ||
+          (typeof i.paperExitReason === "string" &&
+           /^[A-Z0-9_]{1,90}$/.test(i.paperExitReason))) ||
+        !(i.simulatedGrossRBeforeFeesSwaps === null ||
+          finite(i.simulatedGrossRBeforeFeesSwaps)) ||
+        (i.state === "UNPROCESSED" &&
+          (i.actionAtUTC !== null || i.latencySeconds !== null ||
+           i.paperExitAtUTC !== null || i.paperExitReason !== null ||
+           i.simulatedGrossRBeforeFeesSwaps !== null)) ||
+        (i.state !== "UNPROCESSED" &&
+          (i.actionAtUTC === null || i.latencySeconds === null)) ||
+        (i.state === "CLOSED" &&
+          (i.paperExitAtUTC === null || i.simulatedGrossRBeforeFeesSwaps === null)) ||
+        (i.state !== "CLOSED" &&
+          (i.paperExitAtUTC !== null || i.simulatedGrossRBeforeFeesSwaps !== null)) ||
+        Date.parse(i.candleClosedAtUTC) > Date.parse(i.observedAtUTC) ||
+        (i.actionAtUTC !== null &&
+          Date.parse(i.actionAtUTC) < Date.parse(i.observedAtUTC)) ||
+        (i.paperExitAtUTC !== null && i.actionAtUTC !== null &&
+          Date.parse(i.paperExitAtUTC) <= Date.parse(i.actionAtUTC))) return null;
+    recent.push({
+      direction: i.direction, candleClosedAtUTC: i.candleClosedAtUTC,
+      observedAtUTC: i.observedAtUTC,
+      state: i.state as HfmPaperLifecycle["recent"][number]["state"],
+      actionAtUTC: i.actionAtUTC, latencySeconds: i.latencySeconds,
+      paperExitAtUTC: i.paperExitAtUTC, paperExitReason: i.paperExitReason,
+      simulatedGrossRBeforeFeesSwaps: i.simulatedGrossRBeforeFeesSwaps,
+    });
+  }
+  return {
+    version: "HFM_V2A_SIGNAL_PAPER_LIFECYCLE_V1",
+    paperInitialized: l.paperInitialized, prospectiveCandidates: l.prospectiveCandidates,
+    excludedBeforePaperStart: l.excludedBeforePaperStart,
+    open: l.open, closed: l.closed, skipped: l.skipped,
+    unprocessed: l.unprocessed, recent,
+  };
+}
+
 export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
   const root = record(raw);
   if (!root || root.version !== "HFM_V2_LOCAL_RESEARCH_DASHBOARD_V1" ||
@@ -220,6 +297,11 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
       (!paperStats || paperStats.closedPositions !== p.closes)) return null;
   const health = root.health === undefined ? undefined : parseHealth(root.health);
   if (root.health !== undefined && !health) return null;
+  const lifecycle = root.lifecycle === undefined ? undefined : parseLifecycle(root.lifecycle);
+  if (root.lifecycle !== undefined && (!lifecycle ||
+      lifecycle.open !== p.opens - p.closes ||
+      lifecycle.closed !== p.closes || lifecycle.skipped !== p.skipped ||
+      lifecycle.paperInitialized !== p.initialized)) return null;
   return {
     generatedAtUTC: root.generatedAtUTC,
     forward: {
@@ -240,5 +322,6 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
       analytics: paperStats ?? undefined,
     },
     health: health ?? undefined,
+    lifecycle: lifecycle ?? undefined,
   };
 }
