@@ -318,3 +318,66 @@ test("Phase 4.3 accepts queued second BUY and rejects contradictory process/posi
     assert.equal(inspectHfmResearch({...input, reliability: fake}), null);
   }
 });
+
+test("Post-CLOSE audit validates sampled-quote exit arithmetic and rejects fabricated R", () => {
+  const base = fixture();
+  const openedAtUTC = "2026-12-08T03:15:16.182510+00:00";
+  const closedAtUTC = "2026-12-08T03:30:00+00:00";
+  const grossR = Math.round((3813.47 - 3782.28) / 15.39 * 1e6) / 1e6;
+  const closed = {
+    side: "BUY", openedAtUTC, closedAtUTC,
+    holdingSeconds: (Date.parse(closedAtUTC) - Date.parse(openedAtUTC)) / 1000,
+    entryReference: 3782.28, initialRiskPrice: 15.39,
+    stop: 3766.89, target: 3813.06,
+    exitQuoteObserved: 3813.50, exitPriceAssumed: 3813.47,
+    reason: "SAMPLED_TARGET_TOUCH",
+    grossRBeforeFeesSwaps: grossR, arithmeticVerified: true,
+  };
+  const exitAudit = {
+    version: "HFM_V2A_PAPER_EXIT_AUDIT_V1",
+    mode: "LOCAL_HASH_CHAINED_PAPER_EVENTS_READ_ONLY",
+    closedPositions: 1, arithmeticVerifiedCloses: 1,
+    insufficientEvidenceCloses: 0,
+    reasonCounts: {
+      SAMPLED_STOP_TOUCH: 0, SAMPLED_TARGET_TOUCH: 1,
+      MAX_32_M15_ELAPSED: 0,
+    },
+    recent: [closed],
+  };
+  const paper = {...base.paper, opens: 1, closes: 1,
+    lastEvent: {event: "CLOSE", atUTC: closedAtUTC,
+      reason: "SAMPLED_TARGET_TOUCH", grossRBeforeFeesSwaps: grossR},
+  };
+  const value = {...base, paper, exitAudit};
+  assert.equal(inspectHfmResearch(value)?.exitAudit?.arithmeticVerifiedCloses, 1);
+  assert.equal(inspectHfmResearch(value)?.exitAudit?.recent[0].exitPriceAssumed, 3813.47);
+  for (const fake of [
+    {...exitAudit, closedPositions: 2},
+    {...exitAudit, arithmeticVerifiedCloses: 0},
+    {...exitAudit, recent: [{...closed, grossRBeforeFeesSwaps: 9}]},
+    {...exitAudit, recent: [{...closed, exitQuoteObserved: 3800}]},
+    {...exitAudit, recent: [{...closed, exitPriceAssumed: 3814}]},
+    {...exitAudit, recent: [{...closed, exitPriceAssumed: null}]},
+    {...exitAudit, recent: [{...closed, reason: "FAKE_EXIT"}]},
+    {...exitAudit, recent: [{...closed, holdingSeconds: -30}]},
+  ]) {
+    assert.equal(inspectHfmResearch({...value, exitAudit: fake}), null);
+  }
+});
+
+test("Post-CLOSE audit with zero paper closes never invents exit prices or wins", () => {
+  const base = fixture();
+  const exitAudit = {
+    version: "HFM_V2A_PAPER_EXIT_AUDIT_V1",
+    mode: "LOCAL_HASH_CHAINED_PAPER_EVENTS_READ_ONLY",
+    closedPositions: 0, arithmeticVerifiedCloses: 0,
+    insufficientEvidenceCloses: 0,
+    reasonCounts: {SAMPLED_STOP_TOUCH: 0, SAMPLED_TARGET_TOUCH: 0,
+      MAX_32_M15_ELAPSED: 0},
+    recent: [],
+  };
+  assert.equal(inspectHfmResearch({...base, exitAudit})?.exitAudit?.closedPositions, 0);
+  assert.equal(inspectHfmResearch({...base, exitAudit: {
+    ...exitAudit, reasonCounts: {...exitAudit.reasonCounts, SAMPLED_STOP_TOUCH: 1},
+  }}), null);
+});
