@@ -98,7 +98,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(result["prospectiveCandidates"], 0)
 
     def test_cannot_process_candidate_pre_paper_start(self):
-        with self.assertRaisesRegex(ValueError, "tidak punya kandidat"):
+        with self.assertRaisesRegex(ValueError, "sebelum cohort"):
             audit_lifecycle([signal()], [opened()], "2026-12-08T04:00:00+00:00")
 
     def test_close_without_open_is_not_a_valid_simulated_trade(self):
