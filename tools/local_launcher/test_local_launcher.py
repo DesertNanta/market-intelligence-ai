@@ -27,6 +27,9 @@ class LauncherTests(unittest.TestCase):
             target.write_text("synthetic offline placeholder\n", encoding="utf-8")
         (self.web / "package.json").write_text(
             json.dumps({"name": "market-intelligence-web"}), encoding="utf-8")
+        observer = self.web / "scripts" / "hfm-intraday-background.mjs"
+        observer.parent.mkdir(parents=True, exist_ok=True)
+        observer.write_text("// synthetic Node observer placeholder\n", encoding="utf-8")
         self.config = {
             "researchDir": str(self.research),
             "webDir": str(self.web),
@@ -105,6 +108,30 @@ class LauncherTests(unittest.TestCase):
              patch.object(launcher, "bridge_is_valid", return_value=False):
             with self.assertRaisesRegex(RuntimeError, "tidak terverifikasi"):
                 launcher.preflight_and_external(self.config)
+
+    def test_intraday_conflicting_local_port_is_fail_closed(self):
+        with patch.object(launcher, "running_research_scripts", return_value=set()), \
+             patch.object(launcher, "is_local_port_open",
+                          side_effect=lambda port: port == 8766), \
+             patch.object(launcher, "intraday_is_valid", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "Port 8766"):
+                launcher.preflight_and_external(self.config)
+
+    def test_intraday_matching_local_port_is_external_and_not_owned(self):
+        with patch.object(launcher, "running_research_scripts", return_value=set()), \
+             patch.object(launcher, "is_local_port_open",
+                          side_effect=lambda port: port == 8766), \
+             patch.object(launcher, "intraday_is_valid", return_value=True):
+            result, notices = launcher.preflight_and_external(self.config)
+        self.assertIn("hfm-intraday-background.mjs", result)
+        self.assertIn("tidak diduplikasi", " ".join(notices))
+
+    def test_setup_requires_new_background_script_without_touching_old_cohort(self):
+        observer = self.web / "scripts" / "hfm-intraday-background.mjs"
+        observer.unlink()
+        with self.assertRaisesRegex(ValueError, "Intraday background observer"):
+            launcher.validate_config(self.config)
+        self.assertTrue((self.research / "HFM_XAUUSDc_V2A_paper_manifest.json").exists())
 
     def test_never_autostart_other_mt5_when_path_missing(self):
         with patch.object(launcher, "mt5_running", return_value=False):
