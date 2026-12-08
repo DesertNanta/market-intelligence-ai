@@ -294,7 +294,7 @@ export function inspectHfmResearch(raw: unknown): HfmResearchView | null {
       (pos.timeoutAtUTC !== undefined &&
         (!maybeTime(pos.timeoutAtUTC) ||
          (pos.timeoutAtUTC !== null &&
-          Date.parse(pos.timeoutAtUTC) <= Date.parse(pos.openedAtUTC))))) return null;
+          Date.parse(pos.timeoutAtUTC) <= Date.parse(pos.openedAtUTC)))))) return null;
   if ((p.opens > p.closes) !== (p.openPosition !== null) || p.opens - p.closes > 1) return null;
   const e = p.lastEvent === null ? null : record(p.lastEvent);
   if (p.lastEvent !== null && (!e || !validTime(e.atUTC) ||
