@@ -209,6 +209,27 @@ class ResearchDashboardTests(unittest.TestCase):
         self.assertEqual(result["lifecycle"]["closed"], 1)
         self.assertEqual(result["lifecycle"]["recent"][0]["state"], "CLOSED")
 
+    def test_reject_rehashed_false_close_r_with_consistent_journal_hash(self):
+        sha = self.seed_signal(candidate=True)
+        opened = self.seed_paper(sha)
+        # The journal chain itself is valid, but the claimed gross R is
+        # inconsistent with its recorded sampled quote and assumed exit.
+        close = hashed({
+            "version": VERSIONS["paper"], "broker": "HFM",
+            "symbol": "XAUUSDc", "tradeReady": False,
+            "brokerOrderSent": False, "prevHash": opened["hash"],
+            "event": "CLOSE", "tradeId": opened["tradeId"],
+            "atUTC": "2026-12-07T15:30:00+00:00",
+            "reason": "SAMPLED_TARGET_TOUCH",
+            "exitQuoteObserved": 3539.15,
+            "exitPriceAssumed": 3539.10,
+            "simulatedGrossRBeforeFeesSwaps": 99.0,
+        })
+        with (self.root / JOURNALS["paper"]).open("a") as stream:
+            stream.write(json.dumps(close) + "\n")
+        with self.assertRaisesRegex(ValueError, "R CLOSE tidak sesuai"):
+            read_dashboard(self.root)
+
     def test_reject_paper_open_risk_or_deadline_tampering_even_when_rehashed(self):
         sha = self.seed_signal(candidate=True)
         self.seed_paper(sha)
