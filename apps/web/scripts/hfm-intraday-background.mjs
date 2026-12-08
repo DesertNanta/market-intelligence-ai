@@ -12,6 +12,8 @@ import {dirname, join, resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {homedir} from "node:os";
 import {scanHfmIntradayOpportunity} from "../src/lib/hfm-intraday-opportunity.ts";
+import {outcomePath,verifiedOutcomeJournal,startOutcome,observeOutcomes,
+  outcomeSummary} from "./hfm-intraday-quote-outcomes.mjs";
 
 export const PORT = 8766;
 export const HOST = "127.0.0.1";
@@ -119,7 +121,7 @@ export function appendDecision(file, state, scan, confirmedM5AtUTC) {
   state.lastHash = row.hash;
   return true;
 }
-export function publicView(state, health, at = new Date()) {
+export function publicView(state, health, at = new Date(), outcomeState = null) {
   const now = at.valueOf();
   const day = dayWita(at);
   const dayRows = state.rows.filter(x => x.dayWita === day);
@@ -164,11 +166,13 @@ export function publicView(state, health, at = new Date()) {
     } : null,
     activeCandidate:current,
     history:candidates.slice(-40),
+    outcomes:outcomeState ? outcomeSummary(outcomeState,candidates,at) : null,
     journalIntegrity:"SHA256_VERIFIED_ON_START_AND_APPEND",
     disclaimer:"10 is an observation goal, NOT a minimum daily entry requirement or a validated strategy. No orders.",
   };
 }
-export function localServer(state, getHealth = () => ({status:"WAITING"})) {
+export function localServer(state, getHealth = () => ({status:"WAITING"}),
+  getOutcomeState = () => null) {
   return createServer((req,res) => {
     const origin = req.headers.origin;
     const host = req.headers.host;
@@ -202,12 +206,14 @@ export function localServer(state, getHealth = () => ({status:"WAITING"})) {
     }
     if (req.method !== "GET") return response(405,{error:"Read-only"});
     if (req.url !== "/v1/intraday") return response(404,{error:"Unknown endpoint"});
-    return response(200,publicView(state,getHealth(),new Date()));
+    return response(200,publicView(state,getHealth(),new Date(),getOutcomeState()));
   });
 }
-export async function pollOnce(state, health, file, fetcher=fetch, at=new Date()) {
+export async function pollOnce(state, health, file, fetcher=fetch,
+  at=new Date(), outcomeTracker=null) {
   let status = "SOURCE_UNAVAILABLE";
   let reason = "HFM snapshot unavailable";
+  let verifiedSnapshot = null;
   try {
     const res = await fetcher("http://127.0.0.1:8765/v1/snapshot", {
       method:"GET", headers:{Accept:"application/json"}, redirect:"error",
@@ -240,7 +246,10 @@ export async function pollOnce(state, health, file, fetcher=fetch, at=new Date()
       if (!inspectHfmMt5Snapshot(payload,at).dataReady) {
         status = "SOURCE_UNAVAILABLE";
         reason = "Bridge snapshot failed full four-timeframe validation.";
-      } else if (recent) {
+      } else {
+        verifiedSnapshot = payload;
+      }
+      if (verifiedSnapshot && recent) {
         const before = state.rows.at(-1)?.confirmedM5AtUTC;
         if (!before || Date.parse(m5.lastCompletedAt)+300000 > Date.parse(before)) {
           const closedAt = new Date(closedMs+300000).toISOString();
@@ -257,6 +266,20 @@ export async function pollOnce(state, health, file, fetcher=fetch, at=new Date()
     status = "SOURCE_UNAVAILABLE";
     reason = "HFM bridge could not supply valid fresh data.";
   }
+  if (outcomeTracker) {
+    // Only enroll an existing decision if it was really observed within
+    // the last 120 seconds. Earlier research events remain NOT_MONITORED;
+    // starting after an upgrade never fabricates historical quote paths.
+    const latest = state.rows.at(-1);
+    if (verifiedSnapshot && latest?.decision === "CANDIDATE") {
+      startOutcome(outcomeTracker.file,outcomeTracker.state,
+        latest.candidate,at);
+    }
+    // Quote-side follow-through is prospectively sampled, independently
+    // hash-chained. Invalid/offline sources can only lead to DATA_GAP.
+    observeOutcomes(outcomeTracker.file,outcomeTracker.state,
+      verifiedSnapshot,at);
+  }
   health.status = status;
   health.reason = reason;
   health.checkedAtUTC = at.toISOString();
@@ -264,8 +287,13 @@ export async function pollOnce(state, health, file, fetcher=fetch, at=new Date()
 async function run() {
   const file = ledgerPath();
   const state = verifiedJournal(file);
+  // Separate append-only outcome ledger: existing V2-A and M5 decision
+  // journals are never changed, reset, rehashed or backfilled.
+  const outcomeFile = outcomePath();
+  const outcomeState = verifiedOutcomeJournal(outcomeFile);
+  const outcomeTracker = {file:outcomeFile,state:outcomeState};
   const health = {status:"WAITING",reason:"Starting observation",checkedAtUTC:new Date().toISOString()};
-  const server = localServer(state,()=>health);
+  const server = localServer(state,()=>health,()=>outcomeState);
   server.on("error", err => {
     console.error("Observer port unavailable; do not start duplicate:",String(err?.code ?? "ERROR"));
     process.exitCode = 1;
@@ -280,7 +308,7 @@ async function run() {
   const loop = async () => {
     if (working) return;
     working = true;
-    try {await pollOnce(state,health,file,fetch,new Date());}
+    try {await pollOnce(state,health,file,fetch,new Date(),outcomeTracker);}
     catch (e) {
       console.error("Observer stopped due to journal/validation failure:",String(e?.message ?? e));
       server.close();
