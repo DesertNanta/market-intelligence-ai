@@ -107,7 +107,7 @@ export function SystemReadinessPanel({eodConfigured}:{eodConfigured:boolean}) {
       window.clearTimeout(t);window.clearInterval(interval);window.clearInterval(clockTimer);
     };
   },[check]);
-  const age=(clock||Date.now())-(observation?.observedAt??0);
+  const age=clock-(observation?.observedAt??0);
   const fresh=observation!==null&&age>=0&&age<45000;
   return <div className="space-y-5">
     <section className="work-card p-5">
