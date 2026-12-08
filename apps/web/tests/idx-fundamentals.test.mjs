@@ -84,3 +84,32 @@ test("quota/entitlement errors block final BUY eligibility",async()=>{
   await assert.rejects(()=>fetchIdxFundamentals("BBCA","key",quota),
     e=>e instanceof MarketDataError&&e.code==="PROVIDER_QUOTA");
 });
+
+test("fundamental identity gate rejects foreign issuer and currency mismatches despite healthy ratios",()=>{
+  assert.equal(evaluateIdxFundamentals(payload,now,"BBCA").status,"PASS");
+  const mismatched={...payload,General:{...payload.General,Code:"BBRI"}};
+  const wrongCurrency={...payload,General:{...payload.General,CurrencyCode:"USD"}};
+  const missingIdentity={...payload,General:{}};
+  for(const data of [mismatched,wrongCurrency,missingIdentity]){
+    const evaluation=evaluateIdxFundamentals(data,now,"BBCA");
+    assert.equal(evaluation.status,"FAIL");
+    assert.ok(evaluation.reasons.some(x=>x.includes("Identitas kode")));
+  }
+  assert.equal(evaluateIdxFundamentals({
+    ...payload,General:{...payload.General,Code:"BBCA.JK"},
+  },now,"BBCA").status,"PASS");
+});
+test("future fiscal reports and nonconsecutive years must not qualify a BUY shortlist",()=>{
+  const future={...payload,Financials:{Income_Statement:{yearly:{
+    "2026-12-31":{netIncome:"180000000"},
+    "2025-12-31":{netIncome:"135000000"},
+  }}}};
+  assert.equal(evaluateIdxFundamentals(future,now,"BBCA").status,"FAIL");
+  const gap={...payload,Financials:{Income_Statement:{yearly:{
+    "2025-12-31":{netIncome:"135000000"},
+    "2023-12-31":{netIncome:"120000000"},
+  }}}};
+  const outcome=evaluateIdxFundamentals(gap,now,"BBCA");
+  assert.equal(outcome.status,"FAIL");
+  assert.ok(outcome.reasons.some(x=>x.includes("berurutan")));
+});
