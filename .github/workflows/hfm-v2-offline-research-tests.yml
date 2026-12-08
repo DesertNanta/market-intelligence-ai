@@ -33,6 +33,19 @@ jobs:
           python -m unittest discover -s tools/mt5_bridge -p 'test_research_paper_reliability.py' -v
           python -m unittest discover -s tools/mt5_bridge -p 'test_research_paper_exit_audit.py' -v
 
+  windows-launcher-offline:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and test Windows single-console supervisor without MT5
+        shell: pwsh
+        run: |
+          python -m compileall -q tools/local_launcher
+          python -m unittest discover -s tools/local_launcher -p 'test_local_launcher.py' -v
+
   web-hfm-dashboard:
     runs-on: ubuntu-latest
     steps:
