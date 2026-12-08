@@ -79,3 +79,35 @@ test("source outage does not show candidate even with fresh observer record",()=
   assert.equal(r.data?.activeCandidate,null);
   assert.equal(r.data?.dataReady,false);
 });
+
+
+test("historical candidates honestly show NOT_MONITORED after activating forward audit",()=>{
+  const raw=fixture();
+  const entry=raw.history[0];
+  raw.outcomes={
+    version:"HFM_M5_SAMPLED_QUOTE_AUDIT_V1",
+    mode:"SAMPLED_QUOTE_RESEARCH_ONLY",
+    horizonMinutes:60,maxGapSeconds:45,sampledIntervalSeconds:15,
+    realizedPnlAvailable:false,
+    counts:{NOT_MONITORED:1,OBSERVING:0,TP_OBSERVED:0,SL_OBSERVED:0,
+      TIME_LIMIT:0,DATA_GAP:0},
+    results:[{
+      id:entry.id,side:entry.side,pattern:entry.pattern,
+      observedAtUTC:entry.observedAtUTC,
+      status:"NOT_MONITORED",atUTC:null,grossQuoteR:null,
+    }],
+  };
+  const actual=inspectIntradayBackground(raw,NOW);
+  assert.equal(actual.data?.outcomes?.counts.NOT_MONITORED,1);
+  assert.equal(actual.data?.outcomes?.results[0].grossQuoteR,null);
+  assert.equal(actual.data?.outcomes?.realizedPnlAvailable,false);
+  const forged={...raw,outcomes:{...raw.outcomes,realizedPnlAvailable:true}};
+  assert.equal(inspectIntradayBackground(forged,NOW).data,null);
+  const countMismatch={...raw,outcomes:{...raw.outcomes,
+    counts:{...raw.outcomes.counts,TP_OBSERVED:1}}};
+  assert.equal(inspectIntradayBackground(countMismatch,NOW).data,null);
+  const fakeFill={...raw,outcomes:{...raw.outcomes,results:[{
+    ...raw.outcomes.results[0],status:"TP_OBSERVED",grossQuoteR:1.6,
+  }]}};
+  assert.equal(inspectIntradayBackground(fakeFill,NOW).data,null);
+});
