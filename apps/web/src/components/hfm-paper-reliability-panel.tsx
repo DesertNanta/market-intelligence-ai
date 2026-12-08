@@ -41,12 +41,12 @@ export function HfmPaperReliabilityPanel({
   reliability,
 }: {reliability?: HfmPaperReliability}) {
   return <section className="rounded-xl border border-white/10 p-4 md:p-5"
-    aria-label="Phase 4.3 paper reliability diagnostics">
+    aria-label="Diagnostik keandalan simulator paper">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 className="flex items-center gap-2 text-sm font-bold text-white">
           <ShieldAlert size={16} className="text-cyan-200"/>
-          Phase 4.3 · Paper Engine Reliability
+          Diagnostik Keandalan Simulator
         </h3>
         <p className="mt-2 text-xs leading-6 text-slate-400">
           Audit baca-saja terhadap antrean sinyal, deadline paper, dan bukti proses Windows.
@@ -61,7 +61,7 @@ export function HfmPaperReliabilityPanel({
     </div>
 
     {!reliability ? <p className="mt-4 rounded-lg border border-amber-400/25 p-3 text-xs text-amber-100">
-      Modul reliabilitas belum tersedia pada bridge ini. Perbarui backend Phase 4.3;
+      Modul reliabilitas belum tersedia pada bridge lokal;
       jangan menyimpulkan Paper Engine sehat hanya dari status sebelumnya.
     </p> : <>
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
