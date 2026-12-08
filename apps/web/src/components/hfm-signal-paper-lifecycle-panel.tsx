@@ -31,7 +31,7 @@ export function HfmSignalPaperLifecyclePanel({
   return <section className="rounded-xl border border-white/10 p-4 md:p-5">
     <h3 className="flex items-center gap-2 text-sm font-bold text-white">
       <ClipboardCheck size={17} className="text-cyan-200"/>
-      Phase 4 · Signal-to-Paper Lifecycle Audit
+      Riwayat Sinyal dan Posisi Simulasi
     </h3>
     <p className="mt-2 text-xs leading-6 text-slate-400">
       Menautkan kandidat BUY/SELL prospektif ke event OPEN, SKIP, dan CLOSE
@@ -40,7 +40,7 @@ export function HfmSignalPaperLifecyclePanel({
     </p>
     {!lifecycle ? <p className="mt-3 text-xs text-amber-200">
       Audit lifecycle belum tersedia pada bridge versi ini.
-      Perbarui modul lokal Phase 4.
+      Periksa versi modul pembaca bridge.
     </p> : <>
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
