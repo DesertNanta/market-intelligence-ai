@@ -59,7 +59,7 @@ function shiftedQuote(source, next) {
     quote:{...source.quote,tickAt:quoteAt(next),tickAgeSeconds:.5},
     timeframes:Object.fromEntries(Object.entries(source.timeframes).map(([tf,t])=>
       [tf,{...t,lastCompletedAgeSeconds:
-        (next.getTime()-Date.parse(t.lastCompletedAt)-t.intervalSeconds*1000)/1000}]),
+        (next.getTime()-Date.parse(t.lastCompletedAt)-t.intervalSeconds*1000)/1000}])),
   };
 }
 
