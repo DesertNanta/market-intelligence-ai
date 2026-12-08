@@ -4,6 +4,24 @@ import type {IntradayCandidate} from "./hfm-intraday-opportunity.ts";
 export const INTRADAY_OBSERVER_URL="http://127.0.0.1:8766/v1/intraday";
 export const INTRADAY_OBSERVER_VERSION="HFM_INTRADAY_OBSERVER_V1";
 
+export type M5OutcomeStatus=
+  "NOT_MONITORED"|"OBSERVING"|"TP_OBSERVED"|"SL_OBSERVED"|"TIME_LIMIT"|"DATA_GAP";
+export type M5SampledQuoteOutcome={
+  version:"HFM_M5_SAMPLED_QUOTE_AUDIT_V1";
+  mode:"SAMPLED_QUOTE_RESEARCH_ONLY";
+  horizonMinutes:60;maxGapSeconds:45;sampledIntervalSeconds:15;
+  realizedPnlAvailable:false;
+  counts:Record<M5OutcomeStatus,number>;
+  results:{
+    id:string;side:"BUY"|"SELL";
+    pattern:IntradayCandidate["pattern"];observedAtUTC:string;
+    status:M5OutcomeStatus;atUTC:string|null;grossQuoteR:number|null;
+  }[];
+};
+const outcomeStatuses:M5OutcomeStatus[]=[
+  "NOT_MONITORED","OBSERVING","TP_OBSERVED","SL_OBSERVED",
+  "TIME_LIMIT","DATA_GAP",
+];
 export type IntradayBackgroundSummary={
   version:typeof INTRADAY_OBSERVER_VERSION;
   mode:"LOCAL_READ_ONLY";broker:"HFM";symbol:"XAUUSDc";
@@ -16,6 +34,7 @@ export type IntradayBackgroundSummary={
     confirmedM5AtUTC:string;observedAtUTC:string};
   activeCandidate:IntradayCandidate|null;
   history:IntradayCandidate[];
+  outcomes:M5SampledQuoteOutcome|null;
   journalIntegrity:"SHA256_VERIFIED_ON_START_AND_APPEND";
 };
 export type IntradayBackgroundAssessment={
@@ -65,6 +84,58 @@ function validateCandidate(raw:unknown):IntradayCandidate|null{
     spreadAtObservation:raw.spreadAtObservation as number,
     rsiM5:raw.rsiM5 as number,atrM5:raw.atrM5 as number,
     notes:raw.notes as string[],
+  };
+}
+function inspectOutcomeSummary(raw:unknown,history:IntradayCandidate[]){
+  if(!rec(raw)||raw.version!=="HFM_M5_SAMPLED_QUOTE_AUDIT_V1"||
+     raw.mode!=="SAMPLED_QUOTE_RESEARCH_ONLY"||
+     raw.realizedPnlAvailable!==false||
+     raw.horizonMinutes!==60||raw.maxGapSeconds!==45||
+     raw.sampledIntervalSeconds!==15||
+     !rec(raw.counts)||!Array.isArray(raw.results)||
+     raw.results.length>40)return null;
+  const counts={} as Record<M5OutcomeStatus,number>;
+  for(const status of outcomeStatuses){
+    if(!count(raw.counts[status])||raw.counts[status]>raw.results.length)
+      return null;
+    counts[status]=raw.counts[status] as number;
+  }
+  const total=outcomeStatuses.reduce((v,k)=>v+counts[k],0);
+  if(total!==raw.results.length||raw.results.length!==history.length)return null;
+  const results:M5SampledQuoteOutcome["results"]=[];
+  for(let i=0;i<raw.results.length;i++){
+    const entry=raw.results[i];
+    const expected=history[i];
+    if(!rec(entry)||entry.id!==expected.id||entry.side!==expected.side||
+       entry.pattern!==expected.pattern||
+       entry.observedAtUTC!==expected.observedAtUTC||
+       !outcomeStatuses.includes(entry.status as M5OutcomeStatus)||
+       !(entry.atUTC===null||iso(entry.atUTC))||
+       !(entry.grossQuoteR===null||
+         (finite(entry.grossQuoteR)&&Math.abs(entry.grossQuoteR)<100000))||
+       (entry.status==="NOT_MONITORED"&&
+         (entry.atUTC!==null||entry.grossQuoteR!==null))||
+       (entry.status==="DATA_GAP"&&entry.grossQuoteR!==null))
+       return null;
+    results.push({
+      id:entry.id as string,side:entry.side as "BUY"|"SELL",
+      pattern:entry.pattern as IntradayCandidate["pattern"],
+      observedAtUTC:entry.observedAtUTC as string,
+      status:entry.status as M5OutcomeStatus,
+      atUTC:entry.atUTC as string|null,
+      grossQuoteR:entry.grossQuoteR as number|null,
+    });
+  }
+  const tally=Object.fromEntries(outcomeStatuses.map(status=>[
+    status,results.filter(x=>x.status===status).length,
+  ]));
+  if(outcomeStatuses.some(status=>counts[status]!==tally[status]))return null;
+  return {
+    version:"HFM_M5_SAMPLED_QUOTE_AUDIT_V1" as const,
+    mode:"SAMPLED_QUOTE_RESEARCH_ONLY" as const,
+    horizonMinutes:60 as const,maxGapSeconds:45 as const,
+    sampledIntervalSeconds:15 as const,realizedPnlAvailable:false as const,
+    counts,results,
   };
 }
 export function inspectIntradayBackground(
@@ -121,6 +192,11 @@ export function inspectIntradayBackground(
   let active=payload.activeCandidate===null?null:validateCandidate(payload.activeCandidate);
   if(payload.activeCandidate!==null&&!active)
     return {data:null,reason:"Kandidat aktif observer tidak valid."};
+  const outcomeRaw=payload.outcomes;
+  const outcomes=outcomeRaw===undefined||outcomeRaw===null
+    ?null:inspectOutcomeSummary(outcomeRaw,history);
+  if(outcomeRaw!==undefined&&outcomeRaw!==null&&!outcomes)
+    return {data:null,reason:"Audit hasil kuotasi M5 tidak konsisten."};
   const checked=payload.checkedAtUTC;
   const heartbeatFresh=checked!==null&&
     -5000<=now.getTime()-Date.parse(checked)&&
@@ -140,7 +216,7 @@ export function inspectIntradayBackground(
     timezone:"Asia/Makassar",dayWita:payload.dayWita,
     scannedM5Bars:payload.scannedM5Bars,candidatesToday:payload.candidatesToday,
     waitsToday:payload.waitsToday,rejectionReasons:reasons,
-    latestDecision:latest,activeCandidate:active,history,
+    latestDecision:latest,activeCandidate:active,history,outcomes,
     journalIntegrity:"SHA256_VERIFIED_ON_START_AND_APPEND",
   };
   return {data,reason:heartbeatFresh?null:"Observer belum memiliki heartbeat baru."};
