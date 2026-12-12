@@ -1,14 +1,22 @@
 import { PageHeading } from "@/components/workspace-shell";
-import { MarketCsvWorkbench } from "@/components/market-csv-workbench";
+import { HfmMt5ReadOnlyPanel } from "@/components/hfm-mt5-readonly-panel";
+import { HfmV2ForwardResearchPanel } from "@/components/hfm-v2-forward-research-panel";
+import {UsMacroNewsPanel} from "@/components/us-macro-news-panel";
 
-export const metadata = { title: "Gold XAUUSD | Market Intelligence AI" };
+export const metadata = { title: "Gold XAUUSDc | Market Intelligence AI" };
 
+/**
+ * The active Gold workspace uses HFM MT5 local read-only pricing only.
+ * Older EODHD/TradingView/CSV research components remain in the repository
+ * for audit/reuse, but are deliberately not mounted on this daily dashboard.
+ * This avoids duplicated/conflicting quote and signal sources.
+ */
 export default function GoldAnalysisPage() {
-  return (
-    <div className="space-y-6">
-      <PageHeading eyebrow="PRECIOUS METALS" title="Gold · XAUUSD" description="Analisis candle XAUUSD yang berasal dari ekspor data spot emasmu. Tidak menggabungkan PAXG atau aset kripto sebagai pengganti spot XAUUSD." />
-      <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-6 text-amber-100">Spread broker, kalender CPI/NFP/FOMC, tick streaming, dan veto risiko otomatis belum terhubung. Jangan menganggap hasil indikator CSV ini sebagai arahan transaksi pada saat berita.</div>
-      <MarketCsvWorkbench market="GOLD" />
-    </div>
-  );
+  return <div className="space-y-6">
+    <PageHeading eyebrow="PRECIOUS METALS" title="Gold · HFM XAUUSDc"
+      description="Pantau harga broker HFM, chart, sinyal riset, dan posisi simulasi dalam satu halaman. Data dari bridge MT5 lokal; tidak ada order trading otomatis." />
+    <UsMacroNewsPanel/>
+    <HfmV2ForwardResearchPanel/>
+    <HfmMt5ReadOnlyPanel/>
+  </div>;
 }

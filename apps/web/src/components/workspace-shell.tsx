@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { logout } from "@/app/login/actions";
 import {
-  Activity, BarChart3, BookOpenText, ChartNoAxesCombined, ChevronRight,
+  Activity, BarChart3, BookOpenText, CalendarClock, ChartNoAxesCombined, ChevronRight,
   CircleHelp, Compass, Eye, Gem, LayoutDashboard, LogOut, Settings2, ShieldCheck,
   TrendingUp, Waves,
 } from "lucide-react";
 
 const sections = [
   { href: "/workspace", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/workspace/desk", label: "Decision Desk · Semua Pasar", icon: CalendarClock },
   { href: "/workspace/watchlist", label: "Watchlist", icon: Eye },
   { href: "/workspace/stock", label: "Analisis Saham", icon: BarChart3 },
   { href: "/workspace/gold", label: "Analisis Gold", icon: Gem },
   { href: "/workspace/scanner", label: "CSV Screener", icon: Waves },
   { href: "/workspace/history", label: "Jurnal Analisis", icon: BookOpenText },
+  { href: "/workspace/system", label: "Kesiapan Sistem", icon: Activity },
   { href: "/workspace/settings", label: "Pengaturan", icon: Settings2 },
 ];
 
@@ -68,7 +70,7 @@ export function WorkspaceShell({
           </div>
           <div className="flex items-center gap-3 text-xs">
             <span className="flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/5 px-3 py-1.5 text-amber-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> Live feed belum aktif
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> Sumber data diverifikasi per modul
             </span>
             <form action={logout}>
               <button type="submit" className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white"><LogOut size={15} /> Keluar</button>
