@@ -14,6 +14,16 @@ type Response={
 const wita=(stamp:string)=>new Date(stamp).toLocaleString("id-ID",{
   timeZone:"Asia/Makassar",dateStyle:"medium",timeStyle:"short",
 })+" WITA";
+const easternDay=(stamp:number)=>new Intl.DateTimeFormat("en-CA",{
+  timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",
+}).formatToParts(new Date(stamp)).filter(p=>["year","month","day"].includes(p.type))
+  .reduce((acc,p)=>({...acc,[p.type]:p.value}),{} as Record<string,string>);
+const formatEasternDay=(stamp:number)=>{
+  const d=easternDay(stamp);
+  return d.day+"/"+d.month+"/"+d.year;
+};
+const sameEasternDay=(left:number,right:number)=>
+  formatEasternDay(left)===formatEasternDay(right);
 const number=(value:number|null)=>
   value===null?"BELUM TERSEDIA":value.toLocaleString("id-ID",{maximumFractionDigits:3});
 
@@ -74,7 +84,9 @@ export function UsMacroNewsPanel(){
   const stamp=now;
   const guard=assessUsNewsGuard(calendar,new Date(stamp));
   const next=(calendar?.events??[])
-    .filter(event=>Date.parse(event.atUTC)>=stamp-45*60_000)
+    .filter(event=>event.allDayEastern
+      ?(sameEasternDay(Date.parse(event.atUTC),stamp)||Date.parse(event.atUTC)>stamp)
+      :Date.parse(event.atUTC)>=stamp-45*60_000)
     .slice(0,10);
   return <section className="work-card p-5 md:p-6" aria-label="Kalender berita ekonomi AS dan risiko XAUUSD">
     <div className="flex flex-wrap items-start justify-between gap-4">
@@ -102,7 +114,7 @@ export function UsMacroNewsPanel(){
       <p className="mt-2 text-xs leading-6 text-slate-300">{guard.reason}</p>
       {guard.activeEvent&&<p className="mt-2 text-sm text-amber-100">
         {guard.activeEvent.kind}: {guard.activeEvent.label} — {guard.activeEvent.allDayEastern
-          ?"Sepanjang hari pertemuan (waktu statement belum dipastikan)":wita(guard.activeEvent.atUTC)}
+          ?"Tanggal "+formatEasternDay(Date.parse(guard.activeEvent.atUTC))+" di New York (jam statement belum dipastikan)":wita(guard.activeEvent.atUTC)}
       </p>}
       <p className="mt-2 text-xs text-slate-400">
         Status strategi XAUUSD tetap EXPERIMENTAL / NOT READY FOR LIVE. Tidak ada order otomatis.
@@ -123,7 +135,7 @@ export function UsMacroNewsPanel(){
             <div className="flex flex-wrap items-center gap-2">
               <span className="work-tag">{event.kind}</span>
               <strong className="text-sm text-slate-100">{event.label}</strong>
-              <span className="text-xs text-cyan-200">{event.allDayEastern?"Hari rapat FOMC (jam pernyataan belum diketahui)":wita(event.atUTC)}</span>
+              <span className="text-xs text-cyan-200">{event.allDayEastern?"Rapat "+formatEasternDay(Date.parse(event.atUTC))+" waktu New York (jam pernyataan belum diketahui)":wita(event.atUTC)}</span>
             </div>
             <p className="mt-2 text-xs text-slate-300">
               Jadwal resmi saja. Forecast: {number(event.estimate)} · Aktual: {number(event.actual)} ·
