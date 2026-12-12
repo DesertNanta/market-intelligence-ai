@@ -4,17 +4,17 @@ Personal-use market research workspace for Indonesian equities (IDX/BEI) and gol
 
 ## Current release candidate status — 2026-12-12
 
-The active feature branch adds a **single [Decision Desk](http://localhost:3000/workspace/desk)** that combines authenticated IDX analysis, local HFM XAUUSDc read-only research, and optional US high-impact economic events (EODHD Economic Events API).
+The active feature branch adds a **single [Decision Desk](http://localhost:3000/workspace/desk)** that combines authenticated IDX analysis, local HFM XAUUSDc read-only research, and official no-subscription US high-impact release schedules (BLS/Federal Reserve).
 
 On Windows with the preconfigured local supervisor already running, simply double-click **`BUKA_MARKET_INTELLIGENCE.bat`**. This opener never starts/restarts the MT5 paper engine. If the website is not running, use the existing supervised START launcher once.
 
-- **IDX:** genuine EODHD price history, technical screening above Rp50, volume/RVOL filters, signed Supabase account cache, strict fundamental confirmation for conditional BUY; WATCH-only near misses are labeled WAIT. The current EODHD subscription rejected the Fundamental API for UNTR; no verification can be inferred for other stocks from that result.
+- **IDX:** genuine EODHD price history, technical screening above Rp50, volume/RVOL filters, signed Supabase account cache, strict fundamental confirmation for conditional BUY; WATCH-only near misses are labeled WAIT. The current EODHD subscription rejected the Fundamental API for UNTR; every WATCH candidate now links to the free official IDX annual financial report portal as a manual evidence source. The portal is not auto-parsed, so it is never treated as a verified Fundamental PASS.
 - **Gold:** locally validated HFM MT5 bid/ask, completed M5/M15/H1/H4 bars, experimental M5 research signals, append-only outcome audits and paper simulation (no live MT5 orders).
-- **US high-impact calendar:** optional EODHD US economic-events source; estimated blackout window around CPI/NFP/FOMC etc., UTC→WITA conversion, actual-vs-estimate **conditional pressure** only after data is released, links to official BLS/Fed schedules. Unknown/inaccessible/stale news = unverified, never assumed clear.
+- **US high-impact calendar (free official sources):** CPI/NFP/PPI dates and Eastern release times from BLS official iCalendar or monthly list, FOMC meeting dates from Federal Reserve. Conversion to WITA respects New York DST. A FOMC meeting date conservatively blocks the full New York day because exact statement time is not verified. No forecast or actual economic number is invented; PCE/GDP/Retail Sales and unexpected events are not covered. If official feeds are blocked/stale, the news gate fails closed and indicative M5 entries are suppressed.
 - **Research guardrails:** no auto order, no credible after-cost forward profitability yet, no live broker execution/settlement or real-time macro release guarantee. The app is **decision-support RC, not live-trading-ready**.
 - **Changes remain in Draft PR #39** until Windows browser QC and provider entitlements are checked. No Production merge or live trade permission.
 
-See [Decision Desk RC acceptance notes](docs/MARKET_DECISION_DESK_RC_20261212.md).
+See [Decision Desk RC acceptance notes](docs/MARKET_DECISION_DESK_RC_20261212.md) and [free official-source manual-execution RC](docs/FINAL_MANUAL_DECISION_RC_OFFICIAL_SOURCES_20261212.md).
 
 ## Historical project status — 2026-12-03
 
