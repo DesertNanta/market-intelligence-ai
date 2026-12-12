@@ -133,9 +133,9 @@ export function assessUsNewsGuard(
   }
   // Do not claim a safe news window if optional official PCE/GDP or Retail
   // calendars are missing. Verified blackouts above take precedence.
-  if(calendar.supplementaryCoverage&&
-      (calendar.supplementaryCoverage.bea!=="AVAILABLE"||
-       calendar.supplementaryCoverage.census!=="AVAILABLE"))
+  if(calendar.source==="OFFICIAL_BLS_FED"&&
+      (calendar.supplementaryCoverage?.bea!=="AVAILABLE"||
+       calendar.supplementaryCoverage?.census!=="AVAILABLE"))
     return unknown("Cakupan kalender gratis BEA (PCE/GDP) atau Census (Retail Sales) belum lengkap; tidak aman menyimpulkan bebas berita.");
   return {
     status:"NO_BLACKOUT_DETECTED",nearestEvent:ranked[0]?.event??null,

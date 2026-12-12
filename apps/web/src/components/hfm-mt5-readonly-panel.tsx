@@ -12,6 +12,9 @@ import {HfmGoldChart} from "@/components/hfm-gold-chart";
 import {HfmGoldBacktestPanel} from "@/components/hfm-gold-backtest-panel";
 import {HfmIntradayOpportunityPanel} from "@/components/hfm-intraday-opportunity-panel";
 import {assessHfmGoldTradingHours} from "@/lib/hfm-gold-trading-hours";
+import {assessUsNewsGuard} from "@/lib/us-macro-high-impact";
+import {useHfmOfficialUsCalendar} from "@/lib/use-hfm-official-us-calendar";
+import {assessHfmGoldDisplayGate} from "@/lib/hfm-gold-display-gate";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
 const fmt=(n:number,digits=2)=>n.toLocaleString("en-US",{
@@ -24,6 +27,7 @@ export function HfmMt5ReadOnlyPanel(){
   const [error,setError]=useState("");
   const [lastPoll,setLastPoll]=useState<string|null>(null);
   const [nowMs,setNowMs]=useState(0);
+  const newsCalendar=useHfmOfficialUsCalendar(enabled);
   useEffect(()=>{
     const timer=window.setTimeout(()=>{
       try{if(localStorage.getItem(CONSENT_KEY)==="yes")setEnabled(true);}
@@ -102,6 +106,10 @@ export function HfmMt5ReadOnlyPanel(){
   // replacing all rejected snapshots with a misleading "not connected" error.
   const technical=evaluateHfmTechnicalSetup(
     data,new Date(nowMs>0?nowMs:0),
+  );
+  const newsGuard=assessUsNewsGuard(newsCalendar,new Date(nowMs>0?nowMs:0));
+  const displayGate=assessHfmGoldDisplayGate(
+    ready,technical.status==="TECHNICAL_SETUP",newsGuard,
   );
   const schedule=nowMs>0?assessHfmGoldTradingHours(new Date(nowMs)):null;
   const likelyBreak=!ready&&data?.status==="STALE"&&
@@ -189,24 +197,34 @@ export function HfmMt5ReadOnlyPanel(){
               </p>
             </div>
             <div className={"rounded-xl border p-4 "+
-              (technical.status==="TECHNICAL_SETUP"?
+              (displayGate.showLevels?
                 "border-cyan-400/25":"border-amber-400/25")}>
               <p className="text-xs uppercase tracking-wide text-slate-400">
                 2. Penyaringan setup trading
               </p>
               <p className={"mt-1 text-xl font-bold "+
-                (technical.status==="TECHNICAL_SETUP"?
-                  "text-cyan-100":"text-amber-100")}>
-                {waitingForSource?"WAIT · DATA":
-                  technical.status==="TECHNICAL_SETUP"
-                    ?technical.orderType+" · RISET":"WAIT · TEKNIKAL"}
+                (displayGate.showLevels?"text-cyan-100":"text-amber-100")}>
+                {displayGate.status==="WAIT_DATA"?"WAIT · DATA":
+                  displayGate.status==="WAIT_NEWS"?"WAIT · NEWS":
+                  displayGate.status==="WAIT_TECHNICAL"?"WAIT · TEKNIKAL":
+                  technical.orderType+" · RISET"}
               </p>
               <p className="mt-2 text-xs leading-5 text-slate-300">
                 {waitingForSource
                   ?"Belum boleh menghitung rencana entry dari data yang tidak lolos QC."
-                  :strategyReason}
+                  :displayGate.status==="WAIT_NEWS"
+                    ?newsGuard.reason:strategyReason}
               </p>
             </div>
+          </div>
+          <div role="status" className="rounded-lg border border-amber-400/20 p-3 text-xs leading-6 text-amber-100">
+            Pengaman berita resmi: {newsGuard.status==="BLACKOUT"
+              ?"BLACKOUT · tidak menampilkan level entry":
+              newsGuard.status==="CALENDAR_UNVERIFIED"
+                ?"CALENDAR UNVERIFIED · tidak menampilkan level entry":
+                "Tidak ada blackout terdeteksi dalam cakupan resmi terbatas"}.
+            {" "}{newsGuard.reason}
+            {" "}Sinyal tetap riset dan tidak mengirim order MT5.
           </div>
           {likelyBreak&&(
             <div role="status" className="rounded-lg border border-amber-400/25 bg-amber-400/5 p-4">
@@ -313,9 +331,9 @@ export function HfmMt5ReadOnlyPanel(){
                 </p>
               )}
               <HfmIntradayOpportunityPanel snapshot={ready ? data : null}
-                nowMs={nowMs} enabled={enabled}/>
+                nowMs={nowMs} enabled={enabled} newsCalendar={newsCalendar}/>
               <HfmGoldChart snapshot={data??null} fresh={ready}
-                plan={technical.status==="TECHNICAL_SETUP"?{
+                plan={displayGate.showLevels?{
                   entry:technical.entry,
                   stopLoss:technical.stopLoss,
                   takeProfit:technical.takeProfit,
@@ -361,10 +379,12 @@ export function HfmMt5ReadOnlyPanel(){
                   <h3 className="text-base font-semibold text-white">
                     Riset otomatis Gold · H4/H1/M15/M5
                   </h3>
-                  <span className={"work-tag "+(technical.status==="TECHNICAL_SETUP"
+                  <span className={"work-tag "+(displayGate.showLevels
                     ?"text-cyan-200":"text-amber-200")}>
-                    {technical.status==="TECHNICAL_SETUP"
-                      ?technical.orderType+" · RISET":"WAIT · BELUM ADA SETUP"}
+                    {displayGate.status==="WAIT_NEWS"?"WAIT · NEWS":
+                      displayGate.status==="WAIT_DATA"?"WAIT · DATA":
+                      displayGate.status==="WAIT_TECHNICAL"?"WAIT · TEKNIKAL":
+                      technical.orderType+" · RISET"}
                   </span>
                 </div>
                 <p className="mt-2 text-xs leading-6 text-slate-300">
@@ -415,7 +435,15 @@ export function HfmMt5ReadOnlyPanel(){
                   yang belum disentuh. Definisi konservatif ini tidak
                   otomatis berarti ada order block yang valid.
                 </p>
-                {technical.status==="TECHNICAL_SETUP"&&(
+                {technical.status==="TECHNICAL_SETUP"&&!displayGate.showLevels&&(
+                  <div role="status" className="mt-3 rounded-lg border border-amber-400/25 p-3 text-xs text-amber-100">
+                    WAIT · {displayGate.status==="WAIT_NEWS"?"NEWS": "DATA"}.
+                    {" "}Entry, Stop Loss dan Take Profit disembunyikan.
+                    {" "}{displayGate.status==="WAIT_NEWS"?newsGuard.reason:
+                      "Kuotasi broker belum valid untuk pemeriksaan."}
+                  </div>
+                )}
+                {displayGate.showLevels&&(
                   <div className="mt-3 rounded-lg border border-cyan-400/20 p-3">
                     <p className="text-sm font-semibold text-cyan-100">
                       {technical.orderType} · setup teknikal read-only
@@ -446,13 +474,12 @@ export function HfmMt5ReadOnlyPanel(){
                   ))}
                 </div>
                 <p className="mt-3 text-xs leading-6 text-amber-100">
-                  Kalender CPI/NFP/PPI/FOMC dan pembatasan berita belum
-                  terverifikasi secara otomatis. Sinyal di atas hanya
-                  perencanaan teknikal, bukan instruksi eksekusi; periksa berita,
-                  spread dan harga terkini kembali sebelum keputusan manual.
-                  Jika WAIT, jangan entry berdasarkan panel ini.
-                  BOS/CHoCH dan FVG kini ditampilkan dari candle tertutup,
-                  tetapi order block dan kalender berita belum diverifikasi.
+                  Status NEWS GATE tertera di atas dan diperiksa kembali dengan
+                  jam berjalan. Kalender resmi BLS/Fed/BEA/Census tetap tidak
+                  mencakup seluruh berita mendadak atau kondisi broker.
+                  Indikator BOS/CHoCH dan FVG berasal dari candle tertutup,
+                  bukan bukti edge setelah biaya. Jika WAIT, jangan entry.
+                  Level yang ditampilkan hanya rencana riset, tanpa order otomatis.
                 </p>
               </div>
               {ready&&<p className="text-xs text-cyan-100">

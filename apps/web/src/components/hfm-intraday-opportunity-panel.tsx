@@ -71,11 +71,12 @@ const patterns: Record<IntradayCandidate["pattern"],string> = {
 };
 
 export function HfmIntradayOpportunityPanel({
-  snapshot, nowMs, enabled,
+  snapshot, nowMs, enabled, newsCalendar,
 }: {
   snapshot: HfmMt5Snapshot | null;
   nowMs: number;
   enabled: boolean;
+  newsCalendar: UsMacroCalendar | null;
 }) {
   const day = nowMs > 0 ? dayWita(new Date(nowMs)) : "";
   const [history, setHistory] = useState<IntradayCandidate[]>([]);
@@ -83,35 +84,6 @@ export function HfmIntradayOpportunityPanel({
   const [background, setBackground] = useState<IntradayBackgroundSummary|null>(null);
   const [backgroundFetchedAt, setBackgroundFetchedAt] = useState(0);
   const [backgroundIssue, setBackgroundIssue] = useState("");
-  const [newsCalendar,setNewsCalendar]=useState<UsMacroCalendar|null>(null);
-  useEffect(()=>{
-    if(!enabled)return;
-    let alive=true,working=false;
-    const poll=async()=>{
-      if(!alive||working||document.visibilityState!=="visible")return;
-      working=true;
-      try{
-        const response=await fetch("/api/macro/us-high-impact",{
-          method:"GET",credentials:"same-origin",cache:"no-store",
-          headers:{Accept:"application/json"},signal:AbortSignal.timeout(11000),
-        });
-        const payload=await response.json() as {
-          ok:boolean;calendar?:UsMacroCalendar;
-          tradeReady?:boolean;liveReleaseFeed?:boolean;
-        };
-        if(!response.ok||!payload.ok||!payload.calendar||
-          payload.calendar.source!=="OFFICIAL_BLS_FED"||
-          payload.tradeReady!==false||payload.liveReleaseFeed!==false)
-          throw Error("Economic calendar unverified");
-        if(alive)setNewsCalendar(payload.calendar);
-      }catch{
-        if(alive)setNewsCalendar(null);
-      }finally{working=false;}
-    };
-    void poll();
-    const timer=window.setInterval(()=>{void poll();},5*60_000);
-    return()=>{alive=false;window.clearInterval(timer);};
-  },[enabled]);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
