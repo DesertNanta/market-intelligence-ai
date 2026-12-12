@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseBlsOfficialCalendar,parseFedMeetings,fetchOfficialUsCalendar,
+  parseBlsOfficialCalendar,parseFedMeetings,parseBlsOfficialMonthlyHtml,fetchOfficialUsCalendar,
   easternCalendarDay,
 } from "../src/lib/us-official-macro.ts";
 import {assessUsNewsGuard} from "../src/lib/us-macro-high-impact.ts";
@@ -90,4 +90,38 @@ test("Official source failure or incomplete Fed schedule => UNAVAILABLE rather t
     {status:200});
   assert.equal((await fetchOfficialUsCalendar(asOf,blsOnly)).status,"UNAVAILABLE");
   assert.throws(()=>parseBlsOfficialCalendar("invalid",asOf));
+});
+
+test("official BLS month-list fallback parses real-world row format and preserves ET-to-WITA accuracy",()=>{
+  const html=[
+    "<html><h1>December 2026</h1><div>Date Time Release</div>",
+    "<p>Tuesday, December 15, 2026 08:30 AM Producer Price Index for November 2026</p>",
+    "<p>Wednesday, December 16, 2026 10:00 AM Unknown Economic Data</p>",
+    "<p>NOTE: All times on calendar are Eastern Time.</p></html>",
+  ].join(" ");
+  const results=parseBlsOfficialMonthlyHtml(html,asOf);
+  assert.equal(results.length,1);
+  assert.equal(results[0].kind,"PPI");
+  assert.equal(results[0].atUTC,"2026-12-15T13:30:00.000Z");
+});
+test("when official BLS iCal is denied, the subscription-free monthly page may recover",async()=>{
+  const monthly=[
+    "<html><h1>December 2026</h1><p>Date Time Release</p>",
+    "<p>Tuesday, December 15, 2026 08:30 AM Producer Price Index for November 2026</p>",
+    "<p>NOTE: All times on calendar are Eastern Time.</p></html>",
+  ].join("");
+  const calls=[];
+  const mock=async url=>{
+    calls.push(url);
+    if(url.endsWith("bls.ics"))return new Response("forbidden",{status:403});
+    if(url.includes("fomccalendars"))return new Response(fedHtml,{status:200});
+    if(url.endsWith("12_sched_list.htm"))return new Response(monthly,{status:200});
+    return new Response("Forbidden",{status:403});
+  };
+  const result=await fetchOfficialUsCalendar(asOf,mock);
+  assert.equal(result.status,"AVAILABLE");
+  assert.ok(result.events.some(e=>e.kind==="PPI"));
+  assert.ok(result.events.some(e=>e.kind==="FOMC"));
+  assert.ok(calls.some(x=>x.includes("2026/12_sched_list.htm")));
+  assert.ok(!JSON.stringify(result).includes("api_token"));
 });
