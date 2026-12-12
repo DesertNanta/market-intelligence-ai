@@ -66,7 +66,8 @@ test("official BLS/Fed source does not require an API key and blocks FOMC for fu
   assert.equal(response.source,"OFFICIAL_BLS_FED");
   assert.equal(response.status,"AVAILABLE");
   assert.equal(response.events.length,3);
-  assert.equal(fetched.length,2);
+  // iCalendar + two monthly backups + Fed are fetched concurrently.
+  assert.equal(fetched.length,4);
   assert.ok(fetched.every(url=>url.startsWith("https://www.bls.gov/")||
       url.startsWith("https://www.federalreserve.gov/")));
   assert.equal(assessUsNewsGuard(response,new Date("2027-01-27T18:00:00Z")).status,
