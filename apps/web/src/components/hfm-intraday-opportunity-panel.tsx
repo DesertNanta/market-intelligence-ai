@@ -100,7 +100,7 @@ export function HfmIntradayOpportunityPanel({
           tradeReady?:boolean;liveReleaseFeed?:boolean;
         };
         if(!response.ok||!payload.ok||!payload.calendar||
-          payload.calendar.source!=="EODHD_ECONOMIC_EVENTS"||
+          payload.calendar.source!=="OFFICIAL_BLS_FED"||
           payload.tradeReady!==false||payload.liveReleaseFeed!==false)
           throw Error("Economic calendar unverified");
         if(alive)setNewsCalendar(payload.calendar);
@@ -331,7 +331,7 @@ export function HfmIntradayOpportunityPanel({
       NEWS GATE: {newsGuard.status==="BLACKOUT"
         ?"BLACKOUT · JANGAN ENTRY":newsGuard.status==="CALENDAR_UNVERIFIED"
         ?"BELUM TERVERIFIKASI · JANGAN ENTRY BERDASARKAN NEWS"
-        :"Tidak ada blackout terdeteksi dalam cakupan provider; BUKAN izin entry live"}.
+        :"Tidak ada blackout terdeteksi dalam cakupan resmi terbatas; BUKAN izin entry live"}.
       {" "}{newsGuard.reason}
     </div>
     {!enabled ? <p className="mt-4 text-xs text-slate-400">
