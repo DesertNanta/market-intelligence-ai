@@ -41,7 +41,7 @@ export function UsMacroNewsPanel(){
         const payload=await res.json() as Response;
         if(!res.ok||!payload.ok||!payload.calendar||
           !["AVAILABLE","UNAVAILABLE"].includes(payload.calendar.status)||
-          payload.calendar.source!=="EODHD_ECONOMIC_EVENTS"||
+          payload.calendar.source!=="OFFICIAL_BLS_FED"||
           payload.tradeReady!==false||payload.liveReleaseFeed!==false)
           throw Error("Jadwal berita tidak dapat diverifikasi.");
         if(alive){
@@ -52,7 +52,7 @@ export function UsMacroNewsPanel(){
       }catch{
         if(alive){
           setCalendar(null);
-          setError("Economic Events API atau login belum tersedia. Jangan menganggap tidak ada berita.");
+          setError("Sumber jadwal BLS/Fed atau login tidak tersedia. Jangan menganggap tidak ada berita.");
         }
       }finally{
         working=false;
@@ -84,9 +84,10 @@ export function UsMacroNewsPanel(){
         </p>
         <h2 className="mt-2 text-xl font-semibold text-white">Berita besar & pengaman entry Gold</h2>
         <p className="mt-2 text-sm leading-6 text-slate-400">
-          Jadwal CPI, NFP, FOMC, PCE, PPI, GDP dan Retail Sales dari EODHD bila paket mengizinkan.
-          Ini adalah daftar kategori berdampak tinggi menurut aturan aplikasi,
-          bukan label resmi tingkat dampak dari penyedia atau data rilis tick-by-tick.
+          Jadwal resmi BLS untuk CPI, NFP dan PPI serta hari pertemuan FOMC menurut The Fed,
+          tanpa langganan. Kalender ini tidak menyediakan forecast/actual maupun
+          waktu pasti pengumuman FOMC; PCE, GDP, Retail Sales dan peristiwa mendadak
+          belum tercakup. Tidak ada sinyal berita live.
         </p>
       </div>
       <span className="work-tag">{loading?"Memeriksa kalender":calendar?.status??"BELUM TERVERIFIKASI"}</span>
@@ -95,12 +96,13 @@ export function UsMacroNewsPanel(){
       <div className="flex items-center gap-2 font-semibold text-amber-100">
         <ShieldAlert size={16}/>
         {guard.status==="BLACKOUT"?"NEWS BLACKOUT · JANGAN ENTRY":
-          guard.status==="NO_BLACKOUT_DETECTED"?"Tidak terdeteksi blackout dalam cakupan provider":
+          guard.status==="NO_BLACKOUT_DETECTED"?"Tidak terdeteksi blackout dalam cakupan resmi TERBATAS":
           "NEWS UNVERIFIED · JANGAN ENTRY BERDASARKAN KALENDER"}
       </div>
       <p className="mt-2 text-xs leading-6 text-slate-300">{guard.reason}</p>
       {guard.activeEvent&&<p className="mt-2 text-sm text-amber-100">
-        {guard.activeEvent.kind}: {guard.activeEvent.label} — {wita(guard.activeEvent.atUTC)}
+        {guard.activeEvent.kind}: {guard.activeEvent.label} — {guard.activeEvent.allDayEastern
+          ?"Sepanjang hari pertemuan (waktu statement belum dipastikan)":wita(guard.activeEvent.atUTC)}
       </p>}
       <p className="mt-2 text-xs text-slate-400">
         Status strategi XAUUSD tetap EXPERIMENTAL / NOT READY FOR LIVE. Tidak ada order otomatis.
@@ -114,23 +116,23 @@ export function UsMacroNewsPanel(){
     {calendar?.status==="AVAILABLE"&&(
       <div className="mt-4 space-y-3">
         {next.length===0?<p className="text-sm text-slate-400">
-          Tidak ada kategori besar berikutnya di hasil provider yang terambil.
-          Ini tidak membuktikan jadwal resmi kosong.
+          Belum ada jadwal kategori yang terdeteksi pada cakupan BLS/Fed yang terambil.
+          Ini tidak membuktikan tidak ada berita berdampak tinggi.
         </p>:next.map(event=>(
           <article key={event.id} className="rounded-xl border border-white/10 bg-white/[.02] p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="work-tag">{event.kind}</span>
               <strong className="text-sm text-slate-100">{event.label}</strong>
-              <span className="text-xs text-cyan-200">{wita(event.atUTC)}</span>
+              <span className="text-xs text-cyan-200">{event.allDayEastern?"Hari rapat FOMC (jam pernyataan belum diketahui)":wita(event.atUTC)}</span>
             </div>
             <p className="mt-2 text-xs text-slate-300">
-              Perkiraan: {number(event.estimate)} · Aktual: {number(event.actual)} ·
+              Jadwal resmi saja. Forecast: {number(event.estimate)} · Aktual: {number(event.actual)} ·
               Sebelumnya: {number(event.previous)}
             </p>
             <p className="mt-2 text-xs leading-5 text-slate-400">
               {newsScenario(event.kind)}
             </p>
-            {Date.parse(event.atUTC)<=stamp&&(
+            {!event.allDayEastern&&Date.parse(event.atUTC)<=stamp&&(
               <p className="mt-2 rounded-lg border border-amber-400/20 px-3 py-2 text-xs text-amber-100">
                 Interpretasi aktual vs perkiraan: {interpretUsMacroSurprise(event,new Date(stamp)).text}
               </p>
