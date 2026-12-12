@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const workspaces = [
   { href: "/workspace/stock", icon: BarChart3, label: "Cari Saham BEI", text: "Masukkan kode atau nama saham; ambil data EOD otomatis setelah API diaktifkan.", chip: "AUTO EOD API" },
-  { href: "/workspace/gold", icon: TrendingUp, label: "Gold XAUUSD", text: "Analisis historis XAUUSD.FOREX otomatis tanpa CSV; data broker CSV tetap opsional.", chip: "AUTO EOD" },
+  { href: "/workspace/gold", icon: TrendingUp, label: "Gold XAUUSD", text: "Harga HFM MT5 lokal read-only, riset M5 dan peringatan berita besar USD; belum ada order otomatis.", chip: "HFM READ-ONLY" },
   { href: "/workspace/watchlist", icon: Eye, label: "My Watchlist", text: "Daftar simbol pribadi yang tersimpan di akun.", chip: "PERSISTENT" },
   { href: "/workspace/history", icon: BookOpenText, label: "Analysis Journal", text: "Catatan dan observasi trading pribadi.", chip: "PERSISTENT" },
 ];
@@ -22,8 +22,8 @@ export default async function WorkspaceHome() {
       <PageHeading
         eyebrow="YOUR TRADING DESK"
         title="Market Overview"
-        description="Satu ruang kerja untuk memantau daftar instrumen dan mencatat analisis berdasarkan sumber data nyata."
-        action={<Link href="/workspace/stock" className="work-button"><FileUp size={16} /> Cari saham <ArrowUpRight size={15} /></Link>}
+        description="Buka Decision Desk untuk memantau saham BEI, Gold HFM, dan berita besar AS dalam satu layar. Data harus lolos QC sumber sebelum digunakan."
+        action={<Link href="/workspace/desk" className="work-button"><Activity size={16} /> Buka Decision Desk <ArrowUpRight size={15} /></Link>}
       />
       {loadError && <div role="alert" className="rounded-xl border border-rose-500/25 bg-rose-500/10 p-4 text-sm text-rose-200">{loadError}</div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
