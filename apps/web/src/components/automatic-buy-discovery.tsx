@@ -6,6 +6,7 @@ import { ArrowRight,BarChart3,RefreshCw,ShieldAlert,Sparkles } from "lucide-reac
 import type { AutomaticIdxDiscoveryResponse } from "@/app/api/market/discover/route";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
 import { IdxEntryReadinessPanel } from "@/components/idx-entry-readiness-panel";
+import type {WatchFundamentalAudit} from "@/lib/idx-watch-fundamental-cache";
 import { summarizeIdxScreenRejections,selectIdxTechnicalWatch } from "@/lib/idx-discovery-diagnostics";
 
 type Payload={ok:boolean;cached?:boolean;data?:AutomaticIdxDiscoveryResponse;message?:string};
@@ -17,6 +18,31 @@ export function AutomaticBuyDiscovery() {
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [selected,setSelected]=useState<string|null>(null);
+  const [fundamentalChecks,setFundamentalChecks]=useState<Record<string,WatchFundamentalAudit>>({});
+  const [fundamentalErrors,setFundamentalErrors]=useState<Record<string,string>>({});
+  const [fundamentalBusy,setFundamentalBusy]=useState<string|null>(null);
+  const checkFundamental=useCallback(async(symbol:string)=>{
+    setFundamentalBusy(symbol);
+    setFundamentalErrors(errors=>({...errors,[symbol]:""}));
+    try{
+      const res=await fetch("/api/market/fundamentals/watch",{
+        method:"POST",credentials:"same-origin",cache:"no-store",
+        headers:{"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({symbol}),
+      });
+      const body=await res.json() as {
+        ok:boolean;cached?:boolean;message?:string;
+        data?:WatchFundamentalAudit;
+      };
+      if(!res.ok||!body.ok||!body.data)
+        throw Error(body.message??"Pemeriksaan fundamental tidak tersedia.");
+      setFundamentalChecks(previous=>({...previous,[symbol]:body.data!}));
+    }catch(error){
+      setFundamentalErrors(previous=>({
+        ...previous,[symbol]:error instanceof Error?error.message:"Gagal memeriksa fundamental.",
+      }));
+    }finally{setFundamentalBusy(null);}
+  },[]);
   const load=useCallback(async()=>{
     setLoading(true);setError("");
     try{
@@ -28,6 +54,8 @@ export function AutomaticBuyDiscovery() {
       if(!response.ok||!body.ok||!body.data)
         throw Error(body.message??"Rekomendasi pasar belum tersedia.");
       setReport(body.data);
+      setFundamentalChecks({});
+      setFundamentalErrors({});
       setCached(Boolean(body.cached));
       setSelected(current=>current&&body.data!.candidates.some(x=>x.symbol===current)
         ?current:body.data!.topBuys[0]?.symbol??body.data!.candidates[0]?.symbol??null);
@@ -204,7 +232,8 @@ export function AutomaticBuyDiscovery() {
                 Tidak ada transaksi yang disarankan. Fundamental belum diverifikasi,
                 dan RVOL rendah atau kosong tidak boleh dianggap konfirmasi entry.
                 Urutan berdasarkan RVOL valid yang paling dekat ambang 0,70×,
-                bukan peluang keuntungan.
+                bukan peluang keuntungan. Pemeriksaan fundamental hanya berjalan
+                setelah tombol ditekan dan hasilnya dicache per akun hingga 24 jam.
               </p>
               {technicalWatch.length===0?(
                 <p className="mt-3 text-sm text-amber-200">
@@ -224,8 +253,41 @@ export function AutomaticBuyDiscovery() {
                         <p>RSI14: {item.summary.rsi14?.toFixed(1)??"Tidak tersedia"}</p>
                         <p>Nilai transaksi estimasi/hari: {rupiah(item.estimated20DayTurnoverIdr)}</p>
                         <p>Tanggal EOD: {item.summary.lastTradingDate}</p>
-                        <p className="text-amber-200">Fundamental: BELUM DIPERIKSA</p>
+                        <p className="text-amber-200">Fundamental: {fundamentalChecks[item.symbol]
+                          ?fundamentalChecks[item.symbol].fundamental.status
+                          :"BELUM DIPERIKSA"}</p>
                       </div>
+                      {fundamentalChecks[item.symbol]?(
+                        <div className="mt-3 rounded-lg border border-white/10 p-3 text-xs text-slate-300">
+                          <p className="font-semibold text-slate-100">
+                            Hasil audit fundamental (EODHD)
+                          </p>
+                          <p className="mt-1">Tahun laporan: {fundamentalChecks[item.symbol].fundamental.financialYear??"—"}</p>
+                          <p>ROE: {fundamentalChecks[item.symbol].fundamental.roePercent?.toFixed(1)??"—"}% ·
+                            P/E: {fundamentalChecks[item.symbol].fundamental.peTrailing?.toFixed(1)??"—"}×</p>
+                          <p>Margin bersih: {fundamentalChecks[item.symbol].fundamental.netMarginPercent?.toFixed(1)??"—"}% ·
+                            EPS: {fundamentalChecks[item.symbol].fundamental.epsIDR?.toFixed(2)??"—"}</p>
+                          {fundamentalChecks[item.symbol].fundamental.reasons.map((reason,index)=>(
+                            <p key={index} className="mt-1 text-amber-100">{reason}</p>
+                          ))}
+                          <p className="mt-2 font-semibold text-amber-200">
+                            Status trading tetap WAIT: RVOL belum terkonfirmasi. PASS fundamental bukan instruksi BUY.
+                          </p>
+                        </div>
+                      ):(
+                        <button type="button"
+                          disabled={fundamentalBusy!==null}
+                          onClick={()=>void checkFundamental(item.symbol)}
+                          className="work-button-secondary mt-3">
+                          {fundamentalBusy===item.symbol
+                            ?"Memeriksa fundamental…":"Periksa fundamental secara manual"}
+                        </button>
+                      )}
+                      {fundamentalErrors[item.symbol]&&(
+                        <p role="alert" className="mt-2 text-xs text-rose-200">
+                          {fundamentalErrors[item.symbol]}
+                        </p>
+                      )}
                       <Link href={"/workspace/stock?q="+encodeURIComponent(item.symbol)}
                         className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">
                         Analisis dan chart <ArrowRight size={14}/>
