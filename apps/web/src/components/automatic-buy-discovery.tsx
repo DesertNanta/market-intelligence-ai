@@ -98,7 +98,7 @@ export function AutomaticBuyDiscovery() {
               {report.funnel.technicalEligible===0
                 ? "Tidak ada saham yang lolos teknikal. Fundamental belum diminta, sehingga angka 0 Fundamental PASS / UNAVAILABLE tidak menunjukkan kualitas laporan atau akses paket Fundamental API. "
                 : `Fundamental API diperiksa pada saham yang lolos teknikal (permintaan: ${report.fundamentalRequests}). `}
-              Hanya hasil yang memenuhi teknikal, volume, harga >Rp50 hingga Rp5.000,
+              Hanya hasil yang memenuhi teknikal, volume, harga di atas Rp50 hingga Rp5.000,
               laporan laba dua tahun berurutan, identitas emiten, mata uang
               IDR, dan rasio fundamental yang dapat masuk daftar final.
               Tidak ada pemaksaan rekomendasi jika tidak lolos.
