@@ -175,3 +175,17 @@ test("BEA official release title is classified as PCE and blackouts are conserva
   assert.equal(guard.status,"BLACKOUT");
   assert.equal(guard.activeEvent.kind,"PCE");
 });
+
+test("missing BEA or Census schedule never clears a Gold news gate",()=>{
+  const now=new Date("2026-12-12T13:15:00Z");
+  const base={source:"OFFICIAL_BLS_FED",status:"AVAILABLE",
+    fetchedAtUTC:now.toISOString(),fromUTC:"2026-12-11T00:00:00.000Z",
+    throughUTC:"2026-12-30T00:00:00.000Z",
+    events:[],reason:null};
+  const unverified=assessUsNewsGuard({...base,
+    supplementaryCoverage:{bea:"AVAILABLE",census:"UNVERIFIED"}},now);
+  assert.equal(unverified.status,"CALENDAR_UNVERIFIED");
+  const fullyCovered=assessUsNewsGuard({...base,
+    supplementaryCoverage:{bea:"AVAILABLE",census:"AVAILABLE"}},now);
+  assert.equal(fullyCovered.status,"NO_BLACKOUT_DETECTED");
+});

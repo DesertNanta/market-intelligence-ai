@@ -131,6 +131,12 @@ export function assessUsNewsGuard(
       reason:"Jendela risiko: 30 menit sebelum hingga 45 menit sesudah rilis kategori besar. Tidak ada entry otomatis.",
     };
   }
+  // Do not claim a safe news window if optional official PCE/GDP or Retail
+  // calendars are missing. Verified blackouts above take precedence.
+  if(calendar.supplementaryCoverage&&
+      (calendar.supplementaryCoverage.bea!=="AVAILABLE"||
+       calendar.supplementaryCoverage.census!=="AVAILABLE"))
+    return unknown("Cakupan kalender gratis BEA (PCE/GDP) atau Census (Retail Sales) belum lengkap; tidak aman menyimpulkan bebas berita.");
   return {
     status:"NO_BLACKOUT_DETECTED",nearestEvent:ranked[0]?.event??null,
     minutesToNearest:ranked[0]?Math.round(ranked[0].minutes):null,
