@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   classifyUsMacro,normalizeUsMacroEvents,
-  assessUsNewsGuard,newsScenario,
+  assessUsNewsGuard,newsScenario,interpretUsMacroSurprise,
 } from "../src/lib/us-macro-high-impact.ts";
 const now=new Date("2026-12-12T12:00:00.000Z");
 const rows=[
@@ -73,4 +73,20 @@ test("scenario analysis explicitly distinguishes conditional macro effect from B
     assert.ok(explanation.length>30);
     assert.ok(!explanation.includes("BUY NOW"));
   }
+});
+
+test("post-release inflation and payroll surprises are only conditional pressures, never BUY or SELL",()=>{
+  const e=normalizeUsMacroEvents(rows)[0];
+  const before=interpretUsMacroSurprise(e,new Date("2026-12-12T12:19:00Z"));
+  assert.equal(before.status,"NOT_RELEASED");
+  const after=new Date("2026-12-12T12:21:00Z");
+  assert.equal(interpretUsMacroSurprise(e,after).status,"NO_VERIFIED_SURPRISE");
+  const upside=interpretUsMacroSurprise({...e,actual:2.9},after);
+  assert.equal(upside.status,"GOLD_DOWN_PRESSURE");
+  assert.match(upside.text,/Bukan perintah SELL/);
+  const downside=interpretUsMacroSurprise({...e,actual:2.1},after);
+  assert.equal(downside.status,"GOLD_UP_PRESSURE");
+  assert.match(downside.text,/Bukan perintah BUY/);
+  const fomc={...e,kind:"FOMC",label:"FOMC Rate Decision",actual:4,estimate:3.75};
+  assert.equal(interpretUsMacroSurprise(fomc,after).status,"MULTI_FACTOR");
 });
