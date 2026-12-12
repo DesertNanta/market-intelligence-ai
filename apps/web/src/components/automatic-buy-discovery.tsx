@@ -6,6 +6,7 @@ import { ArrowRight,BarChart3,RefreshCw,ShieldAlert,Sparkles } from "lucide-reac
 import type { AutomaticIdxDiscoveryResponse } from "@/app/api/market/discover/route";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
 import { IdxEntryReadinessPanel } from "@/components/idx-entry-readiness-panel";
+import { summarizeIdxScreenRejections } from "@/lib/idx-discovery-diagnostics";
 
 type Payload={ok:boolean;cached?:boolean;data?:AutomaticIdxDiscoveryResponse;message?:string};
 const rupiah=(n:number|null,digits=0)=>n===null?"–":
@@ -85,7 +86,7 @@ export function AutomaticBuyDiscovery() {
                 ["Riwayat valid",report.funnel.historyAnalyzed],
                 ["Teknikal lolos",report.funnel.technicalEligible],
                 ["Fundamental PASS",report.funnel.fundamentalsPassed],
-                ["Fundamental tidak ada",report.funnel.fundamentalsUnavailable],
+                ["Fundamental UNAVAILABLE",report.funnel.fundamentalsUnavailable],
                 ["BUY bersyarat",report.funnel.shortlisted],
               ] as [string,number][]).map(([label,value])=>
                 <div key={label} className="rounded-lg border border-white/10 p-3">
@@ -94,7 +95,10 @@ export function AutomaticBuyDiscovery() {
                 </div>)}
             </div>
             <p className="mt-2 text-xs leading-5 text-slate-400">
-              Hanya hasil yang memenuhi teknikal, volume, harga Rp50–Rp5.000,
+              {report.funnel.technicalEligible===0
+                ? "Tidak ada saham yang lolos teknikal. Fundamental belum diminta, sehingga angka 0 Fundamental PASS / UNAVAILABLE tidak menunjukkan kualitas laporan atau akses paket Fundamental API. "
+                : `Fundamental API diperiksa pada saham yang lolos teknikal (permintaan: ${report.fundamentalRequests}). `}
+              Hanya hasil yang memenuhi teknikal, volume, harga >Rp50 hingga Rp5.000,
               laporan laba dua tahun berurutan, identitas emiten, mata uang
               IDR, dan rasio fundamental yang dapat masuk daftar final.
               Tidak ada pemaksaan rekomendasi jika tidak lolos.
@@ -110,8 +114,10 @@ export function AutomaticBuyDiscovery() {
             <div className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/[.03] p-5">
               <p className="font-semibold text-amber-100">Saat ini tidak ada saham yang lolos seluruh filter BUY.</p>
               <p className="mt-2 text-sm leading-6 text-slate-400">
-                Ini adalah hasil WAIT untuk sampel yang diuji, bukan bukti seluruh pasar sedang bearish.
-                Aplikasi tidak akan mengarang rekomendasi ketika tren, likuiditas, atau data fundamental tidak mendukung. Bila paket Fundamental API belum aktif, tidak ada saham yang dilabeli lolos fundamental.
+                {report.funnel.technicalEligible===0
+                  ? "Semua saham pada sampel gagal setidaknya satu syarat teknikal, harga, likuiditas, atau kualitas EOD. Fundamental belum diuji; lihat alasan penolakan per saham di bawah."
+                  : "Saham yang lolos teknikal tidak semuanya memenuhi verifikasi fundamental atau pembatasan shortlist; periksa hasil dan kegagalan data di bawah."}
+                {" "}WAIT hanya berlaku untuk sampel yang dianalisis, bukan seluruh pasar BEI.
               </p>
             </div>
           ):(
@@ -198,10 +204,32 @@ export function AutomaticBuyDiscovery() {
               ))}
             </div>
           )}
-          <details className="mt-4 rounded-xl border border-white/10 p-4">
+          <details open={report.topBuys.length===0} className="mt-4 rounded-xl border border-white/10 p-4">
             <summary className="cursor-pointer text-sm font-semibold text-slate-200">
-              Transparansi universe, hasil WAIT dan kegagalan data
+              Mengapa saham tidak lolos? · transparansi universe dan data
             </summary>
+            {report.candidates.some(item=>!item.eligibleBuy)&&(
+              <div className="mt-3 rounded-lg border border-white/10 bg-slate-950/20 p-3">
+                <p className="text-xs font-semibold text-slate-200">
+                  Hambatan yang paling sering muncul dalam sampel
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Satu saham bisa gagal beberapa filter sekaligus. Hitungan berikut
+                  menunjukkan jumlah saham yang terkena setiap alasan, bukan total transaksi
+                  atau kondisi seluruh saham di BEI.
+                </p>
+                <div className="mt-2 space-y-1">
+                  {summarizeIdxScreenRejections(report.candidates).slice(0,6).map(item=>(
+                    <div key={item.reason} className="flex gap-2 text-xs leading-5 text-slate-300">
+                      <span className="min-w-16 shrink-0 font-semibold text-amber-200">
+                        {item.stocks} saham
+                      </span>
+                      <span>{item.reason}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <p className="mt-3 text-xs leading-6 text-slate-400">
               Hanya {report.testedCount} saham dengan histori valid dari
               {report.candidateUniverseCount} kandidat awal terhitung. Peringkat tidak
@@ -210,7 +238,7 @@ export function AutomaticBuyDiscovery() {
             <div className="mt-3 space-y-2">
               {report.candidates.map(item=>(
                 <p key={item.symbol} className="text-xs leading-6 text-slate-400">
-                  {item.symbol} · Fundamental: {item.fundamentals?.status??"BELUM DIPERIKSA"} · {item.eligibleBuy
+                  {item.symbol} · Fundamental: {item.fundamentals?.status??"BELUM DIPERIKSA (belum lolos filter teknikal)"} · {item.eligibleBuy
                     ?"BUY bersyarat (teknikal + fundamental), skor "+item.score
                     :"WAIT / tidak lolos: "+item.eligibilityReasons.join("; ")}
                 </p>
