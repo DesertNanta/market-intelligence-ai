@@ -190,6 +190,9 @@ export function HfmIntradayOpportunityPanel({
   const observedToday = fromBackground ? background.candidatesToday : localHistory.length;
   const shownCandidate = fromBackground ? background.activeCandidate : candidate;
   const newsGuard=assessUsNewsGuard(newsCalendar,new Date(nowMs>0?nowMs:0));
+  // Never present indicative broker entry/stop/target as a current plan
+  // while a news blackout is active or official coverage is unverified.
+  const planVisible=!!shownCandidate&&newsGuard.status==="NO_BLACKOUT_DETECTED";
   const freshness = !!shownCandidate && nowMs <= Date.parse(shownCandidate.expiresAtUTC) &&
     (!fromBackground || background.dataReady);
   const waitReason = fromBackground
@@ -225,8 +228,8 @@ export function HfmIntradayOpportunityPanel({
       <div className="rounded-lg border border-white/10 p-3">
         <p className="text-[11px] text-slate-400">Status scanner sekarang</p>
         <p className={"mt-2 text-lg font-semibold " +
-          (shownCandidate && freshness ? "text-cyan-100" : "text-amber-100")}>
-          {shownCandidate && freshness ? shownCandidate.side + " · KANDIDAT" : "WAIT"}
+          (planVisible && freshness ? "text-cyan-100" : "text-amber-100")}>
+          {planVisible && freshness ? shownCandidate.side + " · KANDIDAT" : "WAIT"}
         </p>
       </div>
       <div className="rounded-lg border border-white/10 p-3 col-span-2 md:col-span-1">
@@ -336,7 +339,7 @@ export function HfmIntradayOpportunityPanel({
     </div>
     {!enabled ? <p className="mt-4 text-xs text-slate-400">
       Hubungkan bridge MT5 read-only untuk mulai memantau kandidat.
-    </p> : shownCandidate && freshness ? (
+    </p> : planVisible && freshness ? (
       <div className="mt-4 rounded-xl border border-cyan-400/20 p-4">
         <div className="flex flex-wrap justify-between gap-2">
           <strong className="text-sm text-cyan-100">
@@ -365,7 +368,9 @@ export function HfmIntradayOpportunityPanel({
         </p>
       </div>
     ) : <div className="mt-4 rounded-lg border border-amber-400/20 p-3 text-xs text-amber-100">
-      WAIT · {waitReason} Jangan memaksa entry hanya untuk memenuhi target harian.
+      WAIT · {newsGuard.status==="NO_BLACKOUT_DETECTED" ?waitReason:
+        "News gate menahan tampilan level entry; status kalender "+newsGuard.status+
+        ". "+newsGuard.reason} Jangan memaksa entry hanya untuk memenuhi target harian.
     </div>}
     {visibleHistory.length > 0 && <details className="mt-4 rounded-lg border border-white/10 p-3">
       <summary className="cursor-pointer text-xs font-semibold text-slate-200">
