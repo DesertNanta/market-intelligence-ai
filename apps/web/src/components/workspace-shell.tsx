@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { logout } from "@/app/login/actions";
 import {
-  Activity, BarChart3, BookOpenText, ChartNoAxesCombined, ChevronRight,
+  Activity, BarChart3, BookOpenText, CalendarClock, ChartNoAxesCombined, ChevronRight,
   CircleHelp, Compass, Eye, Gem, LayoutDashboard, LogOut, Settings2, ShieldCheck,
   TrendingUp, Waves,
 } from "lucide-react";
 
 const sections = [
   { href: "/workspace", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/workspace/desk", label: "Decision Desk · Semua Pasar", icon: CalendarClock },
   { href: "/workspace/watchlist", label: "Watchlist", icon: Eye },
   { href: "/workspace/stock", label: "Analisis Saham", icon: BarChart3 },
   { href: "/workspace/gold", label: "Analisis Gold", icon: Gem },
