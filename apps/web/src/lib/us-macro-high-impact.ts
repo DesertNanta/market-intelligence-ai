@@ -131,3 +131,40 @@ export function newsScenario(kind:UsMacroKind):string{
       return "Selisih aktual versus konsensus dapat mengubah ekspektasi USD dan yield. Tidak ada arah XAUUSD yang bisa dipastikan dari angka tunggal.";
   }
 }
+
+
+/**
+ * Observed macro surprise, not a price forecast. Directional associations
+ * are contingent on all else being equal. Cannot identify a profitable
+ * XAUUSD entry, especially through FOMC/volatile first minutes.
+ */
+export function interpretUsMacroSurprise(
+  event:UsMacroEvent,now:Date=new Date(),
+):{
+  status:"NOT_RELEASED"|"NO_VERIFIED_SURPRISE"|"GOLD_UP_PRESSURE"|
+    "GOLD_DOWN_PRESSURE"|"MULTI_FACTOR";
+  text:string;
+}{
+  const release=Date.parse(event.atUTC);
+  if(!Number.isFinite(now.valueOf())||!Number.isFinite(release)||
+    now.valueOf()<release)
+    return {status:"NOT_RELEASED",
+      text:"Angka aktual belum jatuh tempo. Jangan memilih BUY/SELL hanya dari forecast."};
+  if(event.actual===null||event.estimate===null||
+    !Number.isFinite(event.actual)||!Number.isFinite(event.estimate))
+    return {status:"NO_VERIFIED_SURPRISE",
+      text:"Aktual atau konsensus belum tersedia/terverifikasi dari provider."};
+  if(event.actual===event.estimate)
+    return {status:"NO_VERIFIED_SURPRISE",
+      text:"Aktual sama dengan konsensus pada nilai provider; reaksi gold belum dapat disimpulkan."};
+  if(event.kind==="FOMC"||
+     event.kind==="GDP"||event.kind==="RETAIL_SALES")
+    return {status:"MULTI_FACTOR",
+      text:"Angka di atas/bawah konsensus perlu dikaitkan dengan komponen, revisi, pernyataan, USD dan yield; belum ada bias gold yang aman."};
+  const high=event.actual>event.estimate;
+  return high
+    ?{status:"GOLD_DOWN_PRESSURE",
+      text:"Aktual melebihi konsensus; secara heuristik dapat menambah tekanan turun gold melalui USD/yield. Bukan perintah SELL, tunggu reaksi harga/spread."}
+    :{status:"GOLD_UP_PRESSURE",
+      text:"Aktual di bawah konsensus; secara heuristik dapat menambah dukungan gold melalui USD/yield. Bukan perintah BUY, tunggu reaksi harga/spread."};
+}
