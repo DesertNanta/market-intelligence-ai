@@ -117,3 +117,18 @@ test("signed verified BUY cache accepts shares above Rp5,000 when entry, stop, a
   const signed=signIdxDiscoveryCache(x,uidA,secret);
   assert.equal(verifyIdxDiscoveryCache(signed,uidA,secret,now)?.topBuys[0]?.symbol,"BBCA");
 });
+
+test("JSONB key reordering does not invalidate a legitimate per-account signed cache",()=>{
+  const snapshot=signIdxDiscoveryCache(report(),uidA,secret);
+  const recursivelyReordered=(v)=>{
+    if(Array.isArray(v))return v.map(recursivelyReordered);
+    if(v&&typeof v==="object")
+      return Object.fromEntries(Object.entries(v).reverse().map(([k,x])=>[k,recursivelyReordered(x)]));
+    return v;
+  };
+  const rehydrated=recursivelyReordered(snapshot);
+  assert.equal(verifyIdxDiscoveryCache(rehydrated,uidA,secret,now)?.topBuys[0]?.symbol,"BBCA");
+  const tampered=recursivelyReordered(snapshot);
+  tampered.data.candidates[0].summary.close=9999;
+  assert.equal(verifyIdxDiscoveryCache(tampered,uidA,secret,now),null);
+});
