@@ -6,7 +6,7 @@ import { ArrowRight,BarChart3,RefreshCw,ShieldAlert,Sparkles } from "lucide-reac
 import type { AutomaticIdxDiscoveryResponse } from "@/app/api/market/discover/route";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
 import { IdxEntryReadinessPanel } from "@/components/idx-entry-readiness-panel";
-import { summarizeIdxScreenRejections } from "@/lib/idx-discovery-diagnostics";
+import { summarizeIdxScreenRejections,selectIdxTechnicalWatch } from "@/lib/idx-discovery-diagnostics";
 
 type Payload={ok:boolean;cached?:boolean;data?:AutomaticIdxDiscoveryResponse;message?:string};
 const rupiah=(n:number|null,digits=0)=>n===null?"–":
@@ -41,6 +41,7 @@ export function AutomaticBuyDiscovery() {
     const timer=window.setTimeout(()=>{void load();},0);
     return ()=>window.clearTimeout(timer);
   },[load]);
+  const technicalWatch=report?selectIdxTechnicalWatch(report.candidates):[];
   return (
     <section className="work-card p-6" aria-label="Penemuan otomatis saham BEI yang memenuhi filter BUY">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -188,6 +189,52 @@ export function AutomaticBuyDiscovery() {
                 );
               })}
             </div>
+          )}
+          {report.topBuys.length===0&&(
+            <section className="mt-5 rounded-xl border border-white/10 bg-white/[.02] p-5" aria-label="Saham untuk dipantau, bukan rekomendasi BUY">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-semibold text-slate-100">
+                  Saham untuk dipantau · belum memenuhi syarat BUY
+                </h3>
+                <span className="work-tag">WAIT · EOD</span>
+              </div>
+              <p className="mt-2 text-xs leading-6 text-slate-400">
+                Pilihan berikut hanya dari sampel dengan setup teknikal BUY historis
+                yang tertahan <strong className="text-slate-200">semata-mata karena RVOL20</strong>.
+                Tidak ada transaksi yang disarankan. Fundamental belum diverifikasi,
+                dan RVOL rendah atau kosong tidak boleh dianggap konfirmasi entry.
+                Urutan berdasarkan RVOL valid yang paling dekat ambang 0,70×,
+                bukan peluang keuntungan.
+              </p>
+              {technicalWatch.length===0?(
+                <p className="mt-3 text-sm text-amber-200">
+                  Belum ada saham dengan hanya satu hambatan RVOL20 pada sampel saat ini.
+                  Jangan memaksakan BUY.
+                </p>
+              ):(
+                <div className="mt-4 grid gap-3 md:grid-cols-3">
+                  {technicalWatch.map(item=>(
+                    <article key={item.symbol} className="rounded-lg border border-white/10 bg-slate-950/20 p-4">
+                      <p className="text-lg font-semibold text-white">{item.symbol}.JK</p>
+                      <p className="mt-1 text-xs text-slate-400">{item.name}</p>
+                      <div className="mt-3 space-y-1 text-xs text-slate-300">
+                        <p>Close EOD: <strong>{rupiah(item.summary.close)}</strong></p>
+                        <p>RVOL20: <strong>{item.summary.relativeVolume20===null
+                          ?"Tidak tersedia":item.summary.relativeVolume20.toFixed(2)+"×"}</strong> · wajib ≥0,70×</p>
+                        <p>RSI14: {item.summary.rsi14?.toFixed(1)??"Tidak tersedia"}</p>
+                        <p>Nilai transaksi estimasi/hari: {rupiah(item.estimated20DayTurnoverIdr)}</p>
+                        <p>Tanggal EOD: {item.summary.lastTradingDate}</p>
+                        <p className="text-amber-200">Fundamental: BELUM DIPERIKSA</p>
+                      </div>
+                      <Link href={"/workspace/stock?q="+encodeURIComponent(item.symbol)}
+                        className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">
+                        Analisis dan chart <ArrowRight size={14}/>
+                      </Link>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
           {selected&&(
             <div className="mt-5 space-y-5">
