@@ -51,15 +51,19 @@ export function rankIdxCandidate(
   if(turnover===null||turnover<1_000_000_000)
     reasons.push("Perkiraan nilai transaksi 20 sesi kurang dari Rp1 miliar/hari.");
   if(summary.close<=50)reasons.push("Harga harus di atas Rp50 (bukan sama dengan Rp50).");
-  if(summary.close>5000)reasons.push("Harga harus maksimal Rp5.000, sesuai batas saham yang dipilih.");
   if(summary.rsi14===null||summary.rsi14<45||summary.rsi14>72)
     reasons.push("RSI14 tidak berada di rentang kerja 45–72.");
   if(summary.relativeVolume20===null||summary.relativeVolume20<0.70)
     reasons.push("RVOL20 di bawah 0,70× atau tidak tersedia.");
-  if(entryDistance===null||entryDistance<0||entryDistance>7)
-    reasons.push("Entry breakout terlalu jauh (>7%) dari penutupan EOD, atau tidak valid.");
-  if(stopDistance===null||stopDistance<=0||stopDistance>8)
-    reasons.push("Jarak stop teoritis lebih dari 8% entry atau tidak valid.");
+  // Missing entry/stop after a WAIT decision is NOT evidence of an
+  // overextended BUY setup. Only evaluate distances for an actual BUY plan.
+  if(summary.decision==="BUY"&&summary.entry!==null&&summary.stopLoss!==null
+    &&summary.takeProfit1!==null){
+    if(entryDistance===null||entryDistance<0||entryDistance>7)
+      reasons.push("Entry breakout BUY lebih dari 7% dari penutupan EOD, atau tidak valid.");
+    if(stopDistance===null||stopDistance<=0||stopDistance>8)
+      reasons.push("Stop BUY lebih dari 8% dari entry, atau tidak valid.");
+  }
   if(summary.atr14===null||summary.atr14<=0||
     summary.atr14/summary.close>0.08){
     reasons.push("ATR14 melebihi 8% penutupan, atau ATR tidak tersedia.");
@@ -80,6 +84,7 @@ export function rankIdxCandidate(
   const selectionNotes=[
     "Skor adalah prioritas heuristik, bukan win rate atau probabilitas naik.",
     "Setup BUY belum tentu terpicu; harga broker, antrean, ARA/ARB, berita emiten dan risiko eksekusi belum diverifikasi.",
+    "Harga minimum lebih dari Rp50; harga tinggi bukan veto otomatis, namun likuiditas dan risiko tetap wajib lolos.",
   ];
   if(!candidate.sector)selectionNotes.push(
     "Klasifikasi sektor belum tersedia; pembatasan konsentrasi sektor tidak bisa dipastikan.");
