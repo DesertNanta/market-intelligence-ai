@@ -3,7 +3,7 @@
 import {useEffect,useState} from "react";
 import {CalendarClock,ShieldAlert} from "lucide-react";
 import {
-  newsScenario,assessUsNewsGuard,
+  newsScenario,assessUsNewsGuard,interpretUsMacroSurprise,
   type UsMacroCalendar,type UsNewsGuard,
 } from "@/lib/us-macro-high-impact";
 
@@ -130,6 +130,11 @@ export function UsMacroNewsPanel(){
             <p className="mt-2 text-xs leading-5 text-slate-400">
               {newsScenario(event.kind)}
             </p>
+            {Date.parse(event.atUTC)<=stamp&&(
+              <p className="mt-2 rounded-lg border border-amber-400/20 px-3 py-2 text-xs text-amber-100">
+                Interpretasi aktual vs perkiraan: {interpretUsMacroSurprise(event,new Date(stamp)).text}
+              </p>
+            )}
           </article>
         ))}
       </div>
