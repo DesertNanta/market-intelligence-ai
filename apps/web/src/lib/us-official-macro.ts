@@ -106,13 +106,20 @@ export function parseFedMeetings(html:string,now:Date):UsMacroEvent[]{
   for(const year of [now.getUTCFullYear(),now.getUTCFullYear()+1]){
     const start=rendered.indexOf(year+" FOMC Meetings");
     if(start<0)continue;
-    const end=rendered.indexOf((year+1)+" FOMC Meetings",start+20);
-    const section=rendered.slice(start+17,end>=0?end:Math.min(rendered.length,start+8000));
+    // The Fed page lists 2026, then 2025..2021, then 2027.
+    // Stop at the FIRST subsequent year header, not only year+1,
+    // otherwise an old year could be mislabeled as a current meeting.
+    const nextHeaders=[...rendered.matchAll(/\b20\d{2} FOMC Meetings\b/g)]
+      .map(m=>m.index??0).filter(index=>index>start+16).sort((a,b)=>a-b);
+    const end=nextHeaders[0]??Math.min(rendered.length,start+8000);
+    const section=rendered.slice(start+18,end);
     for(let m=0;m<monthNames.length;m++){
-      const re=new RegExp("\\b"+monthNames[m]+"\\s+(\\d{1,2})(?:\\s*[-–]\\s*(\\d{1,2}))?\\b","g");
+      // Regular meeting dates are ranges (e.g., January 26-27).
+      // Never parse single release dates such as "Released February 18".
+      const re=new RegExp("\\b"+monthNames[m]+"\\s+(\\d{1,2})\\s*[-–]\\s*(\\d{1,2})\\b","g");
       let found:RegExpExecArray|null;
       while((found=re.exec(section))!==null){
-        const day=Number(found[2]??found[1]);
+        const day=Number(found[2]);
         const stamp=easternTimeAsUtc(year,m+1,day,12,0);
         const eventDay=easternCalendarDay(new Date(stamp));
         const future=easternCalendarDay(now);
