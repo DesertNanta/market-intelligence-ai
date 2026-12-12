@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect,useState} from "react";
-import {CalendarClock,RefreshCw,ShieldAlert} from "lucide-react";
+import {CalendarClock,ShieldAlert} from "lucide-react";
 import {
   newsScenario,assessUsNewsGuard,
   type UsMacroCalendar,type UsNewsGuard,
@@ -61,15 +61,17 @@ export function UsMacroNewsPanel(){
     };
     void load();
     const refresh=window.setInterval(()=>{void load();},5*60_000);
+    const firstClock=window.setTimeout(()=>setNow(Date.now()),0);
     const clock=window.setInterval(()=>setNow(Date.now()),15_000);
     const onVisibility=()=>{setNow(Date.now());void load();};
     document.addEventListener("visibilitychange",onVisibility);
     return ()=>{
-      alive=false;window.clearInterval(refresh);window.clearInterval(clock);
+      alive=false;window.clearInterval(firstClock);
+      window.clearInterval(refresh);window.clearInterval(clock);
       document.removeEventListener("visibilitychange",onVisibility);
     };
   },[]);
-  const stamp=now||Date.now();
+  const stamp=now;
   const guard=assessUsNewsGuard(calendar,new Date(stamp));
   const next=(calendar?.events??[])
     .filter(event=>Date.parse(event.atUTC)>=stamp-45*60_000)
