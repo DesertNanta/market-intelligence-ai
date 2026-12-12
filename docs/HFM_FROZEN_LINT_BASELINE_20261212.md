@@ -1,0 +1,3 @@
+# CI: Baseline per-file untuk sumber HFM V2-A yang dibekukan
+
+Tanggal: 12 Desember 2026. GitHub CI melaporkan 12 peringatan Ruff F401/E741 pada tujuh berkas HFM lama. Mengubah berkas riset yang berada di bawah sumber SHA-locked berisiko mengganggu verifikasi journal dan eksperimen frozen. Karena itu, `tools/mt5_bridge/.ruff.toml` mendokumentasikan pengecualian **per-file dan per-rule**, tanpa mengubah kode, data, jurnal, bridge, ataupun sinyal. Ruff tetap wajib lulus untuk aturan dan berkas lainnya. Ini baseline utang lint yang dapat dihapus setelah migrasi journal terencana dan validasi hash, bukan pemberian izin trade live.

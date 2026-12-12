@@ -1,0 +1,11 @@
+# Existing research baseline: preserve SHA-locked HFM V2-A sources and journals.
+# Suppress only the pre-existing Ruff warnings on exactly these paths.
+# All other rules and files remain checked by CI.
+[lint.per-file-ignores]
+"forward_v2_signal_monitor.py" = ["F401", "E741"]
+"research_dashboard_local.py" = ["F401"]
+"run_cost_sensitivity_5y.py" = ["F401"]
+"test_backtest_baseline_5y.py" = ["F401"]
+"test_backtest_v2_research.py" = ["F401"]
+"test_forward_v2_journal.py" = ["F401"]
+"test_paper_v2_quote_simulator.py" = ["F401"]
