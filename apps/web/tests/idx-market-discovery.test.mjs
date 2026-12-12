@@ -202,3 +202,11 @@ test("stocks over Rp5,000 are not rejected solely for price; floor is strictly a
   const tooLow=rankIdxCandidate(candidate(),fixture(.02,120,30),now);
   assert.ok(tooLow.eligibilityReasons.some(reason=>reason.includes("Harga harus di atas Rp50")));
 });
+
+test("WAIT/SELL without a BUY plan is not incorrectly diagnosed as too-distant entry or stop",()=>{
+  const declining=rankIdxCandidate(candidate(),fixture(-1.5),now);
+  assert.notEqual(declining.summary.decision,"BUY");
+  assert.ok(declining.eligibilityReasons.some(x=>x.includes("Tidak ada setup BUY")));
+  assert.ok(!declining.eligibilityReasons.some(x=>x.includes("Entry breakout BUY")));
+  assert.ok(!declining.eligibilityReasons.some(x=>x.includes("Stop BUY")));
+});
