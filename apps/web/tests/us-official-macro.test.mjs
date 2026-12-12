@@ -5,6 +5,7 @@ import {
   easternCalendarDay,
 } from "../src/lib/us-official-macro.ts";
 import {assessUsNewsGuard} from "../src/lib/us-macro-high-impact.ts";
+import {parseBeaOfficialSchedule,parseCensusRetailSchedule} from "../src/lib/us-official-supplements.ts";
 
 const asOf=new Date("2026-12-12T12:00:00Z");
 const ics=[
@@ -67,9 +68,11 @@ test("official BLS/Fed source does not require an API key and blocks FOMC for fu
   assert.equal(response.status,"AVAILABLE");
   assert.equal(response.events.length,3);
   // iCalendar + two monthly backups + Fed are fetched concurrently.
-  assert.equal(fetched.length,4);
+  assert.equal(fetched.length,7);
   assert.ok(fetched.every(url=>url.startsWith("https://www.bls.gov/")||
-      url.startsWith("https://www.federalreserve.gov/")));
+      url.startsWith("https://www.federalreserve.gov/")||
+      url.startsWith("https://www.bea.gov/")||
+      url.startsWith("https://www.census.gov/")));
   assert.equal(assessUsNewsGuard(response,new Date("2027-01-27T18:00:00Z")).status,
     "CALENDAR_UNVERIFIED");
   const renewed={...response,
@@ -125,4 +128,34 @@ test("when official BLS iCal is denied, the subscription-free monthly page may r
   assert.ok(result.events.some(e=>e.kind==="FOMC"));
   assert.ok(calls.some(x=>x.includes("2026/12_sched_list.htm")));
   assert.ok(!JSON.stringify(result).includes("api_token"));
+});
+
+test("BEA official PCE source parses release at 08:30 ET, skips county GDP",()=>{
+  const html="<html>Release Schedule <table><tr>December 23 8:30 AM News Personal Income and Outlays, November 2026 View</tr><tr>December 30 8:30 AM News GDP by County, 2025 View</tr></table></html>";
+  const events=parseBeaOfficialSchedule(html,asOf,2026);
+  assert.equal(events.length,1);
+  assert.equal(events[0].kind,"PCE");
+  assert.equal(events[0].atUTC,"2026-12-23T13:30:00.000Z");
+  assert.equal(events[0].actual,null);
+});
+test("Census Retail Sales first advance table only, correctly DST-aware",()=>{
+  const html="<html><h1>Advance Monthly Retail Trade Report</h1><p>Data Month Release Date at 8:30 am November 2026 December 16, 2026</p><h2>Monthly Retail Trade Report</h2><p>October 2026 December 16, 2026</p></html>";
+  const result=parseCensusRetailSchedule(html,asOf);
+  assert.equal(result.length,1);
+  assert.equal(result[0].kind,"RETAIL_SALES");
+  assert.equal(result[0].atUTC,"2026-12-16T13:30:00.000Z");
+});
+test("official additional government schedules cause research blackout, not invented actuals",async()=>{
+  const bea="<html>Release Schedule December 23 8:30 AM News Personal Income and Outlays, November 2026 View</html>";
+  const census="<html>Advance Monthly Retail Trade Report Data Month Release Date at 8:30 am November 2026 December 16, 2026</html>";
+  const mock=async url=>new Response(url.endsWith(".ics")?ics:url.includes("fomccalendars")?fedHtml:url.includes("bea.gov")?bea:url.includes("census.gov")?census:"missing",{status:url.endsWith("_sched_list.htm")?403:200});
+  const loaded=await fetchOfficialUsCalendar(asOf,mock);
+  assert.equal(loaded.status,"AVAILABLE");
+  assert.equal(loaded.supplementaryCoverage.bea,"AVAILABLE");
+  assert.equal(loaded.supplementaryCoverage.census,"AVAILABLE");
+  const when=new Date("2026-12-16T13:15:00Z");
+  const guard=assessUsNewsGuard({...loaded,fetchedAtUTC:when.toISOString()},when);
+  assert.equal(guard.status,"BLACKOUT");
+  assert.equal(guard.activeEvent.kind,"RETAIL_SALES");
+  assert.equal(guard.activeEvent.actual,null);
 });

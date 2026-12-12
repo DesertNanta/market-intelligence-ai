@@ -18,6 +18,7 @@ export type UsMacroCalendar={
   source:"EODHD_ECONOMIC_EVENTS"|"OFFICIAL_BLS_FED";status:"AVAILABLE"|"UNAVAILABLE";
   fetchedAtUTC:string;fromUTC:string;throughUTC:string;
   events:UsMacroEvent[];reason:string|null;
+  supplementaryCoverage?:{bea:"AVAILABLE"|"UNVERIFIED";census:"AVAILABLE"|"UNVERIFIED"};
 };
 export type UsNewsGuard={
   status:"BLACKOUT"|"CALENDAR_UNVERIFIED"|"NO_BLACKOUT_DETECTED";

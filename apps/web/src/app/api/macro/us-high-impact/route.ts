@@ -43,11 +43,13 @@ export async function GET(){
   const guard=assessUsNewsGuard(data,new Date());
   return json({ok:true,version:"US_MACRO_GUARD_V1",calendar:data,guard,
     method:"OFFICIAL_US_SCHEDULE_CATEGORY_HEURISTIC",
-    officialSources:["BLS_ICAL","FED_MEETING_CALENDAR"],
+    officialSources:["BLS_ICAL","FED_MEETING_CALENDAR","BEA_SCHEDULE","CENSUS_RETAIL"],
     liveReleaseFeed:false,tradeReady:false,
     actualForecastProvided:false,
     officialLinks:{
       bls:"https://www.bls.gov/schedule/news_release/bls.ics",
       fomc:"https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      bea:"https://www.bea.gov/news/schedule/full",
+      retail:"https://www.census.gov/retail/release_schedule.html",
     }});
 }

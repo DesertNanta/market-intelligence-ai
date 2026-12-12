@@ -98,8 +98,9 @@ export function UsMacroNewsPanel(){
         <p className="mt-2 text-sm leading-6 text-slate-400">
           Jadwal resmi BLS untuk CPI, NFP dan PPI serta hari pertemuan FOMC menurut The Fed,
           tanpa langganan. Kalender ini tidak menyediakan forecast/actual maupun
-          waktu pasti pengumuman FOMC; PCE, GDP, Retail Sales dan peristiwa mendadak
-          belum tercakup. Tidak ada sinyal berita live.
+          waktu pasti pengumuman FOMC. Jadwal PCE/GDP (BEA) dan Retail Sales (US Census)
+          ditambahkan jika sumber resmi terverifikasi; peristiwa mendadak belum
+          tercakup. Tidak ada sinyal berita live.
         </p>
       </div>
       <span className="work-tag">{loading?"Memeriksa kalender":calendar?.status??"BELUM TERVERIFIKASI"}</span>
@@ -121,7 +122,12 @@ export function UsMacroNewsPanel(){
         {checkedAt?" Terakhir diperiksa aplikasi: "+wita(checkedAt):""}
       </p>
     </div>
-    {error&&<p className="mt-3 text-sm text-rose-200">{error}</p>}
+    {calendar?.status==="AVAILABLE"&&<p className="mt-3 text-xs text-amber-100">
+      Sumber tambahan: BEA {calendar.supplementaryCoverage?.bea??"UNVERIFIED"} ·
+      Census {calendar.supplementaryCoverage?.census??"UNVERIFIED"}.
+      Sumber yang tidak tersedia tidak membuktikan tidak ada berita.
+    </p>}
+    {error&&<p className="mt-3 text-sm text-rose-200">{error}</p>
     {calendar?.status==="UNAVAILABLE"&&<p className="mt-3 text-sm text-amber-200">
       {calendar.reason} Periksa jadwal resmi melalui tautan di bawah sebelum mempertimbangkan trading news.
     </p>}
@@ -159,6 +165,8 @@ export function UsMacroNewsPanel(){
       <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
         target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
         Kalender FOMC resmi</a>
+      <a href="https://www.bea.gov/news/schedule/full" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Kalender BEA resmi</a>
+      <a href="https://www.census.gov/retail/release_schedule.html" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Kalender Retail Sales resmi</a>
     </div>
   </section>;
 }

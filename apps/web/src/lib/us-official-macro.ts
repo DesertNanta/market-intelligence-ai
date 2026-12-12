@@ -7,9 +7,13 @@
  */
 import type {UsMacroCalendar,UsMacroEvent,UsMacroKind} from "./us-macro-high-impact.ts";
 import {classifyUsMacro} from "./us-macro-high-impact.ts";
+import {parseBeaOfficialSchedule,parseCensusRetailSchedule} from "./us-official-supplements.ts";
 
 const BLS_ICS="https://www.bls.gov/schedule/news_release/bls.ics";
 const FED_MEETINGS="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm";
+const BEA="https://www.bea.gov/news/schedule/full";
+const BEA_NEXT="https://www.bea.gov/news/schedule/next-year";
+const CENSUS="https://www.census.gov/retail/release_schedule.html";
 
 function easternTimeAsUtc(y:number,m:number,d:number,h:number,min:number){
   const base=Date.UTC(y,m-1,d,h,min);
@@ -225,10 +229,13 @@ export async function fetchOfficialUsCalendar(
   try{
     // Start both official BLS sources concurrently: a blocked iCal must
     // not cause a 20-second chain and a browser timeout before HTML fallback.
-    const [icsResult,monthly,html]=await Promise.all([
+    const [icsResult,monthly,html,beaCurrent,beaNext,censusHtml]=await Promise.all([
       fetchOfficialText(BLS_ICS,fetcher,1_500_000).catch(()=>null),
       fetchBlsHtmlFallback(now,fetcher).catch(()=>[] as UsMacroEvent[]),
       fetchOfficialText(FED_MEETINGS,fetcher,2_000_000),
+      fetchOfficialText(BEA,fetcher,2_000_000).catch(()=>null),
+      fetchOfficialText(BEA_NEXT,fetcher,2_000_000).catch(()=>null),
+      fetchOfficialText(CENSUS,fetcher,1_500_000).catch(()=>null),
     ]);
     let bls:UsMacroEvent[]=[];
     if(icsResult){
@@ -240,8 +247,19 @@ export async function fetchOfficialUsCalendar(
     // Insufficient coverage must NOT produce a green no-blackout message.
     if(bls.length===0||fed.length===0)
       return unavailable("Jadwal BLS atau FOMC tidak lengkap untuk cakupan mendatang.");
-    const events=[...bls,...fed].sort((a,b)=>a.atUTC.localeCompare(b.atUTC)).slice(0,60);
-    return {...base,status:"AVAILABLE",reason:null,events};
+    let bea:UsMacroEvent[]=[];
+    let retail:UsMacroEvent[]=[];
+    try{
+      if(beaCurrent)bea.push(...parseBeaOfficialSchedule(beaCurrent,now,now.getUTCFullYear()));
+      if(beaNext)bea.push(...parseBeaOfficialSchedule(beaNext,now,now.getUTCFullYear()+1));
+    }catch{bea=[];}
+    try{if(censusHtml)retail=parseCensusRetailSchedule(censusHtml,now);}catch{retail=[];}
+    const supplementaryCoverage={
+      bea:bea.length?"AVAILABLE" as const:"UNVERIFIED" as const,
+      census:retail.length?"AVAILABLE" as const:"UNVERIFIED" as const,
+    };
+    const events=[...bls,...fed,...bea,...retail].sort((a,b)=>a.atUTC.localeCompare(b.atUTC)).slice(0,60);
+    return {...base,status:"AVAILABLE",reason:null,events,supplementaryCoverage};
   }catch{
     return unavailable("Sumber kalender BLS/Fed tidak dapat divalidasi; cek jadwal resmi.");
   }
