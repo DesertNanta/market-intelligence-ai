@@ -18,30 +18,39 @@ export function MarketStreamingChart({
   useEffect(()=>{
     const holder=root.current;
     if(!holder||!tvSymbol)return;
-    holder.replaceChildren();
-    const outer=document.createElement("div");
-    outer.className="tradingview-widget-container";
-    outer.style.height="100%";
-    outer.style.width="100%";
-    const widget=document.createElement("div");
-    widget.className="tradingview-widget-container__widget";
-    widget.style.height="calc(100% - 28px)";
-    widget.style.width="100%";
-    outer.append(widget);
-    const script=document.createElement("script");
-    script.type="text/javascript";
-    script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
-    script.async=true;
-    script.text=JSON.stringify({
-      autosize:true,symbol:tvSymbol,interval:"15",timezone:"Asia/Jakarta",
-      theme:"dark",style:"1",locale:"id",allow_symbol_change:false,
-      save_image:false,hide_top_toolbar:false,hide_legend:false,
-      calendar:false,studies:["STD;Volume"],
-      support_host:"https://www.tradingview.com",
-    });
-    outer.append(script);
-    holder.append(outer);
-    return ()=>{holder.replaceChildren();};
+    // React Strict Mode replays effects during development. Schedule third-party
+    // script injection in the next task, so the cleanup of a replayed effect
+    // cancels it before TradingView can bind to a soon-to-be-detached iframe.
+    const timer=window.setTimeout(()=>{
+      if(!holder.isConnected)return;
+      holder.replaceChildren();
+      const outer=document.createElement("div");
+      outer.className="tradingview-widget-container";
+      outer.style.height="100%";
+      outer.style.width="100%";
+      const widget=document.createElement("div");
+      widget.className="tradingview-widget-container__widget";
+      widget.style.height="calc(100% - 28px)";
+      widget.style.width="100%";
+      outer.append(widget);
+      const script=document.createElement("script");
+      script.type="text/javascript";
+      script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+      script.async=true;
+      script.text=JSON.stringify({
+        autosize:true,symbol:tvSymbol,interval:"15",timezone:"Asia/Jakarta",
+        theme:"dark",style:"1",locale:"id",allow_symbol_change:false,
+        save_image:false,hide_top_toolbar:false,hide_legend:false,
+        calendar:false,studies:["STD;Volume"],
+        support_host:"https://www.tradingview.com",
+      });
+      outer.append(script);
+      holder.append(outer);
+    },0);
+    return ()=>{
+      window.clearTimeout(timer);
+      holder.replaceChildren();
+    };
   },[tvSymbol]);
   if(!tvSymbol)return (
     <p className="rounded-xl border border-rose-400/20 p-4 text-sm text-rose-200">

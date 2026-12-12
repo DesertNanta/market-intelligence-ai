@@ -58,8 +58,10 @@ export function AutomaticBuyDiscovery() {
       setFundamentalChecks({});
       setFundamentalErrors({});
       setCached(Boolean(body.cached));
+      // External TradingView creates an iframe. Never auto-mount it on every
+      // authenticated Desk visit or EOD reload; keep only explicit selection.
       setSelected(current=>current&&body.data!.candidates.some(x=>x.symbol===current)
-        ?current:body.data!.topBuys[0]?.symbol??body.data!.candidates[0]?.symbol??null);
+        ?current:null);
     }catch(cause){
       setError(cause instanceof Error?cause.message:"Gagal memuat kandidat pasar.");
     }finally{setLoading(false);}
@@ -312,15 +314,29 @@ export function AutomaticBuyDiscovery() {
                           Buka laporan resmi BEI <ArrowRight size={14}/>
                         </a>
                       </div>
-                      <Link href={"/workspace/stock?q="+encodeURIComponent(item.symbol)}
-                        className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">
-                        Analisis dan chart <ArrowRight size={14}/>
-                      </Link>
+                      <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <button type="button"
+                          onClick={()=>setSelected(item.symbol)}
+                          className="work-button-secondary">
+                          <BarChart3 size={14}/> Tampilkan chart
+                        </button>
+                        <Link href={"/workspace/stock?q="+encodeURIComponent(item.symbol)}
+                          className="inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">
+                          Analisis dan chart <ArrowRight size={14}/>
+                        </Link>
+                      </div>
                     </article>
                   ))}
                 </div>
               )}
             </section>
+          )}
+          {!selected&&report.candidates.length>0&&(
+            <p className="mt-4 text-xs leading-6 text-slate-400">
+              Chart TradingView pihak ketiga dimuat hanya setelah menekan
+              <strong> Tampilkan chart</strong> agar iframe tidak dijalankan
+              otomatis saat Decision Desk dibuka.
+            </p>
           )}
           {selected&&(
             <div className="mt-5 space-y-5">
