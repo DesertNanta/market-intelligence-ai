@@ -82,7 +82,7 @@ function validReport(raw:unknown,now:number,ttlMs:number):raw is AutomaticIdxDis
       !record(candidate.fundamentals)||
       candidate.fundamentals.status!=="PASS"||
       candidate.summary.decision!=="BUY"||
-      candidate.summary.close<=50||candidate.summary.close>5000||
+      candidate.summary.close<=50||
       candidate.summary.recentQuality!=="NO_FLAGS"||
       candidate.summary.staleByCalendarDays!==false||
       !money(candidate.summary.entry)||
