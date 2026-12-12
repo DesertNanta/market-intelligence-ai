@@ -4,7 +4,7 @@ import {
   parseBlsOfficialCalendar,parseFedMeetings,parseBlsOfficialMonthlyHtml,fetchOfficialUsCalendar,
   easternCalendarDay,
 } from "../src/lib/us-official-macro.ts";
-import {assessUsNewsGuard} from "../src/lib/us-macro-high-impact.ts";
+import {assessUsNewsGuard,classifyUsMacro} from "../src/lib/us-macro-high-impact.ts";
 import {parseBeaOfficialSchedule,parseCensusRetailSchedule} from "../src/lib/us-official-supplements.ts";
 
 const asOf=new Date("2026-12-12T12:00:00Z");
@@ -158,4 +158,20 @@ test("official additional government schedules cause research blackout, not inve
   assert.equal(guard.status,"BLACKOUT");
   assert.equal(guard.activeEvent.kind,"RETAIL_SALES");
   assert.equal(guard.activeEvent.actual,null);
+});
+
+test("BEA official release title is classified as PCE and blackouts are conservative",()=>{
+  assert.equal(classifyUsMacro("Personal Income and Outlays, November 2026"),"PCE");
+  const now=new Date("2026-12-23T13:15:00Z");
+  const bls=[{id:"BEA:PCE:2026-12-23T13:30:00.000Z",kind:"PCE",
+    label:"Personal Income and Outlays, November 2026",
+    atUTC:"2026-12-23T13:30:00.000Z",
+    actual:null,estimate:null,previous:null,period:null,country:"US",
+    priority:"HIGH_CATEGORY_HEURISTIC"}];
+  const calendar={source:"OFFICIAL_BLS_FED",status:"AVAILABLE",
+    fetchedAtUTC:now.toISOString(),fromUTC:"2026-12-22T00:00:00.000Z",
+    throughUTC:"2027-01-06T00:00:00.000Z",events:bls,reason:null};
+  const guard=assessUsNewsGuard(calendar,now);
+  assert.equal(guard.status,"BLACKOUT");
+  assert.equal(guard.activeEvent.kind,"PCE");
 });

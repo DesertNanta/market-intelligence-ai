@@ -40,7 +40,7 @@ export function classifyUsMacro(title:string):UsMacroKind|null{
   if(/\b(core\s+)?cpi\b|consumer price index|inflation rate/.test(event))return "CPI";
   if(/non[\s-]?farm|nonfarm payroll|employment situation|payrolls/.test(event))return "NFP";
   if(/fomc|federal funds|fed rate decision|interest rate decision/.test(event))return "FOMC";
-  if(/\bpce\b|personal consumption expenditures.*price/.test(event))return "PCE";
+  if(/\bpce\b|personal consumption expenditures.*price|personal income and outlays/.test(event))return "PCE";
   if(/\bppi\b|producer price index/.test(event))return "PPI";
   if(/\bgdp\b|gross domestic product/.test(event))return "GDP";
   if(/retail sales/.test(event))return "RETAIL_SALES";
