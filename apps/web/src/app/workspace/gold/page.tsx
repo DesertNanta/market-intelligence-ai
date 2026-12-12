@@ -1,6 +1,7 @@
 import { PageHeading } from "@/components/workspace-shell";
 import { HfmMt5ReadOnlyPanel } from "@/components/hfm-mt5-readonly-panel";
 import { HfmV2ForwardResearchPanel } from "@/components/hfm-v2-forward-research-panel";
+import {UsMacroNewsPanel} from "@/components/us-macro-news-panel";
 
 export const metadata = { title: "Gold XAUUSDc | Market Intelligence AI" };
 
@@ -14,6 +15,7 @@ export default function GoldAnalysisPage() {
   return <div className="space-y-6">
     <PageHeading eyebrow="PRECIOUS METALS" title="Gold · HFM XAUUSDc"
       description="Pantau harga broker HFM, chart, sinyal riset, dan posisi simulasi dalam satu halaman. Data dari bridge MT5 lokal; tidak ada order trading otomatis." />
+    <UsMacroNewsPanel/>
     <HfmV2ForwardResearchPanel/>
     <HfmMt5ReadOnlyPanel/>
   </div>;
