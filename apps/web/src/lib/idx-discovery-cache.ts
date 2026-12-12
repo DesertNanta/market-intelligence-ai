@@ -23,14 +23,14 @@ const validSecret=(secret:string|undefined):secret is string=>
   typeof secret==="string"&&secret.trim().length>=8&&secret.trim().toLowerCase()!=="demo";
 const money=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n);
 /** JSONB can reorder object keys on storage. Sign canonical JSON, not insertion order. */
-function canonical(value:unknown,depth=0):string {
+export function canonicalIdxCacheJson(value:unknown,depth=0):string {
   if(depth>32)throw Error("Cache nesting too deep");
   if(value===null||typeof value==="string"||typeof value==="boolean")
     return JSON.stringify(value);
   if(typeof value==="number"&&Number.isFinite(value))return JSON.stringify(value);
-  if(Array.isArray(value))return "["+value.map(v=>canonical(v,depth+1)).join(",")+"]";
+  if(Array.isArray(value))return "["+value.map(v=>canonicalIdxCacheJson(v,depth+1)).join(",")+"]";
   if(record(value))return "{"+Object.keys(value).sort().map(key=>
-    JSON.stringify(key)+":"+canonical(value[key],depth+1)).join(",")+"}";
+    JSON.stringify(key)+":"+canonicalIdxCacheJson(value[key],depth+1)).join(",")+"}";
   throw Error("Non-JSON cache value");
 }
 function mac(uid:string,secret:string,content:string){
@@ -128,7 +128,7 @@ export function signIdxDiscoveryCache(
 ):SignedEnvelope{
   if(!validSecret(secret)||typeof uid!=="string"||!uid.trim())
     throw Error("Server-only cache signature key or user missing");
-  const json=canonical(JSON.parse(JSON.stringify(data)));
+  const json=canonicalIdxCacheJson(JSON.parse(JSON.stringify(data)));
   if(json.length>300_000)throw Error("Discovery report exceeds bounded cache size");
   return {kind:DISCOVERY_CACHE_KIND,data,
     signature:mac(uid,secret,json)};
@@ -144,7 +144,7 @@ export function verifyIdxDiscoveryCache(
      !Number.isFinite(now)||!Number.isFinite(ttlMs)||ttlMs<=0)
     return null;
   let json:string;
-  try{json=canonical(raw.data);}
+  try{json=canonicalIdxCacheJson(raw.data);}
   catch{return null;}
   if(!json||json.length>300_000)return null;
   const calculated=mac(uid,secret,json);
