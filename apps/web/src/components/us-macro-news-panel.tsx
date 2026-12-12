@@ -127,7 +127,7 @@ export function UsMacroNewsPanel(){
       Census {calendar.supplementaryCoverage?.census??"UNVERIFIED"}.
       Sumber yang tidak tersedia tidak membuktikan tidak ada berita.
     </p>}
-    {error&&<p className="mt-3 text-sm text-rose-200">{error}</p>
+    {error&&<p className="mt-3 text-sm text-rose-200">{error}</p>}
     {calendar?.status==="UNAVAILABLE"&&<p className="mt-3 text-sm text-amber-200">
       {calendar.reason} Periksa jadwal resmi melalui tautan di bawah sebelum mempertimbangkan trading news.
     </p>}
