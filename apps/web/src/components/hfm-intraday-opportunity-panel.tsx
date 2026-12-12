@@ -7,6 +7,7 @@ import {
   type IntradayBackgroundSummary, type M5OutcomeStatus,
 } from "@/lib/hfm-intraday-observer";
 import type {HfmMt5Snapshot} from "@/lib/hfm-mt5-bridge";
+import {assessUsNewsGuard,type UsMacroCalendar} from "@/lib/us-macro-high-impact";
 import {
   scanHfmIntradayOpportunity,
   type IntradayCandidate,
@@ -82,6 +83,35 @@ export function HfmIntradayOpportunityPanel({
   const [background, setBackground] = useState<IntradayBackgroundSummary|null>(null);
   const [backgroundFetchedAt, setBackgroundFetchedAt] = useState(0);
   const [backgroundIssue, setBackgroundIssue] = useState("");
+  const [newsCalendar,setNewsCalendar]=useState<UsMacroCalendar|null>(null);
+  useEffect(()=>{
+    if(!enabled)return;
+    let alive=true,working=false;
+    const poll=async()=>{
+      if(!alive||working||document.visibilityState!=="visible")return;
+      working=true;
+      try{
+        const response=await fetch("/api/macro/us-high-impact",{
+          method:"GET",credentials:"same-origin",cache:"no-store",
+          headers:{Accept:"application/json"},signal:AbortSignal.timeout(11000),
+        });
+        const payload=await response.json() as {
+          ok:boolean;calendar?:UsMacroCalendar;
+          tradeReady?:boolean;liveReleaseFeed?:boolean;
+        };
+        if(!response.ok||!payload.ok||!payload.calendar||
+          payload.calendar.source!=="EODHD_ECONOMIC_EVENTS"||
+          payload.tradeReady!==false||payload.liveReleaseFeed!==false)
+          throw Error("Economic calendar unverified");
+        if(alive)setNewsCalendar(payload.calendar);
+      }catch{
+        if(alive)setNewsCalendar(null);
+      }finally{working=false;}
+    };
+    void poll();
+    const timer=window.setInterval(()=>{void poll();},5*60_000);
+    return()=>{alive=false;window.clearInterval(timer);};
+  },[enabled]);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
@@ -159,6 +189,7 @@ export function HfmIntradayOpportunityPanel({
   const visibleHistory = fromBackground ? background.history : localHistory;
   const observedToday = fromBackground ? background.candidatesToday : localHistory.length;
   const shownCandidate = fromBackground ? background.activeCandidate : candidate;
+  const newsGuard=assessUsNewsGuard(newsCalendar,new Date(nowMs>0?nowMs:0));
   const freshness = !!shownCandidate && nowMs <= Date.parse(shownCandidate.expiresAtUTC) &&
     (!fromBackground || background.dataReady);
   const waitReason = fromBackground
@@ -296,6 +327,13 @@ export function HfmIntradayOpportunityPanel({
         Audit quote-side 60 menit belum aktif pada proses observer ini.
         Memerlukan pembaruan kode dan restart launcher yang aman.
       </p>}
+    <div className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/[.025] p-3 text-xs leading-6 text-amber-100">
+      NEWS GATE: {newsGuard.status==="BLACKOUT"
+        ?"BLACKOUT · JANGAN ENTRY":newsGuard.status==="CALENDAR_UNVERIFIED"
+        ?"BELUM TERVERIFIKASI · JANGAN ENTRY BERDASARKAN NEWS"
+        :"Tidak ada blackout terdeteksi dalam cakupan provider; BUKAN izin entry live"}.
+      {" "}{newsGuard.reason}
+    </div>
     {!enabled ? <p className="mt-4 text-xs text-slate-400">
       Hubungkan bridge MT5 read-only untuk mulai memantau kandidat.
     </p> : shownCandidate && freshness ? (
