@@ -16,7 +16,8 @@ const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nos
 const json=(x:unknown,status=200)=>NextResponse.json(x,{status,headers});
 // app_settings is user-writable: only accept HMAC-signed SERVER-produced
 // snapshots, bound to the authenticated user and current private EODHD key.
-const cacheKey="idx_auto_recommendations_v3_signed";
+// Change policy => invalidate prior signed snapshots that applied Rp5,000 cap.
+const cacheKey="idx_auto_recommendations_v4_price_floor";
 type CandidateError={symbol:string;code:string;message:string};
 export type AutomaticIdxDiscoveryResponse={
   version:"IDX_AUTODISCOVERY_V2";
@@ -142,7 +143,7 @@ export async function GET(){
       notes:[
         "Kandidat BUY adalah hasil prioritas teknikal EOD bersyarat, BUKAN instruksi langsung membeli atau probabilitas keuntungan.",
         "Skor 0–100 adalah heuristik pemeringkatan lokal dari EMA/RSI/volume/liquiditas dan tidak dilatih dengan hasil transaksi.",
-        "Screener memfilter penutupan di atas Rp50 dan aktivitas volume, kemudian semua kandidat final harus lolos dua tahun laba, ROE, EPS, margin dan P/E dari API fundamental asli.",
+        "Screener memfilter penutupan di atas Rp50 tanpa batas maksimum harga serta aktivitas volume, kemudian semua kandidat final harus lolos dua tahun laba, ROE, EPS, margin dan P/E dari API fundamental asli.",
         "Laba dan valuasi dinilai heuristik dengan laporan tahunan; tidak setara riset mendalam, koreksi corporate action dan rekomendasi finansial personal.",
         "Pencarian awal mengambil maksimal 8 saham dan menampilkan sampai 5 kandidat. Ini bukan pemeriksaan seluruh saham BEI.",
         "Chart pihak ketiga memiliki sumber dan latensi terpisah dari EODHD; harga dapat berbeda.",
