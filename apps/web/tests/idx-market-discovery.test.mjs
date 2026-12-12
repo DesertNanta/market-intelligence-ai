@@ -59,7 +59,7 @@ test("automatic discovery asks only fixed EODHD origin and authenticates using s
   assert.equal(u.searchParams.get("api_token"),"secret-test-key");
   assert.deepEqual(JSON.parse(u.searchParams.get("filters")),
     [["exchange","=","jk"],["market_capitalization",">",25000000],
-    ["avgvol_200d",">",1000000],["adjusted_close",">",50],["adjusted_close","<=",5000]]);
+    ["avgvol_200d",">",1000000],["adjusted_close",">",50]]);
   assert.equal(u.searchParams.get("limit"),"25");
   assert.equal(u.searchParams.get("sort"),"avgvol_200d.desc");
   assert.equal(calls[0].options.redirect,"error");
@@ -195,13 +195,10 @@ test("real market price screen accepts above Rp50, not equal to Rp50",()=>{
   assert.ok(atOrBelow.eligibilityReasons.some(reason=>reason.includes("Harga harus di atas Rp50")));
 });
 
-test("the owner-selected upper bound Rp5,000 is inclusive and prices above it cannot be BUY",()=>{
-  const above=rankIdxCandidate(candidate(),fixture(1.5,120,5000),now);
-  assert.equal(above.eligibleBuy,false);
-  assert.ok(above.eligibilityReasons.some(x=>x.includes("maksimal Rp5.000")));
-  const atCap=fixture(0,120,5000);
-  const last=atCap.at(-1);
-  atCap[atCap.length-1]={...last,open:4999.5,high:5015,low:4985,close:5000};
-  const boundary=rankIdxCandidate(candidate(),atCap,now);
-  assert.ok(!boundary.eligibilityReasons.some(x=>x.includes("maksimal Rp5.000")));
+test("stocks over Rp5,000 are not rejected solely for price; floor is strictly above Rp50",()=>{
+  const pricey=rankIdxCandidate(candidate(),fixture(1.5,120,7500),now);
+  assert.ok(!pricey.eligibilityReasons.some(reason=>reason.includes("maksimal Rp5.000")));
+  assert.ok(!pricey.eligibilityReasons.some(reason=>reason.includes("Harga harus di atas Rp50")));
+  const tooLow=rankIdxCandidate(candidate(),fixture(.02,120,30),now);
+  assert.ok(tooLow.eligibilityReasons.some(reason=>reason.includes("Harga harus di atas Rp50")));
 });
