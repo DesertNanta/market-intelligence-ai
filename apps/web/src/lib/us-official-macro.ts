@@ -98,6 +98,66 @@ function readableHtml(source:string):string{
     .replace(/&amp;/gi,"&")
     .replace(/\s+/g," ").trim();
 }
+/**
+ * BLS also publishes monthly HTML schedules. This is the no-cost fallback
+ * if calendar subscription is blocked on a hosted/Windows environment.
+ */
+export function parseBlsOfficialMonthlyHtml(html:string,now:Date):UsMacroEvent[]{
+  if(html.length>1_200_000||!html.includes("Release")||
+    !html.includes("Eastern Time"))
+    throw Error("Official BLS monthly schedule invalid");
+  const text=readableHtml(html);
+  const months=monthNames.join("|");
+  const regex=new RegExp(
+    "\\b(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\\s+"+
+    "("+months+")\\s+(\\d{1,2}),\\s+(20\\d{2})\\s+"+
+    "(\\d{1,2}):(\\d{2})\\s+(AM|PM)\\s+"+
+    "(Consumer Price Index|Employment Situation|Producer Price Index)\\b",
+    "gi",
+  );
+  const matched=new Map<string,UsMacroEvent>();
+  let entry:RegExpExecArray|null;
+  while((entry=regex.exec(text))!==null){
+    const month=monthNames.findIndex(m=>m.toLowerCase()===entry![1].toLowerCase())+1;
+    const day=Number(entry[2]),year=Number(entry[3]);
+    let hour=Number(entry[4])%12;
+    if(entry[6].toUpperCase()==="PM")hour+=12;
+    let atUTC:string;
+    try{atUTC=easternTimeAsUtc(year,month,day,hour,Number(entry[5]));}
+    catch{continue;}
+    if(Date.parse(atUTC)<now.valueOf()-24*3600_000||
+       Date.parse(atUTC)>now.valueOf()+60*86400_000)continue;
+    const label=entry[7],kind=classifyUsMacro(label);
+    if(!kind||!["CPI","NFP","PPI"].includes(kind))continue;
+    const id="BLS:"+kind+":"+atUTC;
+    matched.set(id,{
+      id,kind,label,atUTC,actual:null,estimate:null,previous:null,
+      period:null,country:"US",priority:"HIGH_CATEGORY_HEURISTIC",
+    });
+  }
+  return [...matched.values()].sort((a,b)=>a.atUTC.localeCompare(b.atUTC));
+}
+function monthUrl(date:Date):string{
+  return "https://www.bls.gov/schedule/"+date.getUTCFullYear()+"/"+
+    String(date.getUTCMonth()+1).padStart(2,"0")+"_sched_list.htm";
+}
+async function fetchBlsHtmlFallback(now:Date,fetcher:typeof fetch){
+  const current=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1));
+  const following=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1));
+  const sources=[monthUrl(current),monthUrl(following)];
+  const responses=await Promise.allSettled(sources.map(url=>
+    fetchOfficialText(url,fetcher,1_200_000)));
+  const all=new Map<string,UsMacroEvent>();
+  for(const response of responses){
+    if(response.status!=="fulfilled")continue;
+    try{
+      for(const event of parseBlsOfficialMonthlyHtml(response.value,now))
+        all.set(event.id,event);
+    }catch{ /* One month's calendar cannot hide failure in the other. */ }
+  }
+  return [...all.values()].sort((a,b)=>a.atUTC.localeCompare(b.atUTC));
+}
+
 export function parseFedMeetings(html:string,now:Date):UsMacroEvent[]{
   if(html.length>2_000_000||!html.includes("FOMC")||!html.includes("Meeting"))
     throw Error("Untrusted Fed calendar");
@@ -163,11 +223,16 @@ export async function fetchOfficialUsCalendar(
   if(!Number.isFinite(now.valueOf()))
     return unavailable("Jam server tidak valid.");
   try{
-    const [ics,html]=await Promise.all([
-      fetchOfficialText(BLS_ICS,fetcher,1_500_000),
+    const [icsResult,html]=await Promise.all([
+      fetchOfficialText(BLS_ICS,fetcher,1_500_000).catch(()=>null),
       fetchOfficialText(FED_MEETINGS,fetcher,2_000_000),
     ]);
-    const bls=parseBlsOfficialCalendar(ics,now);
+    let bls:UsMacroEvent[]=[];
+    if(icsResult){
+      try{bls=parseBlsOfficialCalendar(icsResult,now);}
+      catch{bls=[];}
+    }
+    if(bls.length===0)bls=await fetchBlsHtmlFallback(now,fetcher);
     const fed=parseFedMeetings(html,now);
     // Insufficient coverage must NOT produce a green no-blackout message.
     if(bls.length===0||fed.length===0)
