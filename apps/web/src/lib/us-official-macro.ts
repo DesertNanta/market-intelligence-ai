@@ -200,7 +200,7 @@ async function fetchOfficialText(url:string,fetcher:typeof fetch,cap:number){
   const response=await fetcher(url,{
     method:"GET",redirect:"error",cache:"no-store",
     headers:{"Accept":"text/calendar,text/html;q=0.9"},
-    signal:AbortSignal.timeout(9500),
+    signal:AbortSignal.timeout(7500),
   });
   if(!response.ok||Number(response.headers.get("content-length")??0)>cap)
     throw Error("Official release schedule unavailable");
@@ -223,8 +223,11 @@ export async function fetchOfficialUsCalendar(
   if(!Number.isFinite(now.valueOf()))
     return unavailable("Jam server tidak valid.");
   try{
-    const [icsResult,html]=await Promise.all([
+    // Start both official BLS sources concurrently: a blocked iCal must
+    // not cause a 20-second chain and a browser timeout before HTML fallback.
+    const [icsResult,monthly,html]=await Promise.all([
       fetchOfficialText(BLS_ICS,fetcher,1_500_000).catch(()=>null),
+      fetchBlsHtmlFallback(now,fetcher).catch(()=>[] as UsMacroEvent[]),
       fetchOfficialText(FED_MEETINGS,fetcher,2_000_000),
     ]);
     let bls:UsMacroEvent[]=[];
@@ -232,7 +235,7 @@ export async function fetchOfficialUsCalendar(
       try{bls=parseBlsOfficialCalendar(icsResult,now);}
       catch{bls=[];}
     }
-    if(bls.length===0)bls=await fetchBlsHtmlFallback(now,fetcher);
+    if(bls.length===0)bls=monthly;
     const fed=parseFedMeetings(html,now);
     // Insufficient coverage must NOT produce a green no-blackout message.
     if(bls.length===0||fed.length===0)
