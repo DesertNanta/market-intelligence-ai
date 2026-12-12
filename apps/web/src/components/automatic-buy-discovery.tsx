@@ -7,6 +7,7 @@ import type { AutomaticIdxDiscoveryResponse } from "@/app/api/market/discover/ro
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
 import { IdxEntryReadinessPanel } from "@/components/idx-entry-readiness-panel";
 import type {WatchFundamentalAudit} from "@/lib/idx-watch-fundamental-cache";
+import {idxWatchFundamentalExplanation} from "@/lib/idx-fundamental-status-copy";
 import { summarizeIdxScreenRejections,selectIdxTechnicalWatch } from "@/lib/idx-discovery-diagnostics";
 
 type Payload={ok:boolean;cached?:boolean;data?:AutomaticIdxDiscoveryResponse;message?:string};
@@ -262,16 +263,24 @@ export function AutomaticBuyDiscovery() {
                           <p className="font-semibold text-slate-100">
                             Hasil audit fundamental (EODHD)
                           </p>
-                          <p className="mt-1">Tahun laporan: {fundamentalChecks[item.symbol].fundamental.financialYear??"—"}</p>
-                          <p>ROE: {fundamentalChecks[item.symbol].fundamental.roePercent?.toFixed(1)??"—"}% ·
-                            P/E: {fundamentalChecks[item.symbol].fundamental.peTrailing?.toFixed(1)??"—"}×</p>
-                          <p>Margin bersih: {fundamentalChecks[item.symbol].fundamental.netMarginPercent?.toFixed(1)??"—"}% ·
-                            EPS: {fundamentalChecks[item.symbol].fundamental.epsIDR?.toFixed(2)??"—"}</p>
+                          <p className="mt-1 text-slate-400">
+                            Diperiksa: {new Date(fundamentalChecks[item.symbol].checkedAtUTC)
+                              .toLocaleString("id-ID",{timeZone:"Asia/Makassar"})} WITA
+                          </p>
+                          {fundamentalChecks[item.symbol].fundamental.status!=="UNAVAILABLE"&&(
+                            <>
+                              <p>Tahun laporan: {fundamentalChecks[item.symbol].fundamental.financialYear??"—"}</p>
+                              <p>ROE: {fundamentalChecks[item.symbol].fundamental.roePercent?.toFixed(1)??"—"}% ·
+                                P/E: {fundamentalChecks[item.symbol].fundamental.peTrailing?.toFixed(1)??"—"}×</p>
+                              <p>Margin bersih: {fundamentalChecks[item.symbol].fundamental.netMarginPercent?.toFixed(1)??"—"}% ·
+                                EPS: {fundamentalChecks[item.symbol].fundamental.epsIDR?.toFixed(2)??"—"}</p>
+                            </>
+                          )}
                           {fundamentalChecks[item.symbol].fundamental.reasons.map((reason,index)=>(
                             <p key={index} className="mt-1 text-amber-100">{reason}</p>
                           ))}
                           <p className="mt-2 font-semibold text-amber-200">
-                            Status trading tetap WAIT: RVOL belum terkonfirmasi. PASS fundamental bukan instruksi BUY.
+                            {idxWatchFundamentalExplanation(fundamentalChecks[item.symbol].fundamental.status)}
                           </p>
                         </div>
                       ):(
