@@ -10,10 +10,12 @@ export type UsMacroEvent={
   id:string;kind:UsMacroKind;label:string;atUTC:string;
   actual:number|null;estimate:number|null;previous:number|null;
   period:string|null;country:"US";
+  /** Only Fed meeting DATE is known; block entire US/Eastern meeting day. */
+  allDayEastern?:true;
   priority:"HIGH_CATEGORY_HEURISTIC";
 };
 export type UsMacroCalendar={
-  source:"EODHD_ECONOMIC_EVENTS";status:"AVAILABLE"|"UNAVAILABLE";
+  source:"EODHD_ECONOMIC_EVENTS"|"OFFICIAL_BLS_FED";status:"AVAILABLE"|"UNAVAILABLE";
   fetchedAtUTC:string;fromUTC:string;throughUTC:string;
   events:UsMacroEvent[];reason:string|null;
 };
@@ -97,13 +99,29 @@ export function assessUsNewsGuard(
   const events=calendar.events.filter(e=>
     Number.isFinite(Date.parse(e.atUTC))&&
     e.country==="US"&&e.priority==="HIGH_CATEGORY_HEURISTIC"&&
-    classifyUsMacro(e.label)===e.kind);
+    classifyUsMacro(e.label)===e.kind&&
+    (e.allDayEastern===undefined||(e.allDayEastern===true&&e.kind==="FOMC")));
   if(events.length!==calendar.events.length)
     return unknown("Validasi jadwal berita gagal.");
+  const eastern=(timestamp:number)=>{
+    const parts=new Intl.DateTimeFormat("en-CA",{
+      timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",
+    }).formatToParts(new Date(timestamp));
+    const get=(k:string)=>parts.find(p=>p.type===k)?.value??"";
+    return get("year")+"-"+get("month")+"-"+get("day");
+  };
+  const day=eastern(time);
+  const meeting=events.find(e=>e.allDayEastern===true&&
+    e.kind==="FOMC"&&eastern(Date.parse(e.atUTC))===day);
+  if(meeting)return {
+    status:"BLACKOUT",nearestEvent:meeting,minutesToNearest:null,
+    activeEvent:meeting,reason:"FOMC tercatat pada tanggal ini menurut The Fed. Waktu statement belum diverifikasi; hindari entry berbasis kalender sepanjang hari New York.",
+  };
   const ranked=events.map(e=>({
     event:e,minutes:(Date.parse(e.atUTC)-time)/60_000,
   })).sort((a,b)=>Math.abs(a.minutes)-Math.abs(b.minutes));
-  const active=ranked.find(e=>e.minutes>=-45&&e.minutes<=30);
+  const active=ranked.find(e=>e.event.allDayEastern!==true&&
+    e.minutes>=-45&&e.minutes<=30);
   if(active){
     return {
       status:"BLACKOUT",nearestEvent:active.event,
