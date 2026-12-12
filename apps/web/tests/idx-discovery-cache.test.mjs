@@ -105,3 +105,15 @@ test("signed cache still rejects impossible funnel totals and malformed entry/st
     assert.equal(verifyIdxDiscoveryCache(signed,uidA,secret,now),null);
   }
 });
+
+test("signed verified BUY cache accepts shares above Rp5,000 when entry, stop, and fundamentals remain valid",()=>{
+  const x=report();
+  for(const item of [...x.candidates,...x.topBuys]){
+    item.summary.close=7500;
+    item.summary.entry=7600;
+    item.summary.stopLoss=7300;
+    item.summary.takeProfit1=8100;
+  }
+  const signed=signIdxDiscoveryCache(x,uidA,secret);
+  assert.equal(verifyIdxDiscoveryCache(signed,uidA,secret,now)?.topBuys[0]?.symbol,"BBCA");
+});
