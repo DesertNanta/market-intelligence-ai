@@ -297,6 +297,21 @@ export function AutomaticBuyDiscovery() {
                           {fundamentalErrors[item.symbol]}
                         </p>
                       )}
+                      <div className="mt-3 rounded-lg border border-white/10 p-3 text-xs leading-5 text-slate-300">
+                        <p className="font-semibold text-slate-100">Sumber fundamental gratis · BEI resmi</p>
+                        <p className="mt-1 text-slate-400">
+                          Gunakan laporan keuangan dan laporan tahunan emiten untuk
+                          memeriksa laba, utang, arus kas, serta catatan auditor.
+                          Cari kode <strong>{item.symbol}</strong> dan tahun laporan di portal BEI.
+                          Portal resmi belum terhubung ke ekstraksi angka otomatis,
+                          sehingga tidak boleh dianggap Fundamental PASS.
+                        </p>
+                        <a href="https://www.idx.co.id/id/perusahaan-tercatat/laporan-keuangan-dan-tahunan"
+                          target="_blank" rel="noopener noreferrer"
+                          className="mt-2 inline-flex items-center gap-1 font-semibold text-cyan-200">
+                          Buka laporan resmi BEI <ArrowRight size={14}/>
+                        </a>
+                      </div>
                       <Link href={"/workspace/stock?q="+encodeURIComponent(item.symbol)}
                         className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">
                         Analisis dan chart <ArrowRight size={14}/>
