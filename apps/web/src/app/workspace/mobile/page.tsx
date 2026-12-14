@@ -2,10 +2,10 @@ import Link from "next/link";
 import type {Metadata} from "next";
 import {MobileCloudGoldPanel} from "@/components/mobile-cloud-gold-panel";
 import {CloudGoldWatchesPanel} from "@/components/cloud-gold-watches-panel";
-import {GoldCoreCpiNewsLensPanel} from "@/components/gold-core-cpi-news-lens-panel";
+import {MobileCloudResearchPanels} from "@/components/mobile-cloud-research-panels";
 export const metadata:Metadata={
-  title:"Gold Cloud Mobile | Market Intelligence AI",
-  description:"Pantau referensi harga XAU/USD cloud dan akses jurnal tanpa menyalakan laptop.",
+  title:"Market Cloud Mobile · Gold, News & Saham | Market Intelligence AI",
+  description:"Akses cloud: Gold referensi, news ekonomi resmi, dan rekomendasi saham tanpa menyalakan laptop.",
 };
 export default function MobileGoldPage(){
   return <div className="mx-auto w-full max-w-[760px] space-y-4 pb-8">
@@ -15,18 +15,18 @@ export default function MobileGoldPage(){
           MARKET INTELLIGENCE AI
         </p>
         <h1 className="mt-1 text-2xl font-semibold text-[#eef2ed]">
-          Trading Desk · HP
+          Market Intelligence · HP
         </h1>
         <p className="mt-2 text-sm leading-6 text-[#aebbb4]">
-          Tampilan ringan yang bisa dibuka saat laptop mati.
+          Dashboard cloud yang dapat dibuka dari HP saat laptop mati. Modul HFM lokal tetap terpisah.
         </p>
       </div>
       <Link href="/workspace/stock" className="text-xs font-semibold text-[#b9d4c4] underline">
         Analisis saham BEI
       </Link>
     </div>
-    <GoldCoreCpiNewsLensPanel/>
     <MobileCloudGoldPanel/>
+    <MobileCloudResearchPanels/>
     <CloudGoldWatchesPanel/>
   </div>;
 }
