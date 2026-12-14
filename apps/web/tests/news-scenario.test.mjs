@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../src/lib/news-scenario.ts", import.meta.u
 const js = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText;
 const moduleRef = {exports: {}};
 new Function("module", "exports", js)(moduleRef, moduleRef.exports);
-const {analyzeCoreCpi} = moduleRef.exports;
+const {analyzeCoreCpi, analyzeInflationRelease} = moduleRef.exports;
 
 test("before publication stays WAIT, never invents an 81% probability", () => {
   const r = analyzeCoreCpi({ previous: 0.3, forecast: 0.2, actual: null, ppiPrevious: 1.4, ppiLatest: 0.3 });
@@ -25,4 +25,15 @@ test("surprises require both post-release confirmations", () => {
 test("invalid values fail closed", () => {
   assert.equal(analyzeCoreCpi({previous:null,forecast:0.2,actual:null}).decision,"WAIT");
   assert.equal(analyzeCoreCpi({previous:0.3,forecast:0.2,actual:NaN}).decision,"WAIT");
+});
+
+test("PPI scheduled scenario stays WAIT before actual", () => {
+ const r = analyzeInflationRelease({previous:0.3,forecast:0.2,actual:null,ppiPrevious:0.4,ppiLatest:0.2}, "PPI");
+ assert.equal(r.phase,"PRE_RELEASE"); assert.equal(r.decision,"WAIT"); assert.ok(r.reasons.some(x=>x.includes("PPI")));
+});
+test("PPI actual surprise has conditional direction, not auto-order", () => {
+ const x={previous:0.3,forecast:0.2,actual:0.1,priceConfirmed:true,spreadChecked:true};
+ assert.equal(analyzeInflationRelease(x,"PPI").decision,"BUY_CANDIDATE");
+ assert.equal(analyzeInflationRelease({...x,actual:0.4},"PPI").decision,"SELL_CANDIDATE");
+ assert.equal(analyzeInflationRelease({...x,actual:null},"PPI").decision,"WAIT");
 });
