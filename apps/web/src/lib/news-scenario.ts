@@ -1,3 +1,4 @@
+export type NewsKind = "CPI" | "PPI";
 export type NewsScenarioInput = {
   previous: number | null;
   forecast: number | null;
@@ -20,20 +21,21 @@ const valid = (n: number | null | undefined): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= -10 && n <= 100;
 
 /** Educational scenario classification only; not a probability or execution signal. */
-export function analyzeCoreCpi(input: NewsScenarioInput): NewsScenarioResult {
+export function analyzeInflationRelease(input: NewsScenarioInput, kind: NewsKind): NewsScenarioResult {
+  const seriesLabel = kind === "PPI" ? "Headline PPI" : "Core CPI";
   const { previous, forecast, actual } = input;
   const reasons: string[] = [];
   if (!valid(previous) || !valid(forecast) || (actual !== null && !valid(actual))) {
-    return { phase: actual === null ? "PRE_RELEASE" : "POST_RELEASE", bias: "UNKNOWN", decision: "WAIT", surprise: null, reasons: ["Data Core CPI tidak lengkap atau di luar rentang; periksa sumber resmi."] };
+    return { phase: actual === null ? "PRE_RELEASE" : "POST_RELEASE", bias: "UNKNOWN", decision: "WAIT", surprise: null, reasons: [`Data ${seriesLabel} tidak lengkap atau di luar rentang; periksa sumber resmi.`] };
   }
   const down = forecast < previous - 0.000001;
   const up = forecast > previous + 0.000001;
   let dovish = down ? 1 : 0;
   let hawkish = up ? 1 : 0;
-  reasons.push(down ? "Forecast Core CPI turun dari previous." : up ? "Forecast Core CPI naik dari previous." : "Forecast Core CPI tidak berubah dari previous.");
+  reasons.push(down ? `${seriesLabel}: forecast lebih rendah dari previous.` : up ? `${seriesLabel}: forecast lebih tinggi dari previous.` : `${seriesLabel}: forecast tidak berubah dari previous.`);
   if (valid(input.ppiPrevious) && valid(input.ppiLatest)) {
-    if (input.ppiLatest < input.ppiPrevious) { dovish++; reasons.push("PPI melambat (konteks dovish)."); }
-    else if (input.ppiLatest > input.ppiPrevious) { hawkish++; reasons.push("PPI meningkat (konteks hawkish)."); }
+    if (input.ppiLatest < input.ppiPrevious) { dovish++; reasons.push(kind === "PPI" ? "Core PPI melambat (konteks dovish)." : "PPI melambat (konteks dovish)."); }
+    else if (input.ppiLatest > input.ppiPrevious) { hawkish++; reasons.push(kind === "PPI" ? "Core PPI meningkat (konteks hawkish)." : "PPI meningkat (konteks hawkish)."); }
   }
   if (valid(input.corePcePrevious) && valid(input.corePceLatest)) {
     if (input.corePceLatest < input.corePcePrevious) { dovish++; reasons.push("Core PCE melambat."); }
@@ -57,4 +59,9 @@ export function analyzeCoreCpi(input: NewsScenarioInput): NewsScenarioResult {
   }
   reasons.push("Konfirmasi diisi manual, bukan feed terverifikasi. Periksa revisi, yield, USD, dan manajemen risiko sebelum memutuskan.");
   return { phase: "POST_RELEASE", bias, decision: direction, reasons, surprise };
+}
+
+/** Backward-compatible Core CPI analysis. */
+export function analyzeCoreCpi(input: NewsScenarioInput): NewsScenarioResult {
+  return analyzeInflationRelease(input, "CPI");
 }
