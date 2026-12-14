@@ -128,7 +128,7 @@ function replayExit(session:Session,position:Position,
       const targetHit=target!==null&&(long?
         b.high>=target:b.low+sp<=target);
       if(targetHit){
-        const px=position.target+(long?-x.slip:x.slip);
+        const px=target!+(long?-x.slip:x.slip);
         closed={price:px,time:exitTime,index:i,reason:"TARGET"};
         break;
       }
