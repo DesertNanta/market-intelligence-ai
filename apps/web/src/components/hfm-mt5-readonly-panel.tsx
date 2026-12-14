@@ -200,14 +200,14 @@ export function HfmMt5ReadOnlyPanel(){
           Riset read-only · bukan instruksi transaksi nyata.
         </p>
       </div>
+      <GoldTikTokStrategiesPanel snapshot={data} ready={ready}
+        newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"} nowMs={nowMs}/>
       <GoldNewsBiasPanel calendar={newsCalendar} nowMs={nowMs}
         quoteLive={ready}
         h4Trend={technical.indicators.h4Trend}
         h1Trend={technical.indicators.h1Trend}
         m5Bars={ready?data?.timeframes.M5?.bars??null:null}
         spread={ready?data?.quote?.spread??null:null}/>
-      <GoldTikTokStrategiesPanel snapshot={data} ready={ready}
-        newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"} nowMs={nowMs}/>
       {!enabled&&(
         <div className="mt-4 rounded-xl border border-white/10 p-4">
           <p className="text-sm text-slate-200">
