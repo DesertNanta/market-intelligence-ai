@@ -84,7 +84,7 @@ export function parseEcbEuroUsd(xml:string,now:Date):EuroUsd{
   for(const hit of xml.matchAll(/<Cube\b[^>]*\btime=['"](\d{4}-\d{2}-\d{2})['"][^>]*>([\s\S]*?)<\/Cube>/g)){
     const inner=hit[2];
     const tag=/<Cube\b[^>]*\bcurrency=['"]USD['"][^>]*\/>/i.exec(inner)?.[0];
-    const rate=tag?\brate=['"]([^'"]+)['"]/i.exec(tag)?.[1]:null;
+    const rate=tag?/\brate=['"]([^'"]+)['"]/i.exec(tag)?.[1]:null;
     const v=rate?safeNumber(rate):null;
     if(v!==null&&v>0.1&&v<5)rates.set(hit[1],v);
   }
