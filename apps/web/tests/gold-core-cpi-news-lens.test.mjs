@@ -91,11 +91,35 @@ test("exactly equal to forecast is neutral, not automatic SELL as video states",
 });
 test("missing numbers and provider do not create a fake 81 percent signal",()=>{
   const zero=buildCoreCpiNewsLens([],calendar,new Date("2026-12-14T12:00:00Z"));
-  assert.equal(zero.phase,"UNAVAILABLE");assert.equal(zero.event,null);
+  assert.equal(zero.phase,"SCHEDULE_ONLY");
+  assert.equal(zero.event?.source,"OFFICIAL_BLS_SCHEDULE");
+  assert.equal(zero.event?.estimate,null);
+  assert.equal(zero.event?.actual,null);
+  assert.equal(zero.orderAction,"WAIT");
   const l=buildCoreCpiNewsLens(parsed(),calendar,new Date("2026-12-16T14:16:00Z"));
   assert.equal(l.direction,"WAIT");
   assert.equal(l.deltaActualForecast,null);
   assert.equal(l.confidence,null);
+});
+test("free official BLS schedule still drives countdown with no EODHD entitlement",()=>{
+  const d=buildCoreCpiNewsLens([],calendar,new Date("2026-12-16T13:14:00Z"),
+    "Economic Events tier unavailable");
+  assert.equal(d.phase,"BLACKOUT");
+  assert.equal(d.minutesToRelease,16);
+  assert.equal(d.officialScheduleMatched,true);
+  assert.equal(d.direction,"WAIT");
+  assert.equal(d.event?.estimate,null);
+  assert.equal(d.event?.source,"OFFICIAL_BLS_SCHEDULE");
+});
+test("right after release, do not jump prematurely to next month's CPI",()=>{
+  const rows=parsed().concat([{
+    metric:"CORE_CPI_MOM",title:"Core CPI m/m",
+    period:"Dec",releaseAtUTC:"2027-01-14T13:30:00.000Z",
+    estimate:.2,previous:.1,actual:null,source:"EODHD_ECONOMIC_EVENTS",
+  }]);
+  const d=buildCoreCpiNewsLens(rows,calendar,
+    new Date("2026-12-16T14:16:00Z"));
+  assert.equal(d.event?.releaseAtUTC,stamp);
 });
 test("authenticated API and mobile + Gold views wired, no order or token leaks",()=>{
  const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
