@@ -47,7 +47,7 @@ export async function POST(request:NextRequest){
      typeof price!=="number"||!Number.isFinite(price)||
      price<100||price>100000||Math.round(price*100)/100!==price)
     return json({ok:false,code:"INVALID_PRICE_OR_DIRECTION"},400);
-  const {data:count,error:ce}=await ctx.db.from("cloud_gold_price_watches")
+  const {count,error:ce}=await ctx.db.from("cloud_gold_price_watches")
     .select("id",{count:"exact",head:true}).eq("user_id",ctx.userId)
     .eq("status","ACTIVE");
   if(ce)return json({ok:false,code:"WATCHES_UNAVAILABLE"},503);
