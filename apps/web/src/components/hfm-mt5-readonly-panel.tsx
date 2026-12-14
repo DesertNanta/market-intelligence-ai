@@ -16,6 +16,7 @@ import {assessUsNewsGuard} from "@/lib/us-macro-high-impact";
 import {useHfmOfficialUsCalendar} from "@/lib/use-hfm-official-us-calendar";
 import {assessHfmGoldDisplayGate} from "@/lib/hfm-gold-display-gate";
 import {GoldNewsBiasPanel} from "@/components/gold-news-bias-panel";
+import {GoldTikTokStrategiesPanel} from "@/components/gold-tiktok-strategies-panel";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
 const fmt=(n:number,digits=2)=>n.toLocaleString("en-US",{
@@ -205,6 +206,8 @@ export function HfmMt5ReadOnlyPanel(){
         h1Trend={technical.indicators.h1Trend}
         m5Bars={ready?data?.timeframes.M5?.bars??null:null}
         spread={ready?data?.quote?.spread??null:null}/>
+      <GoldTikTokStrategiesPanel snapshot={data} ready={ready}
+        newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"} nowMs={nowMs}/>
       {!enabled&&(
         <div className="mt-4 rounded-xl border border-white/10 p-4">
           <p className="text-sm text-slate-200">
