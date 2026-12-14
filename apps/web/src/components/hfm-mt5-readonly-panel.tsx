@@ -130,18 +130,11 @@ export function HfmMt5ReadOnlyPanel(){
     <section className="work-card p-6" aria-label="HFM MT5 XAUUSDc live read-only bridge">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-3xl">
-          <p className="text-xs font-bold uppercase tracking-widest text-cyan-200">
-            HFM · METATRADER 5 · LOCAL MARKET BRIDGE
-          </p>
-          <h2 className="mt-2 flex items-center gap-2 text-xl font-semibold text-white">
+          <h2 className="flex items-center gap-2 text-xl font-semibold text-white">
             <ShieldCheck size={20} className="text-cyan-200"/>
-            XAUUSDc · harga broker read-only
+            Gold XAUUSDc
           </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-300">
-            Mengambil bid, ask, spread, spesifikasi kontrak, serta candle
-            M5/M15/H1/H4 yang telah selesai dari MT5 HFM di komputer ini.
-            <strong> Hanya memeriksa identitas server broker secara lokal; tidak mengirim nomor akun, saldo, posisi atau transaksi.</strong>
-          </p>
+          <p className="mt-1 text-xs text-slate-400">HFM MT5 · sumber harga lokal</p>
         </div>
         {enabled?(
           <button type="button" className="work-button-secondary" onClick={stop}>
@@ -152,6 +145,56 @@ export function HfmMt5ReadOnlyPanel(){
             <Wifi size={16}/> Hubungkan MT5 lokal
           </button>
         )}
+      </div>
+      <div className="mt-4 rounded-xl border border-white/10 bg-slate-950/25 p-4"
+        aria-label="Keputusan Gold utama" role="status">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-slate-400">Arah Gold</p>
+            <p className={"mt-1 text-3xl font-bold "+(displayGate.showLevels
+              ?"text-cyan-200":"text-amber-200")}>
+              {displayGate.showLevels ?technical.side??"WAIT":"WAIT"}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              {displayGate.showLevels
+                ?"Setup LIMIT · hanya rencana riset, konfirmasi manual"
+                :!enabled?"Hubungkan MT5 untuk membaca harga"
+                :displayGate.status==="WAIT_DATA"?"Harga broker belum valid: "+(sourceReason??"belum tersedia")
+                :displayGate.status==="WAIT_NEWS"?"Berita berisiko atau kalender belum terverifikasi"
+                :strategyReason}
+            </p>
+          </div>
+          <div className="text-left text-xs text-slate-300 sm:text-right">
+            <p className={ready?"text-cyan-200":"text-amber-200"}>
+              Harga HFM: {enabled?(ready?"LIVE":"WAIT DATA"):"OFFLINE"}
+            </p>
+            {ready&&data?.quote&&(
+              <p className="mt-1 font-semibold text-white">
+                Bid {fmt(data.quote.bid)} · Ask {fmt(data.quote.ask)}
+              </p>
+            )}
+            <p className="mt-1 text-slate-400">
+              News: {newsGuard.status==="NO_BLACKOUT_DETECTED"?"tidak ada blackout terdeteksi":"WAIT"}
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {([
+            ["ENTRY",technical.entry],
+            ["STOP LOSS",technical.stopLoss],
+            ["TAKE PROFIT",technical.takeProfit],
+          ] as [string,number|null][]).map(([label,value])=>(
+            <div key={label} className="rounded-lg border border-white/10 p-3">
+              <p className="text-[11px] text-slate-400">{label}</p>
+              <p className="mt-1 text-base font-semibold text-slate-100">
+                {displayGate.showLevels&&value!==null?fmt(value):"—"}
+              </p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-[11px] text-slate-500">
+          Riset read-only · bukan instruksi transaksi nyata.
+        </p>
       </div>
       {!enabled&&(
         <div className="mt-4 rounded-xl border border-white/10 p-4">
@@ -168,6 +211,11 @@ export function HfmMt5ReadOnlyPanel(){
         </div>
       )}
       {enabled&&(
+        <details className="mt-4 rounded-xl border border-white/10 p-4"
+          aria-label="Detail analisis Gold opsional">
+          <summary className="cursor-pointer text-sm font-semibold text-cyan-200">
+            Detail analisis, chart, dan pemindai M5 (opsional)
+          </summary>
         <div className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className={"work-tag "+(ready?"text-cyan-200":"text-amber-200")}>
@@ -496,6 +544,7 @@ export function HfmMt5ReadOnlyPanel(){
             Tidak ada pemantauan cloud 24 jam atau eksekusi otomatis.
           </div>
         </div>
+        </details>
       )}
     </section>
   );

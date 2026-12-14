@@ -15,24 +15,20 @@ export const metadata={
  */
 export default function MarketDecisionDesk(){
   return <div className="space-y-6">
-    <PageHeading eyebrow="ONE-STOP MARKET INTELLIGENCE"
-      title="Decision Desk · Saham, Gold & Berita Ekonomi"
-      description="Buka satu halaman untuk melihat filter saham BEI, sinyal riset broker HFM XAUUSDc, dan jadwal berita AS. Status WAIT dipertahankan jika data, strategi atau berita belum terverifikasi. Tidak menempatkan order."/>
-    <section className="rounded-xl border border-amber-400/20 bg-amber-400/[.04] p-4 text-sm leading-6 text-amber-100"
-      aria-label="Batas kesiapan transaksi">
-      <strong>Mode analisis — bukan auto-trading.</strong>
-      {" "}Screener saham hanya boleh memberi BUY bersyarat setelah data teknikal,
-      fundamental, dan risiko diverifikasi. Gold XAUUSDc masih eksperimental,
-      audit forward belum membuktikan keunggulan setelah biaya; berita CPI/NFP/FOMC
-      dapat menyebabkan gap, slippage dan pembalikan arah. Aplikasi tidak mengirim
-      perintah beli/jual ke BEI maupun MetaTrader 5.
-    </section>
-    <UsMacroNewsPanel/>
+    <PageHeading eyebrow="MARKET INTELLIGENCE AI"
+      title="Rekomendasi Market"
+      description="Gold BUY / SELL / WAIT dan emiten saham dengan Entry, TP, SL. Data harus valid; semua keputusan tetap manual."/>
     <HfmMt5ReadOnlyPanel/>
     <AutomaticBuyDiscovery/>
     <details className="work-card p-4 md:p-5">
+      <summary className="cursor-pointer text-sm font-semibold text-slate-300">
+        Kalender berita ekonomi (opsional)
+      </summary>
+      <div className="mt-4"><UsMacroNewsPanel/></div>
+    </details>
+    <details className="work-card p-4 md:p-5">
       <summary className="cursor-pointer font-semibold text-slate-200">
-        Audit teknis Gold V2-A · jurnal, paper, kualitas sumber & QC
+        Riset Gold dan jurnal teknis (opsional)
       </summary>
       <div className="mt-4"><HfmV2ForwardResearchPanel/></div>
     </details>

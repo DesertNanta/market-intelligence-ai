@@ -13,10 +13,20 @@ export const metadata = { title: "Gold XAUUSDc | Market Intelligence AI" };
  */
 export default function GoldAnalysisPage() {
   return <div className="space-y-6">
-    <PageHeading eyebrow="PRECIOUS METALS" title="Gold · HFM XAUUSDc"
-      description="Pantau harga broker HFM, chart, sinyal riset, dan posisi simulasi dalam satu halaman. Data dari bridge MT5 lokal; tidak ada order trading otomatis." />
-    <UsMacroNewsPanel/>
-    <HfmV2ForwardResearchPanel/>
+    <PageHeading eyebrow="XAUUSDc · HFM" title="Analisis Gold"
+      description="Lihat arah BUY, SELL atau WAIT serta Entry, TP dan SL jika setup memenuhi syarat." />
     <HfmMt5ReadOnlyPanel/>
+    <details className="work-card p-4 md:p-5">
+      <summary className="cursor-pointer text-sm font-semibold text-slate-300">
+        Kalender berita ekonomi (opsional)
+      </summary>
+      <div className="mt-4"><UsMacroNewsPanel/></div>
+    </details>
+    <details className="work-card p-4 md:p-5">
+      <summary className="cursor-pointer text-sm font-semibold text-slate-300">
+        Jurnal riset, paper, dan audit Gold (opsional)
+      </summary>
+      <div className="mt-4"><HfmV2ForwardResearchPanel/></div>
+    </details>
   </div>;
 }
