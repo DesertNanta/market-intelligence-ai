@@ -11,6 +11,6 @@ export default function manifest():MetadataRoute.Manifest{
     background_color:"#11161b",
     theme_color:"#11161b",
     icons:[{src:"/mobile-icon.svg",type:"image/svg+xml",
-      sizes:"any",purpose:"any maskable"}],
+      sizes:"any",purpose:"any"}],
   };
 }
