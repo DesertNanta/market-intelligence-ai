@@ -17,6 +17,14 @@ export function GoldFundamentalOutlookPanel({
   const [evidence,setEvidence]=useState<GoldFundamentalEvidence|null>(null);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
+  // Macro research must work even without local MT5 consent.
+  const [localClock,setLocalClock]=useState(0);
+  useEffect(()=>{
+    const update=()=>setLocalClock(Date.now());
+    const start=window.setTimeout(update,0);
+    const timer=window.setInterval(update,15_000);
+    return ()=>{window.clearTimeout(start);window.clearInterval(timer);};
+  },[]);
   const load=useCallback(async()=>{
     if(document.visibilityState!=="visible")return;
     setLoading(true);
@@ -49,7 +57,7 @@ export function GoldFundamentalOutlookPanel({
     };
   },[load]);
   const result=assessOfficialGoldFundamental(evidence,calendar,
-    new Date(nowMs>0?nowMs:0));
+    new Date(nowMs>0?nowMs:localClock));
   const color=result.bias==="BUY"?"text-emerald-300":
     result.bias==="SELL"?"text-rose-300":"text-amber-200";
   const ev=result.event;
@@ -113,6 +121,10 @@ export function GoldFundamentalOutlookPanel({
         BLACKOUT NEWS · jangan entry
       </span>}
       <span>Data resmi harian, bukan harga intraday atau forecast PPI/CPI.</span>
+      {evidence&&<span>Dicek:{" "}
+        {new Date(evidence.checkedAtUTC).toLocaleTimeString("id-ID",{
+          timeZone:"Asia/Makassar",hour:"2-digit",minute:"2-digit",
+        })} WITA</span>}
     </div>
     <details className="mt-3 border-t border-white/10 pt-3">
       <summary className="cursor-pointer text-xs font-semibold text-cyan-200">
