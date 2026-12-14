@@ -5,6 +5,7 @@ import type {HfmMt5Bar} from "@/lib/hfm-mt5-bridge";
 import {assessGoldNewsBias} from "@/lib/gold-news-bias";
 import {macroScenarioMatrix,type MacroCaseSignal} from "@/lib/gold-news-scenario-matrix";
 import {GoldFundamentalOutlookPanel} from "@/components/gold-fundamental-outlook-panel";
+import {GoldCoreCpiNewsLensPanel} from "@/components/gold-core-cpi-news-lens-panel";
 
 type Trend="BULLISH"|"BEARISH"|"NEUTRAL";
 const wita=(stamp:string)=>new Date(stamp).toLocaleString("id-ID",{
@@ -41,6 +42,7 @@ export function GoldNewsBiasPanel({
       :"Menunggu jadwal resmi";
   return <section className="mt-4 rounded-xl border border-white/10 bg-slate-950/20 p-4"
     aria-label="Bias analisis berita berdampak tinggi untuk Gold">
+    <GoldCoreCpiNewsLensPanel/>
     <GoldFundamentalOutlookPanel calendar={calendar} nowMs={nowMs}/>
     <div className="mt-5 flex flex-wrap items-start justify-between gap-3">
       <div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type {Metadata} from "next";
 import {MobileCloudGoldPanel} from "@/components/mobile-cloud-gold-panel";
 import {CloudGoldWatchesPanel} from "@/components/cloud-gold-watches-panel";
+import {GoldCoreCpiNewsLensPanel} from "@/components/gold-core-cpi-news-lens-panel";
 export const metadata:Metadata={
   title:"Gold Cloud Mobile | Market Intelligence AI",
   description:"Pantau referensi harga XAU/USD cloud dan akses jurnal tanpa menyalakan laptop.",
@@ -24,6 +25,7 @@ export default function MobileGoldPage(){
         Analisis saham BEI
       </Link>
     </div>
+    <GoldCoreCpiNewsLensPanel/>
     <MobileCloudGoldPanel/>
     <CloudGoldWatchesPanel/>
   </div>;
