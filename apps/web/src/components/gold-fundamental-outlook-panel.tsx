@@ -131,12 +131,12 @@ export function GoldFundamentalOutlookPanel({
         {evidence?.eurusd&&<p>Tanggal ECB:{" "}
           {fmtDate(evidence.eurusd.previousDate)} →{" "}
           {fmtDate(evidence.eurusd.latestDate)}.</p>}
-        {evidence?.fedHeadlines?.length>0?(
+        {(evidence?.fedHeadlines?.length??0)>0?(
           <div className="space-y-2">
             <p className="font-semibold text-slate-100">
               Rilis resmi Federal Reserve (untuk konteks, tidak dinilai hawkish/dovish otomatis)
             </p>
-            {evidence.fedHeadlines.map(item=>
+            {evidence?.fedHeadlines?.map(item=>
               <a key={item.url} href={item.url} target="_blank"
                 rel="noopener noreferrer"
                 className="block text-cyan-200 underline underline-offset-2">
