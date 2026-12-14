@@ -115,12 +115,16 @@ test("post-event observed closed M5 bullish reaction can return weak BUY researc
   },new Date(t));
   assert.equal(s.direction,"SELL");
 });
-test("news panel belongs to compact Gold primary UI, no new order API",()=>{
+test("news panel remains accessible below simple desk under collapsed details; no order API",()=>{
   const gold=readFileSync(new URL("../src/components/hfm-mt5-readonly-panel.tsx",import.meta.url),"utf8");
   const panel=readFileSync(new URL("../src/components/gold-news-bias-panel.tsx",import.meta.url),"utf8");
   const lib=readFileSync(new URL("../src/lib/gold-news-bias.ts",import.meta.url),"utf8");
   assert.match(gold,/<GoldNewsBiasPanel calendar=\{newsCalendar\}/);
-  assert.ok(gold.indexOf("<GoldNewsBiasPanel")<gold.indexOf("<details className="));
+  assert.ok(gold.indexOf("<GoldDailyDeskPanel")<gold.indexOf("<GoldNewsBiasPanel"));
+  assert.ok(gold.indexOf('aria-label="Fundamental Gold lanjutan"')<
+    gold.indexOf("<GoldNewsBiasPanel"));
+  assert.match(gold,/Analisis berita lanjutan/);
+  assert.match(gold,/newsClear=\{newsGuard\.status==="NO_BLACKOUT_DETECTED"\}/);
   assert.match(panel,/Skenario BUY/);
   assert.match(panel,/Skenario SELL/);
   assert.match(panel,/Bias riset, bukan sinyal entry/);

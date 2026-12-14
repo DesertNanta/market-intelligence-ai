@@ -12,12 +12,16 @@ test("compact Decision Desk shows Gold and recommended stocks before optional ne
   assert.match(desk,/Kalender berita ekonomi \(opsional\)/);
   assert.doesNotMatch(desk,/<details[^>]+\sopen(?:[=\s>])/);
 });
-test("Gold concise headline shows only validated BUY SELL WAIT and gated entry levels",()=>{
+test("Gold calm daily desk gates the legacy technical research and hides long details",()=>{
   const gold=src("../src/components/hfm-mt5-readonly-panel.tsx");
-  assert.match(gold,/aria-label="Keputusan Gold utama"/);
-  assert.match(gold,/displayGate\.showLevels \?technical\.side\?\?"WAIT":"WAIT"/);
-  assert.match(gold,/displayGate\.showLevels&&value!==null\?fmt\(value\):"—"/);
-  assert.match(gold,/<details className="mt-4 rounded-xl border border-white\/10 p-4"/);
+  const overview=src("../src/components/gold-daily-desk-panel.tsx");
+  assert.match(gold,/<GoldDailyDeskPanel snapshot=\{data\} ready=\{ready\}/);
+  assert.match(gold,/technicalReady=\{displayGate\.showLevels\} technical=\{technical\}/);
+  assert.match(overview,/const active=technicalReady&&technical\.status==="TECHNICAL_SETUP"/);
+  assert.match(overview,/active\?technical\.side\+" · RISET":"WAIT"/);
+  assert.match(overview,/Entry siap dieksekusi/);
+  assert.match(gold,/Detail strategi & zona teknikal/);
+  assert.match(gold,/Backtest strategi & histori HFM/);
   assert.match(gold,/<HfmIntradayOpportunityPanel snapshot=/);
   assert.match(gold,/<HfmGoldChart snapshot=/);
   assert.doesNotMatch(gold,/<details[^>]+\sopen(?:[=\s>])/);
