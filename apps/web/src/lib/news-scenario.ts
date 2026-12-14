@@ -9,6 +9,10 @@ export type NewsScenarioInput = {
   corePceLatest?: number | null;
   priceConfirmed?: boolean;
   spreadChecked?: boolean;
+  /** Schedule is confirmed and the 45-minute release blackout has ended. */
+  releaseWindowPassed?: boolean;
+  /** Manual data input provenance is acknowledged; not a server-side verification. */
+  actualSourceConfirmed?: boolean;
 };
 export type NewsScenarioResult = {
   phase: "PRE_RELEASE" | "POST_RELEASE";
@@ -53,6 +57,10 @@ export function analyzeInflationRelease(input: NewsScenarioInput, kind: NewsKind
   }
   const direction = surprise < 0 ? "BUY_CANDIDATE" : "SELL_CANDIDATE";
   reasons.push(surprise < 0 ? "Aktual di bawah forecast: kejutan inflasi lebih dingin, kondisional mendukung gold." : "Aktual di atas forecast: kejutan inflasi lebih panas, kondisional menekan gold.");
+  if (!input.releaseWindowPassed || !input.actualSourceConfirmed) {
+    reasons.push("Rilis resmi belum terkonfirmasi, blackout 45 menit belum lewat, atau sumber actual belum dinyatakan. Tetap WAIT.");
+    return { phase: "POST_RELEASE", bias, decision: "WAIT", reasons, surprise };
+  }
   if (!input.priceConfirmed || !input.spreadChecked) {
     reasons.push("Belum ada konfirmasi arah harga dan/atau verifikasi spread. Tahan entry selama spike/slippage.");
     return { phase: "POST_RELEASE", bias, decision: "WAIT", reasons, surprise };
