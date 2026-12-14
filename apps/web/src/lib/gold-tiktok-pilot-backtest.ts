@@ -124,8 +124,9 @@ function replayExit(session:Session,position:Position,
     }
     // TP cannot be claimed on the SAME candle as an intrabar stop fill.
     if(i>position.entryIndex){
-      const targetHit=position.target!==null&&(long?
-        b.high>=position.target:b.low+sp<=position.target);
+      const target=position.target;
+      const targetHit=target!==null&&(long?
+        b.high>=target:b.low+sp<=target);
       if(targetHit){
         const px=position.target+(long?-x.slip:x.slip);
         closed={price:px,time:exitTime,index:i,reason:"TARGET"};
