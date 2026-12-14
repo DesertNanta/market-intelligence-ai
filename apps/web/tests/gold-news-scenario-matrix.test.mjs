@@ -37,7 +37,7 @@ test("visible final bias uses guarded broker research direction, scenario matrix
   const panel=readFileSync(new URL("../src/components/gold-news-bias-panel.tsx",import.meta.url),"utf8");
   assert.match(panel,/const finalSignal=report.direction==="WAIT"\?"WAIT":report.direction\+" BIAS"/);
   assert.match(panel,/const matrix=event\?macroScenarioMatrix\(event.kind\):null/);
-  assert.match(panel,/Final signal \{report.stage==="POST_NEWS"\?"pasca-news":"pra-news"\}/);
+  assert.match(panel,/Bias teknikal \{report.stage==="POST_NEWS"\?"pasca-news":"pra-news"\}/);
   assert.match(panel,/Kombinasi data yang perlu diperhatikan/);
   assert.match(panel,/Jika data sesuai forecast/);
   assert.match(panel,/Waktu evaluasi/);
