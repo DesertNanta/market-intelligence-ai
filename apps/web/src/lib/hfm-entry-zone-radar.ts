@@ -66,11 +66,11 @@ export function buildGoldEntryZoneRadar(
 ):GoldEntryZoneRadar{
   if(!Number.isFinite(+now))throw Error("Waktu radar tidak valid.");
   const assessed=inspectHfmMt5Snapshot(snapshot,now);
-  if(!assessed.dataReady||!assessed.snapshot?.quote||
-    !assessed.snapshot.specification)
+  const s=assessed.snapshot,quote=s?.quote,sp=s?.specification;
+  if(!assessed.dataReady||!s||!quote||!sp)
     return empty("WAIT_DATA",assessed.blockers[0]??"Feed HFM belum siap.",
-      newsVerifiedClear,assessed.snapshot??snapshot);
-  const s=assessed.snapshot,{quote,specification:sp,timeframes}=s;
+      newsVerifiedClear,s??snapshot);
+  const {timeframes}=s;
   if(!newsVerifiedClear)
     return empty("WAIT_NEWS",
       "Kalender resmi belum terverifikasi atau news blackout aktif. Zona entry tidak ditampilkan.",
