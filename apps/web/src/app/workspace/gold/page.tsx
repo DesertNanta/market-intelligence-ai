@@ -12,7 +12,7 @@ export const metadata = { title: "Gold XAUUSDc | Market Intelligence AI" };
  * This avoids duplicated/conflicting quote and signal sources.
  */
 export default function GoldAnalysisPage() {
-  return <div className="space-y-6">
+  return <div className="mx-auto max-w-[1120px] space-y-5">
     <PageHeading eyebrow="XAUUSDc · HFM" title="Gold"
       description="Harga terkini, arah pasar, dan satu zona utama yang layak dipantau. Detail lainnya tersedia saat diperlukan." />
     <HfmMt5ReadOnlyPanel/>
