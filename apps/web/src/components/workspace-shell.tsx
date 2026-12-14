@@ -3,7 +3,7 @@ import { logout } from "@/app/login/actions";
 import {
   Activity, BarChart3, BookOpenText, CalendarClock, ChartNoAxesCombined, ChevronRight,
   CircleHelp, Compass, Eye, Gem, LayoutDashboard, LogOut, Settings2, ShieldCheck,
-  TrendingUp, Waves,
+  TrendingUp, Waves, Smartphone,
 } from "lucide-react";
 
 const sections = [
@@ -12,6 +12,7 @@ const sections = [
   { href: "/workspace/watchlist", label: "Watchlist", icon: Eye },
   { href: "/workspace/stock", label: "Analisis Saham", icon: BarChart3 },
   { href: "/workspace/gold", label: "Analisis Gold", icon: Gem },
+  { href: "/workspace/mobile", label: "Trading dari HP", icon: Smartphone },
   { href: "/workspace/scanner", label: "CSV Screener", icon: Waves },
   { href: "/workspace/history", label: "Jurnal Analisis", icon: BookOpenText },
   { href: "/workspace/system", label: "Kesiapan Sistem", icon: Activity },
@@ -38,19 +39,19 @@ export function WorkspaceShell({
           </span>
         </Link>
         <div className="mt-9 px-2 text-[10px] font-bold uppercase tracking-[.22em] text-slate-500">WORKSPACE</div>
-        <nav className="mt-3 flex flex-col gap-1" aria-label="Navigasi workspace">
-          {sections.slice(0,5).map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} className="workspace-nav-item flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white">
+        <nav className="mt-3 flex gap-1 overflow-x-auto md:flex-col md:overflow-visible" aria-label="Navigasi workspace">
+          {sections.slice(0,6).map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} className="workspace-nav-item flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white">
               <Icon size={17} className="shrink-0 text-[#91ada2]" />
               <span>{label}</span>
             </Link>
           ))}
-          <details className="mt-3 rounded-xl border border-[#33403e] px-2 py-2">
+          <details className="mt-3 shrink-0 rounded-xl border border-[#33403e] px-2 py-2">
             <summary className="cursor-pointer px-2 py-1 text-xs font-semibold text-[#bbc9c2]">
               Alat lainnya · scanner, jurnal, pengaturan
             </summary>
             <div className="mt-2 flex flex-col gap-1">
-              {sections.slice(5).map(({ href, label, icon: Icon }) => (
+              {sections.slice(6).map(({ href, label, icon: Icon }) => (
                 <Link key={href} href={href} className="workspace-nav-item flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-400 hover:bg-white/5 hover:text-white">
                   <Icon size={16} className="shrink-0 text-[#91ada2]" />
                   <span>{label}</span>
