@@ -13,8 +13,8 @@ export const metadata = { title: "Gold XAUUSDc | Market Intelligence AI" };
  */
 export default function GoldAnalysisPage() {
   return <div className="space-y-6">
-    <PageHeading eyebrow="XAUUSDc · HFM" title="Analisis Gold"
-      description="Lihat arah BUY, SELL atau WAIT serta Entry, TP dan SL jika setup memenuhi syarat." />
+    <PageHeading eyebrow="XAUUSDc · HFM" title="Gold"
+      description="Harga terkini, arah pasar, dan satu zona utama yang layak dipantau. Detail lainnya tersedia saat diperlukan." />
     <HfmMt5ReadOnlyPanel/>
     <details className="work-card p-4 md:p-5">
       <summary className="cursor-pointer text-sm font-semibold text-slate-300">

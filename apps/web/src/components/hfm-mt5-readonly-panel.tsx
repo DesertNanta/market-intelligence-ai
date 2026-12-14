@@ -18,6 +18,7 @@ import {assessHfmGoldDisplayGate} from "@/lib/hfm-gold-display-gate";
 import {GoldNewsBiasPanel} from "@/components/gold-news-bias-panel";
 import {GoldTikTokStrategiesPanel} from "@/components/gold-tiktok-strategies-panel";
 import {HfmEntryZoneRadarPanel} from "@/components/hfm-entry-zone-radar-panel";
+import {GoldDailyDeskPanel} from "@/components/gold-daily-desk-panel";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
 const fmt=(n:number,digits=2)=>n.toLocaleString("en-US",{
@@ -132,14 +133,16 @@ export function HfmMt5ReadOnlyPanel(){
   const strategyReason=technical.reasons[0]??"Belum ada konfirmasi teknikal.";
   const waitingForSource=!ready;
   return (
-    <section className="work-card p-6" aria-label="HFM MT5 XAUUSDc live read-only bridge">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <section className="space-y-3" aria-label="HFM MT5 XAUUSDc live read-only bridge">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#343c40] bg-[#171d22] px-4 py-3">
         <div className="max-w-3xl">
-          <h2 className="flex items-center gap-2 text-xl font-semibold text-white">
-            <ShieldCheck size={20} className="text-cyan-200"/>
-            Gold XAUUSDc
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-[#e3eae6]">
+            <ShieldCheck size={16} className="text-[#9bbeb1]"/>
+            Koneksi harga HFM MT5
           </h2>
-          <p className="mt-1 text-xs text-slate-400">HFM MT5 · sumber harga lokal</p>
+          <p className="mt-1 text-xs text-[#abb7b3]">
+            Data broker read-only · tidak menjalankan order
+          </p>
         </div>
         {enabled?(
           <button type="button" className="work-button-secondary" onClick={stop}>
@@ -151,67 +154,44 @@ export function HfmMt5ReadOnlyPanel(){
           </button>
         )}
       </div>
-      <div className="mt-4 rounded-xl border border-white/10 bg-slate-950/25 p-4"
-        aria-label="Keputusan Gold utama" role="status">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-slate-400">Arah Gold</p>
-            <p className={"mt-1 text-3xl font-bold "+(displayGate.showLevels
-              ?"text-cyan-200":"text-amber-200")}>
-              {displayGate.showLevels ?technical.side??"WAIT":"WAIT"}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              {displayGate.showLevels
-                ?"Setup LIMIT · hanya rencana riset, konfirmasi manual"
-                :!enabled?"Hubungkan MT5 untuk membaca harga"
-                :displayGate.status==="WAIT_DATA"?"Harga broker belum valid: "+(sourceReason??"belum tersedia")
-                :displayGate.status==="WAIT_NEWS"?"Berita berisiko atau kalender belum terverifikasi"
-                :strategyReason}
-            </p>
-          </div>
-          <div className="text-left text-xs text-slate-300 sm:text-right">
-            <p className={ready?"text-cyan-200":"text-amber-200"}>
-              Harga HFM: {enabled?(ready?"LIVE":"WAIT DATA"):"OFFLINE"}
-            </p>
-            {ready&&data?.quote&&(
-              <p className="mt-1 font-semibold text-white">
-                Bid {fmt(data.quote.bid)} · Ask {fmt(data.quote.ask)}
-              </p>
-            )}
-            <p className="mt-1 text-slate-400">
-              News: {newsGuard.status==="NO_BLACKOUT_DETECTED"?"tidak ada blackout terdeteksi":"WAIT"}
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {([
-            ["ENTRY",technical.entry],
-            ["STOP LOSS",technical.stopLoss],
-            ["TAKE PROFIT",technical.takeProfit],
-          ] as [string,number|null][]).map(([label,value])=>(
-            <div key={label} className="rounded-lg border border-white/10 p-3">
-              <p className="text-[11px] text-slate-400">{label}</p>
-              <p className="mt-1 text-base font-semibold text-slate-100">
-                {displayGate.showLevels&&value!==null?fmt(value):"—"}
-              </p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-[11px] text-slate-500">
-          Riset read-only · bukan instruksi transaksi nyata.
+      <GoldDailyDeskPanel snapshot={data} ready={ready}
+        nowMs={nowMs} newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"}
+        technicalReady={displayGate.showLevels} technical={technical}/>
+      <details className="mt-3 rounded-xl border border-[#343c40] p-4"
+        aria-label="Detail strategi dan radar XAUUSDc">
+        <summary className="cursor-pointer text-sm font-semibold text-[#ccd8d3]">
+          Detail strategi & zona teknikal · 6 strategi lama + 3 radar
+        </summary>
+        <p className="mt-2 text-xs leading-5 text-[#aab8b4]">
+          Semua indikator tetap tersedia di sini bila diperlukan.
         </p>
-      </div>
-      <HfmEntryZoneRadarPanel snapshot={data} nowMs={nowMs}
-        newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"}/>
-      <GoldTikTokStrategiesPanel snapshot={data} ready={ready}
-        newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"} nowMs={nowMs}/>
-      <HfmGoldBacktestPanel enabled={enabled}/>
-      <GoldNewsBiasPanel calendar={newsCalendar} nowMs={nowMs}
-        quoteLive={ready}
-        h4Trend={technical.indicators.h4Trend}
-        h1Trend={technical.indicators.h1Trend}
-        m5Bars={ready?data?.timeframes.M5?.bars??null:null}
-        spread={ready?data?.quote?.spread??null:null}/>
+        <HfmEntryZoneRadarPanel snapshot={data} nowMs={nowMs}
+          newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"}/>
+        <GoldTikTokStrategiesPanel snapshot={data} ready={ready}
+          newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"} nowMs={nowMs}/>
+      </details>
+      <details id="gold-backtest" className="mt-3 rounded-xl border border-[#343c40] p-4"
+        aria-label="Backtest HFM termasuk strategi TikTok">
+        <summary className="cursor-pointer text-sm font-semibold text-[#ccd8d3]">
+          Backtest strategi & histori HFM
+        </summary>
+        <p className="mt-2 text-xs text-[#aab8b4]">
+          Gunakan file histori lima tahun yang sudah diekspor, atau bridge MT5 lokal.
+        </p>
+        <HfmGoldBacktestPanel enabled={enabled}/>
+      </details>
+      <details className="mt-3 rounded-xl border border-[#343c40] p-4"
+        aria-label="Fundamental Gold lanjutan">
+        <summary className="cursor-pointer text-sm font-semibold text-[#ccd8d3]">
+          Analisis berita lanjutan
+        </summary>
+        <GoldNewsBiasPanel calendar={newsCalendar} nowMs={nowMs}
+          quoteLive={ready}
+          h4Trend={technical.indicators.h4Trend}
+          h1Trend={technical.indicators.h1Trend}
+          m5Bars={ready?data?.timeframes.M5?.bars??null:null}
+          spread={ready?data?.quote?.spread??null:null}/>
+      </details>
       {!enabled&&(
         <div className="mt-4 rounded-xl border border-white/10 p-4">
           <p className="text-sm text-slate-200">
