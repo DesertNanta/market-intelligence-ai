@@ -129,8 +129,8 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         </h3>
         <p className="mt-1 text-xs leading-6 text-slate-300">
           Baca 120 hari langsung dari MT5, atau pilih file ekspor
-          lokal 1/3/5 tahun. Pilih baseline lama atau pilot 2 strategi
-          TikTok yang memakai SL/TP tetap. Semua read-only.
+          lokal 1/3/5 tahun. Pilih baseline lama atau pilot tiga strategi
+          TikTok (M15 ORB, M5 FVG, M30 Buy-only). Semua read-only.
         </p>
       </div>
       <button type="button" onClick={()=>{void start();}}
@@ -156,8 +156,9 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
       </select>
       {mode==="TIKTOK_PILOT"&&
         <p className="mt-2 text-amber-100">
-          Pilot 3 dari 6 strategi: dua memakai TP tetap; M30 Buy-only memakai exit waktu tanpa TP. Histori
-          news belum terverifikasi, sehingga hasil ini TIDAK membuktikan
+          Pilot 3 dari 6 strategi: dua memakai TP tetap, M30 Buy-only
+          memakai exit waktu tanpa TP. Histori news belum terverifikasi,
+          sehingga hasil ini TIDAK membuktikan
           strategi aman saat rilis CPI/PPI/NFP/FOMC.
         </p>}
     </div>
@@ -203,7 +204,9 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
     </p>
     {!enabled&&!historyFile&&(
       <p className="mt-3 text-xs text-amber-100">
-        Klik Hubungkan MT5 lokal di atas terlebih dahulu.
+        Backtest tetap dapat dijalankan tanpa koneksi MT5 live:
+        pilih file histori HFM .json.gz atau .json di atas.
+        Alternatifnya, hubungkan MT5 lokal untuk membaca histori dari bridge.
       </p>
     )}
     {progress&&running&&(

@@ -202,6 +202,7 @@ export function HfmMt5ReadOnlyPanel(){
       </div>
       <GoldTikTokStrategiesPanel snapshot={data} ready={ready}
         newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"} nowMs={nowMs}/>
+      <HfmGoldBacktestPanel enabled={enabled}/>
       <GoldNewsBiasPanel calendar={newsCalendar} nowMs={nowMs}
         quoteLive={ready}
         h4Trend={technical.indicators.h4Trend}
@@ -398,7 +399,6 @@ export function HfmMt5ReadOnlyPanel(){
                   stopLoss:technical.stopLoss,
                   takeProfit:technical.takeProfit,
                 }:undefined}/>
-              <HfmGoldBacktestPanel enabled={enabled}/>
               <div className="rounded-xl border border-white/10 p-4">
                 <p className="text-sm font-semibold text-slate-100">
                   Ketersediaan candle yang sudah selesai
