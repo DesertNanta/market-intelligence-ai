@@ -6,7 +6,7 @@ import {tmpdir} from "node:os";
 import {request} from "node:http";
 import {
   VERSION, FIRST_HASH, appendDecision, verifiedJournal, publicView, dayWita,
-  allowedOrigin, localServer, pollOnce,
+  allowedOrigin, localServer, pollOnce, cumulativeEvidence,
 } from "../scripts/hfm-intraday-background.mjs";
 
 const at=new Date("2026-12-08T05:45:32.000Z"); // 13:45 WITA
@@ -156,4 +156,41 @@ test("unavailable bridge never creates fake setup, stays monitor WAIT",async()=>
     assert.equal(health.status,"SOURCE_UNAVAILABLE");
     assert.equal(state.rows.length,0);
   }finally{t.cleanup();}
+});
+
+test("cumulative M5 evidence preserves multi-day WAIT, candidates and quote uncertainty",()=>{
+  const data={rows:[
+    {dayWita:"2026-12-07",decision:"WAIT",reason:"No alignment"},
+    {dayWita:"2026-12-07",decision:"CANDIDATE",candidate:{id:"old"}},
+    {dayWita:"2026-12-08",decision:"CANDIDATE",candidate:{id:"tp"}},
+    {dayWita:"2026-12-08",decision:"CANDIDATE",candidate:{id:"gap"}},
+    {dayWita:"2026-12-08",decision:"WAIT",reason:"Spread"},
+  ]};
+  const outcome={index:new Map([
+    ["tp",{finished:true,lastKind:"TP_OBSERVED"}],
+    ["gap",{finished:true,lastKind:"DATA_GAP"}],
+  ])};
+  const r=cumulativeEvidence(data,outcome);
+  assert.equal(r.scannedM5Bars,5);
+  assert.equal(r.candidates,3);
+  assert.equal(r.waits,2);
+  assert.equal(r.counts.TP_OBSERVED,1);
+  assert.equal(r.counts.DATA_GAP,1);
+  assert.equal(r.counts.NOT_MONITORED,1);
+  assert.equal(r.realizedPnlAvailable,false);
+  assert.equal(r.tradeReady,false);
+  assert.equal(r.counts.TP_OBSERVED+r.counts.SL_OBSERVED,1);
+  assert.deepEqual(cumulativeEvidence(data,null).counts,
+    {...r.counts,NOT_MONITORED:3,TP_OBSERVED:0,DATA_GAP:0});
+  assert.equal(data.rows.length,5);
+});
+test("local M5 API exposes cumulative evidence but never a trade-ready flag",()=>{
+  const state={rows:[{dayWita:"2026-12-08",decision:"WAIT",reason:"No setup"}],
+    lastHash:FIRST_HASH};
+  const view=publicView(state,{status:"SOURCE_VALID",checkedAtUTC:at.toISOString()},at);
+  assert.equal(view.evidence.scannedM5Bars,1);
+  assert.equal(view.evidence.waits,1);
+  assert.equal(view.evidence.candidates,0);
+  assert.equal(view.evidence.tradeReady,false);
+  assert.equal(view.tradeReady,false);
 });

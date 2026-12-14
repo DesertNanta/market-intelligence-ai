@@ -245,6 +245,35 @@ export function HfmIntradayOpportunityPanel({
         </div>
       </details>}
     </div>}
+    {fromBackground && background.evidence && <div
+      className="mt-3 rounded-lg border border-white/10 p-3"
+      aria-label="Ringkasan bukti forward M5 kumulatif">
+      <p className="text-xs font-semibold text-slate-100">
+        Bukti forward M5 · seluruh hari sejak jurnal lokal mulai merekam
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+        {[
+          ["Candle M5 tercatat",background.evidence.scannedM5Bars],
+          ["Kandidat tercatat",background.evidence.candidates],
+          ["TP teramati (quote)",background.evidence.counts.TP_OBSERVED],
+          ["SL teramati (quote)",background.evidence.counts.SL_OBSERVED],
+          ["Tidak pasti / data gap",background.evidence.counts.DATA_GAP],
+          ["Belum terpantau historis",background.evidence.counts.NOT_MONITORED],
+        ].map(([label,value])=>
+          <div key={label} className="rounded-md border border-white/10 p-2">
+            <p className="text-slate-400">{label}</p>
+            <p className="mt-1 text-base font-semibold text-white">{value}</p>
+          </div>)}
+      </div>
+      <p className="mt-2 text-xs leading-5 text-amber-100">
+        Status: BELUM SIAP UNTUK LIVE. Masih observasi:{" "}
+        {background.evidence.counts.OBSERVING}; batas 60 menit:{" "}
+        {background.evidence.counts.TIME_LIMIT}; keputusan WAIT:{" "}
+        {background.evidence.waits}. Data hanya dari periode PC/observer aktif.
+        TP/SL teramati berarti kuotasi tersampel menyentuh level,
+        bukan order terisi, win rate, PnL, atau backtest independen.
+      </p>
+    </div>}
     {fromBackground && background.outcomes && <details
       className="mt-3 rounded-xl border border-white/10 p-3">
       <summary className="cursor-pointer text-xs font-semibold text-slate-100">

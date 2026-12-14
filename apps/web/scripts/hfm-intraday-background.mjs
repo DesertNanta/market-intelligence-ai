@@ -121,6 +121,35 @@ export function appendDecision(file, state, scan, confirmedM5AtUTC) {
   state.lastHash = row.hash;
   return true;
 }
+
+/**
+ * Lifetime-of-this-LOCAL-ledger diagnostic. These are observations, not an
+ * unbiased historical backtest, executable fills, or profit statistics.
+ * Older decisions before quote monitoring started are NOT_MONITORED.
+ */
+export function cumulativeEvidence(state, outcomeState = null) {
+  const counts = {NOT_MONITORED:0,OBSERVING:0,TP_OBSERVED:0,
+    SL_OBSERVED:0,TIME_LIMIT:0,DATA_GAP:0};
+  let candidates=0,waits=0;
+  for (const row of state.rows) {
+    if (row.decision==="WAIT") {waits++;continue;}
+    if (row.decision!=="CANDIDATE") throw Error("INTRADAY_EVIDENCE_INVALID_DECISION");
+    candidates++;
+    const tracked=outcomeState?.index?.get(row.candidate.id);
+    const terminal=tracked?.finished===true ? tracked.lastKind : null;
+    const key=terminal && Object.hasOwn(counts,terminal) ? terminal
+      :tracked ? "OBSERVING" : "NOT_MONITORED";
+    counts[key]++;
+  }
+  return {
+    version:"HFM_M5_CUMULATIVE_EVIDENCE_V1",
+    mode:"SAMPLED_QUOTE_RESEARCH_ONLY",
+    scope:"LOCAL_APPEND_ONLY_RECORDED_DAYS",
+    scannedM5Bars:state.rows.length,candidates,waits,counts,
+    tradeReady:false,realizedPnlAvailable:false,
+  };
+}
+
 export function publicView(state, health, at = new Date(), outcomeState = null) {
   const now = at.valueOf();
   const day = dayWita(at);
@@ -167,6 +196,7 @@ export function publicView(state, health, at = new Date(), outcomeState = null) 
     activeCandidate:current,
     history:candidates.slice(-40),
     outcomes:outcomeState ? outcomeSummary(outcomeState,candidates,at) : null,
+    evidence:cumulativeEvidence(state,outcomeState),
     journalIntegrity:"SHA256_VERIFIED_ON_START_AND_APPEND",
     disclaimer:"10 is an observation goal, NOT a minimum daily entry requirement or a validated strategy. No orders.",
   };

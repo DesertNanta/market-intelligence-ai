@@ -22,6 +22,14 @@ const outcomeStatuses:M5OutcomeStatus[]=[
   "NOT_MONITORED","OBSERVING","TP_OBSERVED","SL_OBSERVED",
   "TIME_LIMIT","DATA_GAP",
 ];
+export type HfmM5CumulativeEvidence={
+  version:"HFM_M5_CUMULATIVE_EVIDENCE_V1";
+  mode:"SAMPLED_QUOTE_RESEARCH_ONLY";
+  scope:"LOCAL_APPEND_ONLY_RECORDED_DAYS";
+  scannedM5Bars:number;candidates:number;waits:number;
+  counts:Record<M5OutcomeStatus,number>;
+  tradeReady:false;realizedPnlAvailable:false;
+};
 export type IntradayBackgroundSummary={
   version:typeof INTRADAY_OBSERVER_VERSION;
   mode:"LOCAL_READ_ONLY";broker:"HFM";symbol:"XAUUSDc";
@@ -35,6 +43,7 @@ export type IntradayBackgroundSummary={
   activeCandidate:IntradayCandidate|null;
   history:IntradayCandidate[];
   outcomes:M5SampledQuoteOutcome|null;
+  evidence:HfmM5CumulativeEvidence|null;
   journalIntegrity:"SHA256_VERIFIED_ON_START_AND_APPEND";
 };
 export type IntradayBackgroundAssessment={
@@ -138,6 +147,33 @@ function inspectOutcomeSummary(raw:unknown,history:IntradayCandidate[]){
     counts,results,
   };
 }
+
+function inspectCumulativeEvidence(raw:unknown):HfmM5CumulativeEvidence|null{
+  if(!rec(raw)||raw.version!=="HFM_M5_CUMULATIVE_EVIDENCE_V1"||
+     raw.mode!=="SAMPLED_QUOTE_RESEARCH_ONLY"||
+     raw.scope!=="LOCAL_APPEND_ONLY_RECORDED_DAYS"||
+     raw.tradeReady!==false||raw.realizedPnlAvailable!==false||
+     !count(raw.scannedM5Bars)||!count(raw.candidates)||!count(raw.waits)||
+     raw.candidates+raw.waits!==raw.scannedM5Bars||
+     !rec(raw.counts))return null;
+  const counts={} as Record<M5OutcomeStatus,number>;
+  let total=0;
+  for(const status of outcomeStatuses){
+    const value=raw.counts[status];
+    if(!count(value)||value>raw.candidates)return null;
+    counts[status]=value;
+    total+=value;
+  }
+  if(total!==raw.candidates)return null;
+  return {
+    version:"HFM_M5_CUMULATIVE_EVIDENCE_V1",
+    mode:"SAMPLED_QUOTE_RESEARCH_ONLY",
+    scope:"LOCAL_APPEND_ONLY_RECORDED_DAYS",
+    scannedM5Bars:raw.scannedM5Bars,candidates:raw.candidates,
+    waits:raw.waits,counts,tradeReady:false,realizedPnlAvailable:false,
+  };
+}
+
 export function inspectIntradayBackground(
   payload:unknown,now:Date=new Date(),
 ):IntradayBackgroundAssessment{
@@ -197,6 +233,15 @@ export function inspectIntradayBackground(
     ?null:inspectOutcomeSummary(outcomeRaw,history);
   if(outcomeRaw!==undefined&&outcomeRaw!==null&&!outcomes)
     return {data:null,reason:"Audit hasil kuotasi M5 tidak konsisten."};
+  // Optional to preserve compatibility with a currently running old observer.
+  // Do not invent historical totals when the server has not been upgraded.
+  const evidenceRaw=payload.evidence;
+  const evidence=evidenceRaw===undefined||evidenceRaw===null
+    ?null:inspectCumulativeEvidence(evidenceRaw);
+  if(evidenceRaw!==undefined&&evidenceRaw!==null&&
+     (!evidence||evidence.scannedM5Bars<payload.scannedM5Bars||
+      evidence.candidates<payload.candidatesToday))
+    return {data:null,reason:"Bukti kumulatif observer tidak konsisten."};
   const checked=payload.checkedAtUTC;
   const heartbeatFresh=checked!==null&&
     -5000<=now.getTime()-Date.parse(checked)&&
@@ -216,7 +261,7 @@ export function inspectIntradayBackground(
     timezone:"Asia/Makassar",dayWita:payload.dayWita,
     scannedM5Bars:payload.scannedM5Bars,candidatesToday:payload.candidatesToday,
     waitsToday:payload.waitsToday,rejectionReasons:reasons,
-    latestDecision:latest,activeCandidate:active,history,outcomes,
+    latestDecision:latest,activeCandidate:active,history,outcomes,evidence,
     journalIntegrity:"SHA256_VERIFIED_ON_START_AND_APPEND",
   };
   return {data,reason:heartbeatFresh?null:"Observer belum memiliki heartbeat baru."};

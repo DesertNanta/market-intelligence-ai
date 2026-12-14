@@ -111,3 +111,31 @@ test("historical candidates honestly show NOT_MONITORED after activating forward
   }]}};
   assert.equal(inspectIntradayBackground(fakeFill,NOW).data,null);
 });
+
+test("all-time observer evidence is validated and optional for old running worker",()=>{
+  const old=inspectIntradayBackground(fixture(),NOW);
+  assert.equal(old.data?.evidence,null);
+  const totals={
+    version:"HFM_M5_CUMULATIVE_EVIDENCE_V1",
+    mode:"SAMPLED_QUOTE_RESEARCH_ONLY",
+    scope:"LOCAL_APPEND_ONLY_RECORDED_DAYS",
+    scannedM5Bars:15,candidates:2,waits:13,
+    counts:{NOT_MONITORED:1,OBSERVING:0,TP_OBSERVED:1,SL_OBSERVED:0,
+      TIME_LIMIT:0,DATA_GAP:0},
+    tradeReady:false,realizedPnlAvailable:false,
+  };
+  const parsed=inspectIntradayBackground({...fixture(),evidence:totals},NOW);
+  assert.equal(parsed.data?.evidence?.counts.TP_OBSERVED,1);
+  assert.equal(parsed.data?.evidence?.scannedM5Bars,15);
+  assert.equal(parsed.data?.evidence?.tradeReady,false);
+  for(const forged of [
+    {...totals,realizedPnlAvailable:true},
+    {...totals,tradeReady:true},
+    {...totals,candidates:1},
+    {...totals,counts:{...totals.counts,TP_OBSERVED:2}},
+    {...totals,scannedM5Bars:2},
+  ]){
+    const result=inspectIntradayBackground({...fixture(),evidence:forged},NOW);
+    assert.equal(result.data,null,JSON.stringify(forged));
+  }
+});
