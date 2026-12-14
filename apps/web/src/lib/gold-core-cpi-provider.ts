@@ -39,24 +39,29 @@ async function fetchEodhdWindow(
 }
 async function resolve(now:Date,fetcher:typeof fetch):Promise<CpiLens>{
   const token=process.env.EODHD_API_TOKEN?.trim();
-  let official:UsMacroCalendar|null=null;
-  try{official=await fetchOfficialUsCalendar(now,fetcher);}catch{/* Fail closed. */}
+  // Official schedule and optional provider can load concurrently.
+  // Long BLS fallback requests must not compound EODHD latency.
+  const officialPromise=fetchOfficialUsCalendar(now,fetcher)
+    .catch(()=>null as UsMacroCalendar|null);
   if(!token||token.toLowerCase()==="demo"||token.length<8)
-    return buildCoreCpiNewsLens([],official,now,
+    return buildCoreCpiNewsLens([],await officialPromise,now,
       "Token Economic Events EODHD tidak tersedia. Tidak menggunakan angka dari video.");
   const start=new Date(+now-38*oneDay).toISOString().slice(0,10);
   const mid=new Date(+now-oneDay).toISOString().slice(0,10);
   const end=new Date(+now+39*oneDay).toISOString().slice(0,10);
   try{
-    const pages=await Promise.all([
-      fetchEodhdWindow(token,start,mid,fetcher),
-      fetchEodhdWindow(token,mid,end,fetcher),
+    const [pages,official]=await Promise.all([
+      Promise.all([
+        fetchEodhdWindow(token,start,mid,fetcher),
+        fetchEodhdWindow(token,mid,end,fetcher),
+      ]),
+      officialPromise,
     ]);
     const observations:EconObservation[]=parseEodhdCpiObservations(
       pages.flat(),now);
     return buildCoreCpiNewsLens(observations,official,now);
   }catch{
-    return buildCoreCpiNewsLens([],official,now,
+    return buildCoreCpiNewsLens([],await officialPromise,now,
       "Economic Events EODHD tidak dapat diakses (hak paket, kuota, jaringan, atau format). Tidak ada forecast/actual yang diasumsikan.");
   }
 }

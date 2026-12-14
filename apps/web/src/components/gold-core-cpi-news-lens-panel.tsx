@@ -66,6 +66,12 @@ export function GoldCoreCpiNewsLensPanel(){
   const blackout=!!ev&&remaining<=30*60_000&&remaining>=-45*60_000;
   const recent=!!result&&now>0&&now-Date.parse(result.checkedAtUTC)<15*60_000&&
     Date.parse(result.checkedAtUTC)<now+30_000;
+  const expectation=result?.context==="DISINFLATION_EXPECTED"
+    ?"DOVISH · inflasi diperkirakan turun":
+    result?.context==="INFLATION_EXPECTED"
+      ?"HAWKISH · inflasi diperkirakan naik":
+      result?.context==="NEUTRAL"?"NETRAL · ekspektasi relatif sama":
+        "Ekspektasi belum tersedia";
   const display=recent&&result?.officialScheduleMatched&&!blackout&&
     result.phase==="POST_RELEASE"
       ?result.direction==="GOLD_UP_PRESSURE"?"BUY BIAS · INFLASI LEBIH RENDAH":
@@ -132,14 +138,19 @@ export function GoldCoreCpiNewsLensPanel(){
         <span className="text-xs font-semibold text-[#dde8dc]">Bias analisis</span>
         <span className="text-sm font-semibold text-[#e6d0a6]">{display}</span>
       </div>
+      <p className="mt-2 text-xs font-medium text-[#c4dbca]">
+        Konteks sebelum rilis: {expectation} · bukan probabilitas kemenangan.
+      </p>
       <p className="mt-2 text-xs leading-5 text-[#c6d3c9]">
         Actual di bawah forecast → potensi tekanan naik Gold.
         Di atas forecast → potensi turun. Sama → netral.
         Semua tetap memerlukan konfirmasi USD/yield, harga, dan spread.
       </p>
-      <p className="mt-2 text-xs leading-5 text-[#b4c4b7]">
-        {result?.reasons[0]??"Menunggu data forecast dan jadwal yang dapat diperiksa."}
-      </p>
+      {(result?.reasons??["Menunggu data forecast dan jadwal yang dapat diperiksa."])
+        .slice(0,3).map((reason,i)=><p key={i}
+          className="mt-2 text-xs leading-5 text-[#b4c4b7]">
+          {reason}
+        </p>)}
       {display!=="WAIT"&&result?.deltaActualForecast!==null&&
         result?.deltaActualForecast!==undefined&&
         <p className="mt-1 text-xs text-[#ccd9cd]">
@@ -154,7 +165,9 @@ export function GoldCoreCpiNewsLensPanel(){
       {result?.supports.length?result.supports.map(item=><div key={item.metric}
         className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-[#becfc0]">
         <span>{labels[item.metric]}</span>
-        <span>Previous {format(item.previous)} · Forecast {format(item.estimate)}</span>
+        <span>Previous {format(item.previous)} · Forecast {format(item.estimate)}
+          {item.actual!==null?" · Actual "+format(item.actual):""}
+        </span>
       </div>):<p className="mt-3 text-xs text-[#aebfb3]">
         Data pendukung belum tersedia atau belum cocok periodenya.
       </p>}

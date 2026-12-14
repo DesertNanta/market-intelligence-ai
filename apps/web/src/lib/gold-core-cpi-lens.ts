@@ -158,6 +158,19 @@ export function buildCoreCpiNewsLens(
       .sort((a,b)=>b.releaseAtUTC.localeCompare(a.releaseAtUTC))[0];
     if(match)supports.push(match);
   }
+  const supportingReasons:string[]=[];
+  for(const support of supports){
+    const basis=support.actual??support.estimate;
+    if(basis===null||support.previous===null)continue;
+    const movement=basis<support.previous?"menurun":
+      basis>support.previous?"meningkat":"stabil";
+    const name=support.metric==="PPI_MOM"?"PPI m/m":
+      support.metric==="CORE_PCE_MOM"?"Core PCE m/m":"CPI y/y";
+    const basisName=support.actual!==null?"aktual":"forecast";
+    supportingReasons.push(name+" "+basisName+" "+basis.toFixed(2)+
+      "% versus previous "+support.previous.toFixed(2)+"% ("+movement+
+      "). Faktor pendukung, bukan sinyal entry.");
+  }
   const context=event.estimate===null||event.previous===null
     ?"UNKNOWN":event.estimate<event.previous?"DISINFLATION_EXPECTED":
       event.estimate>event.previous?"INFLATION_EXPECTED":"NEUTRAL";
@@ -177,10 +190,12 @@ export function buildCoreCpiNewsLens(
   else remarks.push("Konsensus Core CPI belum memberi perbedaan yang cukup jelas.");
   if(minutes>30)
     return {...base,phase:"PRE_RELEASE",reasons:[
-      ...remarks,"Persiapkan skenario aktual lebih rendah / sama / lebih tinggi dari forecast."]};
+      ...remarks,...supportingReasons,
+      "Persiapkan skenario aktual lebih rendah / sama / lebih tinggi dari forecast."]};
   if(minutes> -45)
     return {...base,phase:"BLACKOUT",reasons:[
-      ...remarks,"Jendela volatilitas news aktif (30 menit sebelum hingga 45 menit setelah rilis). Entry WAIT."]};
+      ...remarks,...supportingReasons,
+      "Jendela volatilitas news aktif (30 menit sebelum hingga 45 menit setelah rilis). Entry WAIT."]};
   // Provider reports actual/consensus, but this app has no official actual
   // cross-check and no pre-release consensus archive; do not mark verified.
   if(event.actual===null||event.estimate===null)
