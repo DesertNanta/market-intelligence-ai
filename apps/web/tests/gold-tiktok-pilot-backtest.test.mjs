@@ -45,9 +45,10 @@ test("pilot produces only research reports, with no live trade clearance",async(
   assert.equal(report.historicNewsVerified,false);
   assert.equal(report.tradeReady,false);
   assert.equal(report.automaticOrders,false);
-  assert.equal(report.summaries.length,2);
+  assert.equal(report.summaries.length,3);
   assert.equal(report.summaries[0].strategy,"NY_M15_ORB");
   assert.equal(report.summaries[1].strategy,"NY_M5_FVG");
+  assert.equal(report.summaries[2].strategy,"NY_M30_BUY");
   assert.ok(report.warnings.some(x=>x.includes("news historis")));
 });
 test("M15 ORB only considers orders AFTER 09:45 anchor and stops conservatively",async()=>{
@@ -98,4 +99,20 @@ test("result still honors chronological split, not selected winner period",async
   assert.equal(report.splitAt,"2026-12-14");
   const x=report.summaries[0];
   assert.equal(x.all.trades,x.first70Pct.trades+x.last30Pct.trades);
+});
+
+test("NY M30 buy-only opening range has time exit and NO invented TP",async()=>{
+  const base=Date.parse("2026-12-14T14:30:00Z");
+  const rows=Array.from({length:79},(_,i)=>{
+    let o=3800,hi=3838,lo=3762,c=3800;
+    if(i>=6&&i<78){o=3800;hi=3990;lo=3800;c=3970;}
+    if(i===78){o=3970;hi=3990;lo=3960;c=3970;}
+    return b(base+i*STEP,o,hi,lo,c);
+  });
+  const report=await runGoldTikTokPilotBacktest(history(rows));
+  const trade=report.trades.find(x=>x.strategy==="NY_M30_BUY");
+  assert.equal(trade?.direction,"BUY");
+  assert.equal(trade?.target,null);
+  assert.equal(trade?.exitReason,"SESSION_CLOSE");
+  assert.equal(trade?.entryAt,"2026-12-14T15:00:00.000Z");
 });

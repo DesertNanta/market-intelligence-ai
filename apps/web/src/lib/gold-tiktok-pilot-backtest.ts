@@ -7,11 +7,11 @@
  * No live orders, monetary PnL, position sizes, tuning or strategy promotion.
  */
 import type {HfmHistory,HfmHistoryBar,HfmBacktestStats} from "./hfm-mt5-backtest.ts";
-export type PilotStrategy="NY_M15_ORB"|"NY_M5_FVG";
+export type PilotStrategy="NY_M15_ORB"|"NY_M5_FVG"|"NY_M30_BUY";
 export type PilotTrade={
   strategy:PilotStrategy;sessionDateNY:string;
   direction:"BUY"|"SELL";signalAt:string;entryAt:string;exitAt:string;
-  entry:number;stop:number;target:number;exit:number;
+  entry:number;stop:number;target:number|null;exit:number;
   exitReason:"STOP"|"TARGET"|"SESSION_CLOSE";
   pnlR:number;holdingBars:number;
 };
@@ -94,7 +94,7 @@ function q(price:number,x:Settings,up:boolean){
   const t=up?Math.ceil(price/x.tick-1e-8):Math.floor(price/x.tick+1e-8);
   return Number((t*x.tick).toFixed(x.digits));
 }
-type Position={side:"BUY"|"SELL";entry:number;stop:number;target:number;
+type Position={side:"BUY"|"SELL";entry:number;stop:number;target:number|null;
   signalAt:string;entryAt:string;entryIndex:number};
 function replayExit(session:Session,position:Position,
   kind:PilotStrategy,x:Settings):PilotTrade|null{
@@ -124,8 +124,8 @@ function replayExit(session:Session,position:Position,
     }
     // TP cannot be claimed on the SAME candle as an intrabar stop fill.
     if(i>position.entryIndex){
-      const targetHit=long?b.high>=position.target:
-        b.low+sp<=position.target;
+      const targetHit=position.target!==null&&(long?
+        b.high>=position.target:b.low+sp<=position.target);
       if(targetHit){
         const px=position.target+(long?-x.slip:x.slip);
         closed={price:px,time:exitTime,index:i,reason:"TARGET"};
@@ -179,6 +179,33 @@ function orbTrial(session:Session,x:Settings):SessionTrial{
       signalAt:new Date(rows[2].ts+STEP).toISOString(),
       entryAt:new Date(item.ts).toISOString(),entryIndex:i};
     const trade=replayExit(session,position,"NY_M15_ORB",x);
+    return {trade,signal:true,ambiguous:false,
+      censored:trade===null,missingAnchor:false};
+  }
+  return noTrial();
+}
+/** NY M30 09:30–10:00, BUY ONLY, without inventing a fixed TP.
+ * Lower breakout is ignored; buy stop may remain active until 16:00 ET.
+ */
+function m30Trial(session:Session,x:Settings):SessionTrial{
+  const a=anchor(session,6);
+  if(!a)return noTrial(true);
+  const level=q(a.high+x.tick,x,true);
+  for(let i=6;i<session.bars.length;i++){
+    const item=session.bars[i],b=item.b;
+    if(item.minute>=960)break;
+    const sp=spread(b,x);
+    if(b.high+sp<level)continue;
+    const entry=Math.max(level,b.open+sp)+x.slip;
+    const stop=q(a.low-x.tick,x,false);
+    const risk=entry-stop;
+    if(!Number.isFinite(risk)||risk<Math.max(x.tick*5,sp*3))
+      return {trade:null,signal:true,ambiguous:false,
+        censored:true,missingAnchor:false};
+    const position:Position={side:"BUY",entry,stop,target:null,
+      signalAt:new Date(session.bars[5].ts+STEP).toISOString(),
+      entryAt:new Date(item.ts).toISOString(),entryIndex:i};
+    const trade=replayExit(session,position,"NY_M30_BUY",x);
     return {trade,signal:true,ambiguous:false,
       censored:trade===null,missingAnchor:false};
   }
@@ -247,7 +274,7 @@ export async function runGoldTikTokPilotBacktest(
   const first12=new Date(endMs-365*86400_000).toISOString().slice(0,10);
   const byStrategy=new Map<PilotStrategy,{trades:PilotTrade[];
     missingAnchor:number;signals:number;ambiguous:number;censored:number}>();
-  for(const id of ["NY_M15_ORB","NY_M5_FVG"] as PilotStrategy[])
+  for(const id of ["NY_M15_ORB","NY_M5_FVG","NY_M30_BUY"] as PilotStrategy[])
     byStrategy.set(id,{trades:[],missingAnchor:0,signals:0,ambiguous:0,censored:0});
   let allSignals=0,allTrades=0;
   for(let i=0;i<allSessions.length;i++){
@@ -255,6 +282,7 @@ export async function runGoldTikTokPilotBacktest(
     for(const [id,trial] of [
       ["NY_M15_ORB",orbTrial(session,x)],
       ["NY_M5_FVG",fvgTrial(session,x)],
+      ["NY_M30_BUY",m30Trial(session,x)],
     ] as [PilotStrategy,SessionTrial][]){
       const group=byStrategy.get(id)!;
       if(trial.missingAnchor)group.missingAnchor++;
@@ -298,7 +326,7 @@ export async function runGoldTikTokPilotBacktest(
       "NY ORB dua arah menggunakan asumsi hanya order pertama dan mengabaikan bar yang menyentuh kedua sisi.",
       "TP pada candle entry FVG/ORB tidak dikreditkan karena urutan intra-bar tidak diketahui; stop selalu diutamakan.",
       "Asumsi slippage dan komisi dalam satuan harga XAUUSD per oz, bukan USD PnL akun.",
-      "Ini hanya dua dari enam strategi. SMA tanpa stop tidak boleh diuji sebagai sinyal entry.",
+      "Ini hanya tiga dari enam strategi. SMA tanpa stop tidak boleh diuji sebagai sinyal entry.",
       "Tanpa konfirmasi OOS independen dan akun demo, tidak boleh menaikkan sinyal menjadi entry siap pakai.",
     ],
   };

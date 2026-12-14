@@ -152,11 +152,11 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         }}
         className="mt-2 block w-full rounded-lg border border-white/20 bg-slate-950 px-3 py-2 text-white">
         <option value="BASELINE">HFM V2 · baseline teknikal yang sudah ada</option>
-        <option value="TIKTOK_PILOT">TikTok · NY M15 ORB + NY M5 FVG (pilot)</option>
+        <option value="TIKTOK_PILOT">TikTok · NY M15 ORB + M5 FVG + M30 BUY (pilot)</option>
       </select>
       {mode==="TIKTOK_PILOT"&&
         <p className="mt-2 text-amber-100">
-          Hanya 2 dari 6 strategi yang memiliki SL dan TP tetap. Histori
+          Pilot 3 dari 6 strategi: dua memakai TP tetap; M30 Buy-only memakai exit waktu tanpa TP. Histori
           news belum terverifikasi, sehingga hasil ini TIDAK membuktikan
           strategi aman saat rilis CPI/PPI/NFP/FOMC.
         </p>}
@@ -238,7 +238,7 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
       <div className="mt-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm font-semibold text-cyan-100">
-            Pilot 2 strategi · HFM OHLC M5 · BELUM TERVERIFIKASI LIVE
+            Pilot 3 strategi · HFM OHLC M5 · BELUM TERVERIFIKASI LIVE
           </p>
           <button type="button" onClick={saveReport}
             className="work-button-secondary">Unduh laporan pilot JSON</button>
@@ -254,7 +254,8 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
           className="rounded-xl border border-white/10 p-3">
           <p className="mb-3 text-sm font-semibold text-slate-100">
             {item.strategy==="NY_M15_ORB"?"New York M15 Opening Range":
-              "New York M5 FVG 2R"}
+              item.strategy==="NY_M5_FVG"?"New York M5 FVG 2R":
+                "New York M30 Buy-only / exit sesi"}
           </p>
           <p className="mb-2 text-xs text-slate-400">
             {item.signals} sinyal · {item.ambiguous} candle ambigu
