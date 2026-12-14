@@ -25,7 +25,8 @@ function session(day="2026-12-14",dir="UP",both=false){
       const h=hi,low=lo;
       open=reflect(open);hi=reflect(low);lo=reflect(h);close=reflect(close);
     }
-    rows.push(b(base+i*STEP,open,hi,lo,close));
+    // Prices near $3,800/oz keep 0.3% stops realistic relative to spreads.
+    rows.push(b(base+i*STEP,open*38,hi*38,lo*38,close*38));
   }
   return rows;
 }
@@ -59,7 +60,8 @@ test("M15 ORB only considers orders AFTER 09:45 anchor and stops conservatively"
   assert.equal(trade.direction,"BUY");
   assert.equal(trade.entryAt,"2026-12-14T14:45:00.000Z");
   assert.ok(trade.entry>103);
-  assert.equal(trade.exitReason,"TARGET");
+  // On the entry bar the intrabar path is unknown. Conservative stop wins.
+  assert.equal(trade.exitReason,"STOP");
 });
 test("same M5 bar touches both pending stop boundaries: no hindsight side selection",async()=>{
   const report=await runGoldTikTokPilotBacktest(history(session("2026-12-14","UP",true)));

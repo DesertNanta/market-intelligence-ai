@@ -5,6 +5,8 @@ import {
   parseHfmHistory,runHfmHistoricalBacktest,
   type HfmBacktestReport,type HfmBacktestProgress,type HfmBacktestStats,
 } from "@/lib/hfm-mt5-backtest";
+import {runGoldTikTokPilotBacktest,
+  type GoldTikTokPilotReport} from "@/lib/gold-tiktok-pilot-backtest";
 
 const HISTORY_URL="http://127.0.0.1:8765/v1/history";
 const nf=(value:number,digits=2)=>value.toLocaleString("id-ID",{
@@ -38,6 +40,8 @@ function StatGroup({name,stats}:{name:string;stats:HfmBacktestStats}){
 
 export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
   const [running,setRunning]=useState(false);
+  const [mode,setMode]=useState<"BASELINE"|"TIKTOK_PILOT">("BASELINE");
+  const [pilot,setPilot]=useState<GoldTikTokPilotReport|null>(null);
   const [spreadFloor,setSpreadFloor]=useState<34|50|70|100>(50);
   const [historyFile,setHistoryFile]=useState<File|null>(null);
   const [progress,setProgress]=useState<HfmBacktestProgress|null>(null);
@@ -47,7 +51,7 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
   const start=async()=>{
     if(active.current||(!enabled&&!historyFile))return;
     active.current=true;setRunning(true);setError("");
-    setProgress(null);setReport(null);
+    setProgress(null);setReport(null);setPilot(null);
     try{
       let raw:unknown;
       if(historyFile){
@@ -84,10 +88,17 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         raw=await response.json();
       }
       const history=parseHfmHistory(raw);
-      const result=await runHfmHistoricalBacktest(
-        history,updated=>setProgress(updated),{spreadFloorPoints:spreadFloor},
-      );
-      setReport(result);
+      if(mode==="TIKTOK_PILOT"){
+        const result=await runGoldTikTokPilotBacktest(
+          history,updated=>setProgress(updated),{spreadFloorPoints:spreadFloor},
+        );
+        setPilot(result);
+      }else{
+        const result=await runHfmHistoricalBacktest(
+          history,updated=>setProgress(updated),{spreadFloorPoints:spreadFloor},
+        );
+        setReport(result);
+      }
     }catch(cause){
       setError(cause instanceof Error?cause.message:
         "Backtest histori HFM tidak dapat dijalankan.");
@@ -96,17 +107,16 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
     }
   };
   const saveReport=()=>{
-    if(!report)return;
-    const json=JSON.stringify({
-      ...report,
-      // Report contains only derived market trades and statistics,
-      // never login credentials or raw tick/account data.
-    },null,2);
+    const current=mode==="TIKTOK_PILOT"?pilot:report;
+    if(!current)return;
+    const json=JSON.stringify(current,null,2);
     const url=URL.createObjectURL(new Blob([json],{
       type:"application/json;charset=utf-8",
     }));
     const link=document.createElement("a");
-    link.href=url;link.download="HFM_XAUUSDc_backtest_"+report.daysRequested+"d.json";
+    link.href=url;link.download=mode==="TIKTOK_PILOT"
+      ?"HFM_XAUUSDc_tiktok_pilot_backtest.json"
+      :"HFM_XAUUSDc_backtest_"+report!.daysRequested+"d.json";
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
@@ -119,14 +129,37 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
         </h3>
         <p className="mt-1 text-xs leading-6 text-slate-300">
           Baca 120 hari langsung dari MT5, atau pilih file ekspor
-          lokal 1/3/5 tahun. Strategi sama dengan panel Gold · read-only.
+          lokal 1/3/5 tahun. Pilih baseline lama atau pilot 2 strategi
+          TikTok yang memakai SL/TP tetap. Semua read-only.
         </p>
       </div>
       <button type="button" onClick={()=>{void start();}}
         disabled={running||(!enabled&&!historyFile)}
         className="work-button-secondary disabled:cursor-not-allowed disabled:opacity-50">
-        {running?"Mengolah riwayat HFM...":historyFile?"Jalankan backtest file lokal":"Jalankan backtest 120 hari"}
+        {running?"Mengolah riwayat HFM...":mode==="TIKTOK_PILOT"
+          ?"Jalankan pilot TikTok OHLC":historyFile?
+            "Jalankan backtest file lokal":"Jalankan backtest 120 hari"}
       </button>
+    </div>
+    <div className="mt-3 rounded-lg border border-cyan-300/20 p-3 text-xs">
+      <label htmlFor="hfm-research-mode" className="font-semibold text-slate-100">
+        Mode penelitian / backtest
+      </label>
+      <select id="hfm-research-mode" value={mode} disabled={running}
+        onChange={event=>{
+          setMode(event.target.value as "BASELINE"|"TIKTOK_PILOT");
+          setReport(null);setPilot(null);setProgress(null);
+        }}
+        className="mt-2 block w-full rounded-lg border border-white/20 bg-slate-950 px-3 py-2 text-white">
+        <option value="BASELINE">HFM V2 · baseline teknikal yang sudah ada</option>
+        <option value="TIKTOK_PILOT">TikTok · NY M15 ORB + NY M5 FVG (pilot)</option>
+      </select>
+      {mode==="TIKTOK_PILOT"&&
+        <p className="mt-2 text-amber-100">
+          Hanya 2 dari 6 strategi yang memiliki SL dan TP tetap. Histori
+          news belum terverifikasi, sehingga hasil ini TIDAK membuktikan
+          strategi aman saat rilis CPI/PPI/NFP/FOMC.
+        </p>}
     </div>
     <div className="mt-3 rounded-lg border border-white/10 p-3 text-xs">
       <label htmlFor="hfm-history-file" className="font-semibold text-slate-100">
@@ -177,7 +210,8 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
       <div className="mt-3" role="status">
         <p className="text-xs text-cyan-100">
           Memeriksa {progress.processed.toLocaleString("id-ID")} /
-          {" "}{progress.total.toLocaleString("id-ID")} candle M5
+          {" "}{progress.total.toLocaleString("id-ID")}
+          {" "}{mode==="TIKTOK_PILOT"?"sesi New York":"candle M5"}
           {" · "}{progress.signals} kandidat
           {" · "}{progress.trades} transaksi selesai
         </p>
@@ -198,6 +232,51 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
           Tools → Options → Charts → Max. bars in chart.
           Tidak perlu mengunggah CSV.
         </p>
+      </div>
+    )}
+    {pilot&&(
+      <div className="mt-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-semibold text-cyan-100">
+            Pilot 2 strategi · HFM OHLC M5 · BELUM TERVERIFIKASI LIVE
+          </p>
+          <button type="button" onClick={saveReport}
+            className="work-button-secondary">Unduh laporan pilot JSON</button>
+        </div>
+        <p className="text-xs leading-6 text-slate-300">
+          {pilot.sessionCount.toLocaleString("id-ID")} sesi New York ·
+          {pilot.barsM5.toLocaleString("id-ID")} bar M5 ·
+          {pilot.trades.length.toLocaleString("id-ID")} transaksi simulasi selesai.
+          Pemisah periode 70/30 (NY): {pilot.splitAt??"—"}.
+          Spread minimum {pilot.spreadFloorPoints} points.
+        </p>
+        {pilot.summaries.map(item=><div key={item.strategy}
+          className="rounded-xl border border-white/10 p-3">
+          <p className="mb-3 text-sm font-semibold text-slate-100">
+            {item.strategy==="NY_M15_ORB"?"New York M15 Opening Range":
+              "New York M5 FVG 2R"}
+          </p>
+          <p className="mb-2 text-xs text-slate-400">
+            {item.signals} sinyal · {item.ambiguous} candle ambigu
+            · {item.censored} trade tidak dapat disimpulkan
+            · {item.missingAnchor} sesi tanpa candle anchor lengkap.
+          </p>
+          <div className="grid gap-3 lg:grid-cols-2">
+            <StatGroup name="Semua histori" stats={item.all}/>
+            <StatGroup name="30% akhir (holdout waktu)" stats={item.last30Pct}/>
+          </div>
+          {(item.all.trades<30||item.last30Pct.trades<15)&&
+            <p className="mt-2 text-xs text-amber-100">
+              Jumlah sampel belum memadai untuk mengukur edge strategi.
+            </p>}
+        </div>)}
+        <div className="rounded-lg border border-amber-400/25 p-3">
+          <p className="text-xs font-semibold text-amber-100">
+            Batas penting simulasi · bukan rekomendasi trading
+          </p>
+          {pilot.warnings.map(w=><p key={w}
+            className="mt-1 text-xs leading-5 text-slate-300">• {w}</p>)}
+        </div>
       </div>
     )}
     {report&&(
