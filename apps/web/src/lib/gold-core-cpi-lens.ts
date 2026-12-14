@@ -14,11 +14,11 @@ export type EconMetric="CORE_CPI_MOM"|"PPI_MOM"|"CORE_PCE_MOM"|"CPI_YOY";
 export type EconObservation={
   metric:EconMetric;title:string;period:string|null;
   releaseAtUTC:string;estimate:number|null;previous:number|null;
-  actual:number|null;source:"EODHD_ECONOMIC_EVENTS";
+  actual:number|null;source:"EODHD_ECONOMIC_EVENTS"|"OFFICIAL_BLS_SCHEDULE";
 };
 export type CpiLens={
   version:"GOLD_CORE_CPI_NEWS_LENS_V1";
-  phase:"UNAVAILABLE"|"SCHEDULE_UNVERIFIED"|"PRE_RELEASE"|
+  phase:"UNAVAILABLE"|"SCHEDULE_ONLY"|"SCHEDULE_UNVERIFIED"|"PRE_RELEASE"|
     "BLACKOUT"|"POST_RELEASE"|"NO_CPI_EVENT";
   event:EconObservation|null;supports:EconObservation[];
   officialScheduleMatched:boolean;
@@ -108,16 +108,42 @@ export function buildCoreCpiNewsLens(
     checkedAtUTC:now.toISOString(),confidence:null,entry:null,stopLoss:null,
     takeProfit:null,orderAction:"WAIT",tradeReady:false,automaticOrders:false,
   });
-  if(observations.length===0)return empty("UNAVAILABLE",reasonIfMissing);
   const cpis=observations.filter(e=>e.metric==="CORE_CPI_MOM")
     .filter(e=>Math.abs(Date.parse(e.releaseAtUTC)-+now)<=40*86400_000);
   const upcoming=cpis.filter(e=>Date.parse(e.releaseAtUTC)>=+now)
     .sort((a,b)=>a.releaseAtUTC.localeCompare(b.releaseAtUTC));
   const past=cpis.filter(e=>Date.parse(e.releaseAtUTC)<+now)
     .sort((a,b)=>b.releaseAtUTC.localeCompare(a.releaseAtUTC));
-  const event=upcoming[0]??past.find(e=>+now-Date.parse(e.releaseAtUTC)<3*86400_000);
-  if(!event)return empty("NO_CPI_EVENT",
-    "Belum ada Core CPI m/m relevan. Data CPI pada video bukan jadwal hari ini.");
+  // Keep the just-released CPI in view up to 72h, rather than jumping to
+  // next month's forecast while the user is inspecting actual vs estimate.
+  const event=past.find(e=>+now-Date.parse(e.releaseAtUTC)<3*86400_000)
+    ??upcoming[0]??null;
+  if(!event){
+    // Free OFFICIAL schedule still provides a real countdown even when
+    // EODHD Economic Events isn't included in the user's subscription.
+    // It never invents core CPI actual, previous or consensus.
+    const schedules=official?.source==="OFFICIAL_BLS_FED"&&
+      official.status==="AVAILABLE"
+      ?official.events.filter(e=>e.kind==="CPI"&&!e.allDayEastern
+        &&Number.isFinite(Date.parse(e.atUTC))
+        &&Date.parse(e.atUTC)>+now-2*86400_000)
+        .sort((a,b)=>a.atUTC.localeCompare(b.atUTC)):[];
+    const recent=schedules.filter(e=>Date.parse(e.atUTC)<+now)
+      .sort((a,b)=>b.atUTC.localeCompare(a.atUTC))[0];
+    const scheduled=recent??schedules.find(e=>Date.parse(e.atUTC)>=+now);
+    if(!scheduled)return empty(observations.length?"NO_CPI_EVENT":"UNAVAILABLE",
+      reasonIfMissing);
+    const minutes=Math.ceil((Date.parse(scheduled.atUTC)-+now)/60_000);
+    const phase=minutes<=30&&minutes> -45?"BLACKOUT":
+      minutes<= -45?"POST_RELEASE":"SCHEDULE_ONLY";
+    return {...empty(phase,reasonIfMissing),
+      event:{metric:"CORE_CPI_MOM",title:"CPI resmi (termasuk Core CPI m/m)",
+        period:null,releaseAtUTC:scheduled.atUTC,estimate:null,
+        previous:null,actual:null,source:"OFFICIAL_BLS_SCHEDULE"},
+      officialScheduleMatched:true,minutesToRelease:minutes,
+      reasons:["Jadwal CPI diverifikasi dari BLS, tetapi angka Core CPI forecast/actual tidak tersedia dari Economic Events.",
+        "Tidak menggunakan contoh 0,2% dari video sebagai forecast saat ini."]};
+  }
   const ts=Date.parse(event.releaseAtUTC);
   const officialMatch=official?.status==="AVAILABLE"&&
     official.source==="OFFICIAL_BLS_FED"&&
