@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const s=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 test("cloud watch levels have owner RLS and immutable triggered status from client",()=>{
- const sql=s("../../supabase/migrations/20261214154500_cloud_gold_price_watches.sql");
+ const sql=s("../../../supabase/migrations/20261214154500_cloud_gold_price_watches.sql");
  assert.match(sql,/enable row level security/);
  assert.match(sql,/auth\.uid\(\)/);
  assert.match(sql,/grant update\(status\)/);
