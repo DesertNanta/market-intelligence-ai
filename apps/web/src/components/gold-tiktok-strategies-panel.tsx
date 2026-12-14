@@ -12,13 +12,15 @@ export function GoldTikTokStrategiesPanel({snapshot,ready,newsClear,nowMs}:{
     new Date(nowMs>0?nowMs:0));
   const watchers=results.filter(r=>r.status!=="WAIT").length;
   return <details className="mt-4 rounded-xl border border-white/10 p-4"
-    aria-label="Riset empat strategi TikTok Gold">
+    aria-label="Riset enam strategi TikTok Gold">
     <summary className="cursor-pointer text-sm font-semibold text-cyan-200">
-      4 strategi TikTok Gold · {watchers} watch · riset saja
+      6 strategi TikTok Gold · {watchers} watch · riset saja
     </summary>
     <p className="mt-2 text-xs text-slate-400">
       Hasil pembacaan video @tradebydata.id; WATCH bukan rekomendasi final,
       order nyata, atau hasil backtest tervalidasi. News guard tetap berlaku.
+      SMA20/60 dipakai sebagai filter tren saja: tidak menjalankan sistem video
+      yang selalu membuka posisi tanpa SL/TP.
     </p>
     <div className="mt-3 grid gap-3 lg:grid-cols-2">
       {results.map(r=><div key={r.id} className="rounded-lg border border-white/10 p-3">
