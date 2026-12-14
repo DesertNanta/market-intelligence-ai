@@ -5,6 +5,7 @@ import {
   parseHfmHistory,runHfmHistoricalBacktest,
   type HfmBacktestReport,type HfmBacktestProgress,type HfmBacktestStats,
 } from "@/lib/hfm-mt5-backtest";
+import {classifyHfmHistoryFile} from "@/lib/hfm-history-file-validation";
 import {runGoldTikTokPilotBacktest,
   type GoldTikTokPilotReport} from "@/lib/gold-tiktok-pilot-backtest";
 
@@ -55,25 +56,26 @@ export function HfmGoldBacktestPanel({enabled}:{enabled:boolean}){
     try{
       let raw:unknown;
       if(historyFile){
-        // No upload: decompress in browser memory, parse locally only.
-        if(historyFile.size>50*1024*1024)
-          throw Error("File historis >50MB. Gunakan runner Node lokal untuk histori besar.");
-        if(!/\\.json(\\.gz)?$/i.test(historyFile.name))
-          throw Error("Hanya menerima file histori JSON/JSON.gz dari MT5 HFM.");
-        if(historyFile.name.endsWith(".gz")){
+        // Browser-only file import. Verify bytes, not only extension.
+        const bytes=new Uint8Array(await historyFile.slice(0,64).arrayBuffer());
+        const kind=classifyHfmHistoryFile(historyFile.name,historyFile.size,bytes);
+        let json:string;
+        if(kind==="GZIP"){
           if(typeof DecompressionStream==="undefined")
-            throw Error("Browser belum mendukung dekompresi gzip. Gunakan Node runner lokal.");
-          const stream=historyFile.stream().pipeThrough(new DecompressionStream("gzip"));
-          const json=await new Response(stream).text();
-          if(json.length>130*1024*1024)
-            throw Error("Data terlalu besar untuk analisis browser. Gunakan Node runner.");
-          raw=JSON.parse(json);
+            throw Error("Browser ini belum mendukung gzip. Gunakan Chrome/Edge terbaru.");
+          try{
+            const stream=historyFile.stream().pipeThrough(new DecompressionStream("gzip"));
+            json=await new Response(stream).text();
+          }catch{
+            throw Error("Arsip gzip tidak lengkap atau rusak. Pilih ekspor HFM yang utuh.");
+          }
         }else{
-          const json=await historyFile.text();
-          if(json.length>130*1024*1024)
-            throw Error("Data terlalu besar untuk analisis browser. Gunakan Node runner.");
-          raw=JSON.parse(json);
+          json=await historyFile.text();
         }
+        if(json.length>130*1024*1024)
+          throw Error("Data JSON terlalu besar setelah dibuka (batas 130 MB).");
+        try{raw=JSON.parse(json);}
+        catch{throw Error("JSON histori rusak atau belum lengkap. Pilih ekspor HFM utuh.");}
       }else{
         const response=await fetch(HISTORY_URL,{
           method:"GET",mode:"cors",credentials:"omit",cache:"no-store",
