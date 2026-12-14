@@ -4,6 +4,7 @@ import type {UsMacroCalendar} from "@/lib/us-macro-high-impact";
 import {
   assessOfficialGoldFundamental,type GoldFundamentalEvidence,
 } from "@/lib/gold-fundamental-evidence";
+import {recommendGoldBeforeNews} from "@/lib/gold-pre-news-advice";
 
 type ApiResponse={ok:boolean;data?:GoldFundamentalEvidence;tradeReady?:false};
 const label=(n:number|null,unit:string)=>
@@ -60,7 +61,15 @@ export function GoldFundamentalOutlookPanel({
     new Date(nowMs>0?nowMs:localClock));
   const color=result.bias==="BUY"?"text-emerald-300":
     result.bias==="SELL"?"text-rose-300":"text-amber-200";
+  const advice=recommendGoldBeforeNews(result,
+    new Date(nowMs>0?nowMs:localClock));
   const ev=result.event;
+  const timeRemaining=advice.countdownMinutes===null?null:
+    advice.countdownMinutes>0
+      ?Math.floor(advice.countdownMinutes/60)+"j "+
+        (advice.countdownMinutes%60)+"m menuju rilis"
+      :advice.countdownMinutes===0?"Rilis telah terjadwal":
+        "Rilis sudah lewat";
   return <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/[.025] p-4"
     aria-label="Analisis fundamental otomatis pra-news XAUUSD">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -80,6 +89,46 @@ export function GoldFundamentalOutlookPanel({
         className="work-button-secondary text-xs">
         {loading?"Menganalisis…":"Analisis news sekarang"}
       </button>
+    </div>
+    <div className="mt-3 rounded-lg border border-white/10 bg-white/[.02] p-3"
+      aria-label="Saran sebelum berita Gold">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-slate-200">
+          SARAN SEBELUM NEWS
+        </p>
+        <span className={"text-sm font-bold "+(advice.direction==="BUY"
+          ?"text-emerald-300":advice.direction==="SELL"?
+            "text-rose-300":"text-amber-200")}>
+          {advice.heading}
+        </span>
+      </div>
+      {timeRemaining&&<p className="mt-1 text-xs text-cyan-200">
+        {timeRemaining}
+      </p>}
+      <p className="mt-2 text-xs leading-5 text-slate-100">
+        {advice.recommendation}
+      </p>
+      <p className="mt-1 text-xs leading-5 text-slate-400">
+        {advice.reason}
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">
+        <div className="rounded-lg border border-emerald-400/20 p-2">
+          <p className="font-semibold text-emerald-200">Jika mendukung BUY</p>
+          <p className="mt-1 text-slate-300">{advice.scenarioBuy}</p>
+        </div>
+        <div className="rounded-lg border border-rose-400/20 p-2">
+          <p className="font-semibold text-rose-200">Jika mendukung SELL</p>
+          <p className="mt-1 text-slate-300">{advice.scenarioSell}</p>
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-amber-200">
+        Entry: WAIT · evaluasi setelah rilis dan pengaman news selesai
+        {advice.reviewAtUTC?", paling cepat "+
+          new Date(advice.reviewAtUTC).toLocaleString("id-ID",{
+            timeZone:"Asia/Makassar",day:"numeric",month:"short",
+            hour:"2-digit",minute:"2-digit",
+          })+" WITA":""}.
+      </p>
     </div>
     <p className="mt-3 text-xs font-semibold text-slate-400">
       FINAL FUNDAMENTAL BIAS · PRA-NEWS
