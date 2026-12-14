@@ -109,8 +109,8 @@ export function GoldNewsBiasPanel({
               ?"Reaksi dua candle M5 tertutup (bukan hasil forecast vs aktual)"
               :"Syarat sumber dan konfirmasi belum mencukupi"],
           ["Jika data sesuai forecast","Arah tidak otomatis jelas; periksa komponen dan reaksi Gold"],
-          ["Jika hasil mendukung BUY",report.conditions.buy],
-          ["Jika hasil mendukung SELL",report.conditions.sell],
+          ["Skenario BUY",report.conditions.buy],
+          ["Skenario SELL",report.conditions.sell],
           ["Waktu evaluasi",entryReview],
           ["Entry sebelum news","Tidak disarankan"],
         ] as [string,string][]).map(([label,value])=>
