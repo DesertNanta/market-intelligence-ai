@@ -9,7 +9,7 @@ test("existing local HFM backtest can select independent TikTok pilot",()=>{
   assert.match(src,/mode==="TIKTOK_PILOT"\?"sesi New York"/);
   assert.match(src,/parseHfmHistory\(raw\)/);
   assert.match(src,/source|Histori/i);
-  assert.match(src,/pilot\\.summaries\\.map/);
+  assert.match(src,/pilot\.summaries\.map/);
   assert.match(src,/Unduh laporan pilot JSON/);
   assert.doesNotMatch(src,/orderSend|placeOrder|position_open/);
 });
