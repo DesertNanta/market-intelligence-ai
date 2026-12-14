@@ -15,12 +15,17 @@ export default async function StockAnalysisPage({
   return (
     <div className="space-y-6">
       <PageHeading
-        eyebrow="IDX · AUTOMATIC EOD ANALYSIS"
-        title="Analisis Saham Otomatis"
-        description="Dapatkan kandidat BUY BEI dari penyaringan otomatis tanpa mengetik ticker, kemudian lihat chart interaktif TradingView atau analisis detail. Level transaksi tetap berdasarkan data historis EODHD dan memerlukan verifikasi."
+        eyebrow="SAHAM BEI"
+        title="Rekomendasi Saham"
+        description="Emiten yang lolos filter beserta Entry, Take Profit, dan Stop Loss. Data EOD; transaksi tetap manual."
       />
       <AutomaticBuyDiscovery />
-      <AutomaticStockLookup initialQuery={initialQuery} />
+      <details open={Boolean(initialQuery)} className="work-card p-4 md:p-5">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-300">
+          Cari dan analisis emiten tertentu (opsional)
+        </summary>
+        <div className="mt-4"><AutomaticStockLookup initialQuery={initialQuery} /></div>
+      </details>
       <details className="work-card group p-6">
         <summary className="cursor-pointer font-semibold text-slate-200">
           Alternatif: analisis dari file CSV sendiri (opsional)
