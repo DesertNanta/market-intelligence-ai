@@ -4,6 +4,7 @@ import type {UsMacroCalendar} from "@/lib/us-macro-high-impact";
 import type {HfmMt5Bar} from "@/lib/hfm-mt5-bridge";
 import {assessGoldNewsBias} from "@/lib/gold-news-bias";
 import {macroScenarioMatrix,type MacroCaseSignal} from "@/lib/gold-news-scenario-matrix";
+import {GoldFundamentalOutlookPanel} from "@/components/gold-fundamental-outlook-panel";
 
 type Trend="BULLISH"|"BEARISH"|"NEUTRAL";
 const wita=(stamp:string)=>new Date(stamp).toLocaleString("id-ID",{
@@ -40,10 +41,11 @@ export function GoldNewsBiasPanel({
       :"Menunggu jadwal resmi";
   return <section className="mt-4 rounded-xl border border-white/10 bg-slate-950/20 p-4"
     aria-label="Bias analisis berita berdampak tinggi untuk Gold">
-    <div className="flex flex-wrap items-start justify-between gap-3">
+    <GoldFundamentalOutlookPanel calendar={calendar} nowMs={nowMs}/>
+    <div className="mt-5 flex flex-wrap items-start justify-between gap-3">
       <div>
         <h3 className="text-sm font-semibold text-slate-100">
-          Analisis News Besar · XAUUSDc
+          Bias teknikal dan skenario news · XAUUSDc
         </h3>
         <p className="mt-1 text-xs text-slate-400">
           {event?event.kind+" · "+scheduled:"Kalender berita belum terverifikasi"}
@@ -95,7 +97,7 @@ export function GoldNewsBiasPanel({
     <div className="mt-4 rounded-xl border border-white/10 p-4"
       aria-label="Kesimpulan akhir analisis news Gold">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-        Final signal {report.stage==="POST_NEWS"?"pasca-news":"pra-news"}
+        Bias teknikal {report.stage==="POST_NEWS"?"pasca-news":"pra-news"}
       </p>
       <p className={"mt-1 text-2xl font-bold "+tone(report.direction)}>
         {finalSignal}

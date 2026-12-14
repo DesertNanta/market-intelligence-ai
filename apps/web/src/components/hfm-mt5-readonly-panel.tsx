@@ -28,7 +28,9 @@ export function HfmMt5ReadOnlyPanel(){
   const [error,setError]=useState("");
   const [lastPoll,setLastPoll]=useState<string|null>(null);
   const [nowMs,setNowMs]=useState(0);
-  const newsCalendar=useHfmOfficialUsCalendar(enabled);
+  // Keep the macro calendar available without requiring MT5/local consent:
+  // the fundamental bias uses independent, authenticated official sources.
+  const newsCalendar=useHfmOfficialUsCalendar(true);
   useEffect(()=>{
     const timer=window.setTimeout(()=>{
       try{if(localStorage.getItem(CONSENT_KEY)==="yes")setEnabled(true);}

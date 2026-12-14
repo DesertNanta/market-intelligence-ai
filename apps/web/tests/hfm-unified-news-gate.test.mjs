@@ -51,7 +51,7 @@ test("HFM technical chart, level cards and M5 scanner share the same parent-owne
   const parent=readFileSync(new URL("../src/components/hfm-mt5-readonly-panel.tsx",import.meta.url),"utf8");
   const child=readFileSync(new URL("../src/components/hfm-intraday-opportunity-panel.tsx",import.meta.url),"utf8");
   const hook=readFileSync(new URL("../src/lib/use-hfm-official-us-calendar.ts",import.meta.url),"utf8");
-  assert.match(parent,/const newsCalendar=useHfmOfficialUsCalendar\(enabled\)/);
+  assert.match(parent,/const newsCalendar=useHfmOfficialUsCalendar\(true\)/);
   assert.match(parent,/const displayGate=assessHfmGoldDisplayGate\(/);
   assert.match(parent,/plan=\{displayGate\.showLevels\?\{/);
   assert.match(parent,/\{displayGate\.showLevels&&\(\s*<div/);
