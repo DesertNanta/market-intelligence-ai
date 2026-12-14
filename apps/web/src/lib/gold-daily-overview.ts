@@ -72,7 +72,8 @@ export function combineGoldDailyOverview(
     if((aligned==="BUY"?z.stopLoss>=z.entryHigh:z.stopLoss<=z.entryLow))continue;
     items.push({
       id:"radar-"+z.id,source:"RADAR",side:z.side,name:z.label,
-      phase:z.stage,
+      phase:z.stage==="AT_ZONE"?"AT_ZONE":
+        z.stage==="WAIT_PULLBACK"?"WAIT_PULLBACK":"WAIT_BREAKOUT",
       entryLow:z.entryLow,entryHigh:z.entryHigh,
       entryReference:z.referenceEntry,stopLoss:z.stopLoss,
       tp1:z.tp1,tp2:z.tp2,tp3:z.tp3,distance:z.distanceUsd,
