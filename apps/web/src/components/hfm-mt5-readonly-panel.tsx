@@ -17,6 +17,7 @@ import {useHfmOfficialUsCalendar} from "@/lib/use-hfm-official-us-calendar";
 import {assessHfmGoldDisplayGate} from "@/lib/hfm-gold-display-gate";
 import {GoldNewsBiasPanel} from "@/components/gold-news-bias-panel";
 import {GoldTikTokStrategiesPanel} from "@/components/gold-tiktok-strategies-panel";
+import {HfmEntryZoneRadarPanel} from "@/components/hfm-entry-zone-radar-panel";
 
 const CONSENT_KEY="market-intelligence-hfm-mt5-bridge-readonly-v1";
 const fmt=(n:number,digits=2)=>n.toLocaleString("en-US",{
@@ -200,6 +201,8 @@ export function HfmMt5ReadOnlyPanel(){
           Riset read-only · bukan instruksi transaksi nyata.
         </p>
       </div>
+      <HfmEntryZoneRadarPanel snapshot={data} nowMs={nowMs}
+        newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"}/>
       <GoldTikTokStrategiesPanel snapshot={data} ready={ready}
         newsClear={newsGuard.status==="NO_BLACKOUT_DETECTED"} nowMs={nowMs}/>
       <HfmGoldBacktestPanel enabled={enabled}/>
