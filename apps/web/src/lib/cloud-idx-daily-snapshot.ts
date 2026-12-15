@@ -1,4 +1,4 @@
-import type {CloudIdxReport,CloudIdxCandidate} from "./cloud-idx-daily-research";
+import type {CloudIdxReport,CloudIdxCandidate} from "./cloud-idx-daily-research.ts";
 
 export type CloudIdxDailySnapshot={
   status:"NOT_RUN"|"RUNNING"|"READY"|"WAIT"|"PARTIAL"|"UNAVAILABLE"|"STALE";
