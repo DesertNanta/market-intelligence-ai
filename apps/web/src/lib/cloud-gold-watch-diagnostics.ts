@@ -1,4 +1,4 @@
-/** Explains why a 5-minute independent Gold spot level watch has not fired.
+/** Explains why a minute-polled independent Gold spot watch has not fired.
  * Never infers intrabar touches or HFM XAUUSDc broker execution.
  */
 export type Sample={price_usd_oz:string|number;observed_at:string};
@@ -30,8 +30,8 @@ export function assessGoldWatch(
   if(!newest||!previous||!isPositive(target)||!isPositive(curr)||
     !isPositive(prev)||!Number.isFinite(created)||!Number.isFinite(t)||
     !Number.isFinite(p)||!Number.isFinite(now.getTime())||p>=t||
-    t>now.getTime()+30_000||now.getTime()-t>10*60_000||
-    now.getTime()-p>22*60_000||t-p>12*60_000)
+    t>now.getTime()+30_000||now.getTime()-t>4*60_000||
+    now.getTime()-p>7*60_000||t-p>5*60_000)
     return {state:"WAIT_SOURCE",
       explanation:"Dua sampel spot segar berurutan belum tersedia. Sentuhan harga di antara sampel tidak dapat dibuktikan."};
   if(t<created)
