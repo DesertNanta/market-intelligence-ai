@@ -97,8 +97,13 @@ test("vendor-only event does not masquerade as official verification or actionab
 test("FOMC official meeting day never invents a statement time or bias",()=>{
   const x=event("FOMC","FOMC Meeting",
     "2026-12-16T05:00:00.000Z",{allDayEastern:true});
-  const r=buildGoldHighImpactNewsHub({...officialBase,events:[x]},null,
+  const provider={...providerBase,events:normalizeUsMacroEvents([
+    {country:"US",type:"FOMC Rate Decision",date:"2026-12-16 19:00:00",
+      actual:4.5,estimate:4.75,previous:4.75},
+  ])};
+  const r=buildGoldHighImpactNewsHub({...officialBase,events:[x]},provider,
     new Date("2026-12-16T19:00:00.000Z"));
+  assert.equal(r.events.length,1,"Never invent a separate official FOMC statement clock");
   assert.equal(r.events[0].phase,"BLACKOUT");
   assert.equal(r.events[0].direction,"WAIT");
   assert.equal(r.events[0].allDayEastern,true);
