@@ -124,7 +124,7 @@ test("right after release, do not jump prematurely to next month's CPI",()=>{
 test("authenticated API and mobile + Gold views wired, no order or token leaks",()=>{
  const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
  const route=read("../src/app/api/macro/core-cpi-lens/route.ts");
- const ui=read("../src/components/gold-core-cpi-news-lens-panel.tsx");
+ const ui=read("../src/components/gold-high-impact-news-analyzer-panel.tsx");
  const phone=read("../src/app/workspace/mobile/page.tsx");
  const mobilePanels=read("../src/components/mobile-cloud-research-panels.tsx");
  const gold=read("../src/components/gold-news-bias-panel.tsx");
@@ -136,8 +136,8 @@ test("authenticated API and mobile + Gold views wired, no order or token leaks",
  assert.match(ui,/Simulasi manual \(bukan data rilis\)/);
  assert.match(ui,/Keputusan entry:/);
  assert.match(phone,/MobileCloudResearchPanels/);
- assert.match(mobilePanels,/GoldCoreCpiNewsLensPanel/);
- assert.match(gold,/GoldCoreCpiNewsLensPanel/);
+ assert.match(mobilePanels,/GoldHighImpactNewsAnalyzerPanel/);
+ assert.match(gold,/GoldCoreCpiNewsLensPanel/); // compatibility alias remains in Gold detail views
  assert.doesNotMatch(route,/orderSend|placeOrder|position_open|NEXT_PUBLIC_EODHD/);
  assert.doesNotMatch(ui,/81% DOVISH|profit guaranteed|Trade Now/);
 });
