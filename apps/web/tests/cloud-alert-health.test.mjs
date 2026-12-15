@@ -7,7 +7,7 @@ const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 const sql=read("../../../supabase/migrations/20261215132000_cloud_alert_owner_delivery_receipts.sql");
 const route=read("../src/app/api/cloud/health/route.ts");
 const panel=read("../src/components/cloud-alert-health-panel.tsx");
-const page=read("../src/app/workspace/mobile/page.tsx");
+const page=read("../src/components/mobile-cloud-utilities-panels.tsx");
 const now=new Date("2026-12-15T03:00:00Z");
 const base={
  latestQuote:{observed_at:"2026-12-15T02:58:00Z",

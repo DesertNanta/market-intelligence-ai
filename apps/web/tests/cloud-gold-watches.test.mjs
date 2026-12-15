@@ -25,7 +25,7 @@ test("cloud watch API validates authenticated user, CSRF origin, input and limit
 });
 test("mobile app renders asynchronous price watch status but no order placement",()=>{
  const src=s("../src/components/cloud-gold-watches-panel.tsx");
- const page=s("../src/app/workspace/mobile/page.tsx");
+ const page=s("../src/components/mobile-cloud-utilities-panels.tsx");
  assert.match(page,/CloudGoldWatchesPanel/);
  assert.match(src,/Tidak dapat membatalkan level/);
  assert.match(src,/bukan push notification/);

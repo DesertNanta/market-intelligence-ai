@@ -34,10 +34,11 @@ test("release preserves prior Gold, MT5, stocks, news and mobile subsystems",()=
 test("phone dashboard uses cloud providers, not a local HFM bridge",()=>{
   const page=readFileSync(src+"app/workspace/mobile/page.tsx","utf8");
   const panels=readFileSync(src+"components/mobile-cloud-research-panels.tsx","utf8");
-  assert.match(page,/MobileCloudGoldPanel/);
-  assert.match(page,/CloudGoldWatchesPanel/);
+  assert.match(page,/MarketEntryPulsePanel/);
+  assert.match(page,/MobileCloudUtilitiesPanels/);
   assert.match(page,/MobileCloudResearchPanels/);
   assert.match(panels,/UsMacroNewsPanel/);
+  assert.match(panels,/GoldHighImpactNewsAnalyzerPanel/);
   assert.match(panels,/GoldIntradayRetestPanel/);
   assert.match(panels,/AutomaticBuyDiscovery/);
   assert.doesNotMatch(page+panels,/http:\/\/127\.0\.0\.1|http:\/\/localhost/);

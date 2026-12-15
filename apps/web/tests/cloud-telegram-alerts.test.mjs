@@ -6,7 +6,7 @@ const source=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 const sql=source("../../../supabase/migrations/20261215094500_cloud_telegram_alerts.sql");
 const api=source("../src/app/api/cloud/notifications/telegram/route.ts");
 const ui=source("../src/components/telegram-alert-settings-panel.tsx");
-const page=source("../src/app/workspace/mobile/page.tsx");
+const page=source("../src/components/mobile-cloud-utilities-panels.tsx");
 
 test("Telegram preferences are owner scoped, disabled by default and have column-limited updates",()=>{
   assert.match(sql,/enable row level security/);

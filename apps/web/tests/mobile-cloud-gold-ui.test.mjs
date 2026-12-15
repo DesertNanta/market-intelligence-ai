@@ -19,7 +19,8 @@ test("PWA starts at authenticated mobile workspace and never caches signals",()=
  const layout=src("../src/app/layout.tsx");
  assert.match(layout,/manifest: "\/manifest\.webmanifest"/);
  const page=src("../src/app/workspace/mobile/page.tsx");
- assert.match(page,/MobileCloudGoldPanel/);
+ assert.match(page,/MarketEntryPulsePanel/);
+ assert.match(page,/MobileCloudUtilitiesPanels/);
  const shell=src("../src/components/workspace-shell.tsx");
  assert.match(shell,/href: "\/workspace\/mobile"/);
 });

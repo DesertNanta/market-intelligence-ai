@@ -6,7 +6,7 @@ const sql=read("../../../supabase/migrations/20261215112000_cloud_gold_momentum_
 const route=read("../src/app/api/cloud/gold/momentum/route.ts");
 const settings=read("../src/app/api/cloud/notifications/telegram/route.ts");
 const form=read("../src/components/telegram-alert-settings-panel.tsx");
-const dashboard=read("../src/app/workspace/mobile/page.tsx");
+const dashboard=read("../src/components/mobile-cloud-utilities-panels.tsx");
 
 test("momentum alerts must be disabled by default and owner preferences governed by existing RLS",()=>{
   assert.match(sql,/momentum_enabled boolean not null default false/);

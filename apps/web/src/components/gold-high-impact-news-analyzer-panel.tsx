@@ -248,6 +248,18 @@ export function GoldHighImpactNewsAnalyzerPanel(){
         </p>}
     </div>
     {active&&<GoldOfficialBlsResultsPanel event={active}/>}
+    {active?.kind==="CPI"&&<details className="mt-3 rounded-lg border border-[#36433d] p-3">
+      <summary className="cursor-pointer text-xs font-semibold text-[#d1e2d3]">
+        Metode Core CPI m/m · kini tergabung dalam analisis inflasi
+      </summary>
+      <p className="mt-2 text-xs leading-5 text-[#b9cbbb]">
+        Bandingkan Core CPI m/m actual vs forecast dengan satuan identik.
+        Angka di bawah konsensus dapat mendukung Gold; di atas konsensus
+        dapat menekan Gold. Pastikan headline CPI, revisi, USD, yield,
+        candle tertutup dan spread. Ini skenario riset, bukan entry news.
+        Tidak ada panel CPI terpisah atau pemanggilan provider ganda.
+      </p>
+    </details>}
     <details className="mt-3 border-t border-[#36433d] pt-3">
       <summary className="cursor-pointer text-xs font-semibold text-[#d1e2d3]">
         Faktor yang harus dikonfirmasi untuk {active?.kind??"news ini"}
