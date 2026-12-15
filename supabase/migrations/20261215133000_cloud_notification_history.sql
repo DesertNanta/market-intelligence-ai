@@ -26,9 +26,9 @@ with requester as (
       when w.status='TRIGGERED' then 'TRIGGERED_NOT_QUEUED'
       else w.status
     end::text as status,
-    pg_catalog.coalesce(w.triggered_at,w.created_at) as event_at,
+    coalesce(w.triggered_at,w.created_at) as event_at,
     o.sent_at,o.queued_at,
-    pg_catalog.coalesce(o.attempts,0)::integer as attempts,
+    coalesce(o.attempts,0)::integer as attempts,
     'Gold API spot · USD/oz'::text as source,
     case when o.state='SENT' then 'Telegram API mengonfirmasi penerimaan pesan.'
       when o.state='FAILED' then 'Pengiriman gagal; periksa pengaturan Telegram.'
@@ -76,7 +76,7 @@ with requester as (
   select id,category,title,status,event_at,sent_at,queued_at,attempts,source,detail
     from signals
     order by event_at desc,id desc
-    limit pg_catalog.least(pg_catalog.greatest(pg_catalog.coalesce(p_limit,40),1),50)
+    limit least(greatest(coalesce(p_limit,40),1),50)
 ), counts as (
   select count(*)::integer as total,
     count(*) filter(where status='SENT')::integer as sent,
@@ -109,22 +109,22 @@ select case when (select uid from requester) is null then
       select pg_catalog.jsonb_build_object(
         'observedAt',s.observed_at,'receivedAt',s.received_at,
         'priceUsdOz',s.price_usd_oz,
-        'ageMinutes',pg_catalog.round((pg_catalog.extract(epoch from now()-s.observed_at)/60)::numeric,1),
+        'ageMinutes',pg_catalog.round((extract(epoch from now()-s.observed_at)/60)::numeric,1),
         'fresh',s.observed_at>=now()-interval '4 minutes'
       ) from spot s
     ),
     'telegram',pg_catalog.jsonb_build_object(
-      'enabled',pg_catalog.coalesce((select enabled from subscription),false),
-      'momentumEnabled',pg_catalog.coalesce((select momentum_enabled from subscription),false)
+      'enabled',coalesce((select enabled from subscription),false),
+      'momentumEnabled',coalesce((select momentum_enabled from subscription),false)
     ),
     'summary',(select pg_catalog.to_jsonb(c) from counts c),
-    'jobs',pg_catalog.coalesce((
+    'jobs',coalesce((
       select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
-        'name',js.jobname,'status',pg_catalog.coalesce(js.status,'UNKNOWN'),
+        'name',js.jobname,'status',coalesce(js.status,'UNKNOWN'),
         'lastStartedAt',js.start_time
       ) order by js.jobname) from job_status js
     ),'[]'::jsonb),
-    'items',pg_catalog.coalesce((
+    'items',coalesce((
       select pg_catalog.jsonb_agg(pg_catalog.to_jsonb(v) order by v.event_at desc,v.id desc)
       from recent v
     ),'[]'::jsonb)
