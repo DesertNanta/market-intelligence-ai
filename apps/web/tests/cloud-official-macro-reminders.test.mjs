@@ -11,7 +11,7 @@ test("official reminder endpoint authenticates owner and revalidates exact timed
   assert.match(api,/db\.auth\.getUser\(\)/);
   assert.match(api,/sameOrigin\(request\)/);
   assert.match(api,/fetchOfficialUsCalendar\(now\)/);
-  assert.match(api,/official\.status!=="AVAILABLE"/);
+  assert.match(api,/\["AVAILABLE","PARTIAL"\]\.includes\(official\.status\)/);
   assert.match(api,/official\.events\.find\(e=>e\.id===eventId\)/);
   assert.match(api,/event\.allDayEastern/);
   assert.match(api,/time<now\.getTime\(\)\+32\*60_000/);
