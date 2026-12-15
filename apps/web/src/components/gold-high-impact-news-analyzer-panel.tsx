@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {RefreshCw} from "lucide-react";
+import {GoldOfficialBlsResultsPanel} from "@/components/gold-official-bls-results-panel";
 import {
   GOLD_HIGH_IMPACT_CATALOG,simulateGoldNewsScenario,
   goldNewsCatalog,type GoldNewsKind,type NewsImpactFamily,
@@ -237,6 +238,7 @@ export function GoldHighImpactNewsAnalyzerPanel(){
           {" "}· dari provider, bukan angka BLS/BEA yang sudah dicocokkan.
         </p>}
     </div>
+    {active&&<GoldOfficialBlsResultsPanel event={active}/>}
     <details className="mt-3 border-t border-[#36433d] pt-3">
       <summary className="cursor-pointer text-xs font-semibold text-[#d1e2d3]">
         Faktor yang harus dikonfirmasi untuk {active?.kind??"news ini"}
