@@ -98,7 +98,7 @@ test("authenticated API requires real official BLS schedule and post-news window
   assert.match(api,/db\.auth\.getUser\(\)/);
   assert.match(api,/fetchOfficialUsCalendar\(now\)/);
   assert.match(api,/official\.status!=="AVAILABLE"/);
-  assert.match(api,/event\.id===eventId/);
+  assert.match(api,/e\.id===eventId/);
   assert.match(api,/age<45\*60_000/);
   assert.match(api,/age>23\*3600_000/);
   assert.match(api,/parseOfficialBlsReferenceMonth\(event\.label\)/);
