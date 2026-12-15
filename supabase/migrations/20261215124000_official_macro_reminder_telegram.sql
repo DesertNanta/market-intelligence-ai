@@ -45,6 +45,13 @@ create policy "Macro reminder owner cancel"
  using((select auth.uid())=user_id and status='ARMED')
  with check((select auth.uid())=user_id and status='CANCELLED');
 
+drop policy if exists "Macro reminder owner rearm" on public.cloud_us_macro_reminders;
+create policy "Macro reminder owner rearm"
+ on public.cloud_us_macro_reminders for update to authenticated
+ using((select auth.uid())=user_id and status='CANCELLED')
+ with check((select auth.uid())=user_id and status='ARMED'
+   and event_at>now()+interval '30 minutes');
+
 create or replace function private.deliver_official_macro_reminders()
 returns void language plpgsql security invoker
 set search_path = '' as $function$
