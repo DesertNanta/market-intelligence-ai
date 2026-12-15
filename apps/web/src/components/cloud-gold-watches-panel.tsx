@@ -81,7 +81,7 @@ export function CloudGoldWatchesPanel(){
       Pantau level spot dari HP
     </h2>
     <p className="mt-2 text-xs leading-5 text-[#b8c5bd]">
-      Supabase memeriksa persilangan dua sampel spot sekitar setiap lima menit
+      Supabase memeriksa persilangan dua sampel spot sekitar setiap menit
       meski laptop mati. Hasil muncul di sini ketika aplikasi HP dibuka.
       Bukan candle HFM, bukan push notification, dan dapat melewatkan sentuhan
       harga yang hanya berlangsung di antara dua sampel.
@@ -95,7 +95,7 @@ export function CloudGoldWatchesPanel(){
           day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" WITA":
         "Belum tersedia; notifikasi tidak bisa dianggap real-time."}</p>
       <p className="mt-1 text-[11px] text-[#aebdb3]">
-        Harga independen Gold API (bukan HFM). Sampel sekitar 5 menit,
+        Harga independen Gold API (bukan HFM). Sampel sekitar 1 menit,
         dapat terlambat dan melewatkan sentuhan harga singkat.
       </p>
     </div>
