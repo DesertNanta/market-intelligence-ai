@@ -95,13 +95,15 @@ export function MarketEntryPulsePanel(){
     return()=>{window.clearTimeout(start);window.clearInterval(timer);
       document.removeEventListener("visibilitychange",onVisible);};
   },[load]);
-  // A two-minute Gold pulse must expire while a page stays open,
-  // even without a new network fetch.
-  const gold=phase.gold&&phase.gold.status!=="WAIT"&&phase.gold.asOf&&clock&&
-    clock-Date.parse(phase.gold.asOf)>180_000?
+  // An on-open research view must expire watch levels without waiting for
+  // a new browser refresh (Gold ~2m, discovery EOD ~30m, daily ~96h).
+  const expired=(p:Pulse|null)=>Boolean(p?.validUntil&&clock&&
+    clock>=Date.parse(p.validUntil));
+  const gold=expired(phase.gold)?
     evaluateGoldEntryPulse(null,null,new Date(clock)):phase.gold;
   const render=(p:Pulse|null,type:"GOLD"|"IDX",err:string)=>{
-    const active=p?.status==="WATCH_BUY"||p?.status==="WATCH_SELL";
+    const stale=expired(p);
+    const active=!stale&&(p?.status==="WATCH_BUY"||p?.status==="WATCH_SELL");
     const money=type==="GOLD"?"USD":"IDR";
     const title=type==="GOLD"?"XAUUSD · H1 RETEST":"SAHAM BEI · EOD";
     return <article className="rounded-xl border border-white/10 bg-white/[.035] p-3"
@@ -111,7 +113,7 @@ export function MarketEntryPulsePanel(){
         <span className={"rounded-full border px-2.5 py-1 text-xs font-semibold "+
           (active?"border-cyan-300/30 text-cyan-100":
             "border-amber-300/25 text-amber-100")}>
-          {p?.label??"MEMERIKSA"}
+          {stale?"WAIT · KEDALUWARSA":p?.label??"MEMERIKSA"}
         </span>
       </div>
       <p className="mt-2 text-[11px] text-[#bfcebd]">
@@ -120,7 +122,8 @@ export function MarketEntryPulsePanel(){
           " Referensi "+price(p.reference,money):" harga belum valid"}
       </p>
       <p className="mt-2 text-xs leading-5 text-[#c5d4c9]">
-        {p?.reason??"Mengambil hasil riset dari sumber yang tersedia."}
+        {stale?"Data penelitian sudah melewati masa berlaku. Periksa ulang sebelum mempertimbangkan entry.":
+          p?.reason??"Mengambil hasil riset dari sumber yang tersedia."}
       </p>
       {err&&<p className="mt-2 text-[11px] text-amber-200">{err}</p>}
       <div className="mt-3 grid grid-cols-3 gap-2">
