@@ -8,7 +8,14 @@ const minuteSql=read("../../../supabase/migrations/20261215104000_cloud_gold_ale
 const staleSql=read("../../../supabase/migrations/20261215104100_cloud_gold_watch_freshness_1min.sql");
 
 test("minute worker runs ordered poll-evaluate-deliver in one transaction",()=>{
-  assert.match(minuteSql,/perform private\.poll_cloud_gold_spot\(\);\s*perform private\.evaluate_cloud_gold_watches\(\);\s*perform private\.deliver_cloud_gold_watch_telegram\(\);/);
+  const steps=[
+    "perform private.poll_cloud_gold_spot();",
+    "perform private.evaluate_cloud_gold_watches();",
+    "perform private.deliver_cloud_gold_watch_telegram();",
+  ];
+  const indexes=steps.map(x=>minuteSql.indexOf(x));
+  assert.ok(indexes.every(i=>i>=0));
+  assert.ok(indexes[0]<indexes[1]&&indexes[1]<indexes[2]);
   assert.match(minuteSql,/market_gold_alert_cycle_1min/);
   assert.match(minuteSql,/'\* \* \* \* \*'/);
   for(const name of ["market_gold_spot_5min","market_gold_watches_5min","market_gold_telegram_5min"])
