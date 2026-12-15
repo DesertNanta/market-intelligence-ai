@@ -37,7 +37,7 @@ test("provider errors, non-gold symbol, gaps and stale bars fail closed",()=>{
  assert.throws(()=>parseTwelveGoldM15({...payload(),meta:{symbol:"EUR/USD",interval:"15min"}},now),/Simbol/);
  const gap=payload();gap.values[1].datetime=gap.values[0].datetime;
  assert.throws(()=>parseTwelveGoldM15(gap,now),/duplikat/);
- assert.throws(()=>parseTwelveGoldM15(payload(),new Date("2026-12-16T10:15:00Z"))),/kedaluwarsa/);
+ assert.throws(()=>parseTwelveGoldM15(payload(),new Date("2026-12-16T10:15:00Z")) ,/kedaluwarsa/);
 });
 test("independent data cannot expose HFM execution prices or automatic orders",()=>{
  assert.doesNotMatch(source,/orderSend|placeOrder|NEXT_PUBLIC_TWELVE|fetch\(/);
