@@ -146,7 +146,13 @@ export type GoldNewsBrief={
 };
 export type GoldNewsHub={
   version:"GOLD_HIGH_IMPACT_HUB_V1";checkedAtUTC:string;
-  officialCalendarStatus:"AVAILABLE"|"UNAVAILABLE";
+  officialCalendarStatus:"AVAILABLE"|"PARTIAL"|"UNAVAILABLE";
+  officialSourceHealth:{
+    bls:"AVAILABLE"|"UNVERIFIED";
+    fed:"AVAILABLE"|"UNVERIFIED";
+    bea:"AVAILABLE"|"UNVERIFIED";
+    census:"AVAILABLE"|"UNVERIFIED";
+  };
   providerEventsStatus:"AVAILABLE"|"UNAVAILABLE";
   sourceCoverage:string;
   events:GoldNewsBrief[];
@@ -187,8 +193,8 @@ export function buildGoldHighImpactNewsHub(
   now:Date=new Date(),
 ):GoldNewsHub{
   if(!Number.isFinite(now.getTime()))throw Error("Invalid analysis time");
-  const officialAvailable=official?.status==="AVAILABLE"&&
-    official.source==="OFFICIAL_BLS_FED";
+  const officialAvailable=official?.source==="OFFICIAL_BLS_FED"&&
+    ["AVAILABLE","PARTIAL"].includes(official.status);
   const providerAvailable=provider?.status==="AVAILABLE"&&
     provider.source==="EODHD_ECONOMIC_EVENTS";
   const o=officialAvailable?official.events:[];
@@ -274,7 +280,15 @@ export function buildGoldHighImpactNewsHub(
   return {
     version:"GOLD_HIGH_IMPACT_HUB_V1",
     checkedAtUTC:now.toISOString(),
-    officialCalendarStatus:officialAvailable?"AVAILABLE":"UNAVAILABLE",
+    officialCalendarStatus:officialAvailable?official!.status:"UNAVAILABLE",
+    officialSourceHealth:{
+      bls:officialAvailable?(official!.primaryCoverage?.bls??
+        (official!.status==="AVAILABLE"?"AVAILABLE":"UNVERIFIED")):"UNVERIFIED",
+      fed:officialAvailable?(official!.primaryCoverage?.fed??
+        (official!.status==="AVAILABLE"?"AVAILABLE":"UNVERIFIED")):"UNVERIFIED",
+      bea:officialAvailable?(official!.supplementaryCoverage?.bea??"UNVERIFIED"):"UNVERIFIED",
+      census:officialAvailable?(official!.supplementaryCoverage?.census??"UNVERIFIED"):"UNVERIFIED",
+    },
     providerEventsStatus:providerAvailable?"AVAILABLE":"UNAVAILABLE",
     sourceCoverage:"Jadwal resmi terhubung hanya BLS, Fed (tanggal rapat), BEA dan Census jika tersedia. ISM, ADP, Jobless Claims, pidato Fed, geopolitis dan headline tak terjadwal belum memiliki verifikasi jam otomatis; daftar kosong bukan jaminan aman.",
     events,categories:GOLD_HIGH_IMPACT_CATALOG,
