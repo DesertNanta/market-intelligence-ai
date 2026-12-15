@@ -10,10 +10,11 @@
 export const BLS_SERIES={
   HEADLINE_CPI:"CUSR0000SA0",
   CORE_CPI:"CUSR0000SA0L1E",
+  HEADLINE_PPI:"WPSFD4",
   NONFARM_PAYROLL:"CES0000000001",
   UNEMPLOYMENT:"LNS14000000",
 } as const;
-export type BlsMetric="HEADLINE_CPI_MOM"|"CORE_CPI_MOM"|
+export type BlsMetric="HEADLINE_CPI_MOM"|"CORE_CPI_MOM"|"HEADLINE_PPI_MOM"|
   "NONFARM_PAYROLL_CHANGE_K"|"UNEMPLOYMENT_RATE";
 export type BlsResultItem={
   metric:BlsMetric;label:string;period:string;value:number;unit:string;
@@ -108,6 +109,7 @@ export function interpretBlsMonthlyPublishedData(
   };
   addIndex(BLS_SERIES.HEADLINE_CPI,"HEADLINE_CPI_MOM","CPI headline m/m");
   addIndex(BLS_SERIES.CORE_CPI,"CORE_CPI_MOM","Core CPI m/m");
+  addIndex(BLS_SERIES.HEADLINE_PPI,"HEADLINE_PPI_MOM","PPI final demand m/m");
   const employment=series.get(BLS_SERIES.NONFARM_PAYROLL)?.get(referencePeriod);
   const prior=series.get(BLS_SERIES.NONFARM_PAYROLL)?.get(previousPeriod);
   if(employment!==undefined&&prior!==undefined&&employment>0&&prior>0){
@@ -124,7 +126,7 @@ export function interpretBlsMonthlyPublishedData(
       method:"PUBLISHED_RATE",seriesId:BLS_SERIES.UNEMPLOYMENT});
   }
   const status: BlsOfficialRelease["status"]=!out.length?"PERIOD_MISSING":
-    out.length===4?"AVAILABLE":"PARTIAL";
+    out.length===5?"AVAILABLE":"PARTIAL";
   return {
     version:"BLS_PUBLISHED_SERIES_V1",status,period:referencePeriod,
     retrievedAtUTC:now.toISOString(),items:out,
