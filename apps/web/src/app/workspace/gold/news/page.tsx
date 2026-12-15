@@ -6,8 +6,12 @@ export const metadata = { title: "News Intelligence XAUUSD | Market Intelligence
 
 export default function GoldNewsPage() {
   return <div className="space-y-5">
-    <PageHeading eyebrow="MACRO RESEARCH" title="News Intelligence · XAUUSD" description="Pilot kalkulator skenario PPI dan CPI: pembacaan pre-release dan post-release dengan pengaman data, tanpa klaim probabilitas trading." />
+    <PageHeading eyebrow="MACRO RESEARCH" title="News Intelligence · XAUUSD" description="News Analyzer lengkap untuk berita berdampak tinggi AS, disertai skenario pilihan dan verifikasi sumber." />
     <Link href="/workspace/gold" className="inline-block text-sm text-cyan-300 hover:underline">← Kembali ke Analisis Gold</Link>
-    <NewsScenarioLab />
+    <GoldCoreCpiNewsLensPanel />
+    <details className="rounded-xl border border-white/10 p-4">
+      <summary className="cursor-pointer text-sm text-cyan-200">Pilot skenario CPI/PPI lama (opsional)</summary>
+      <div className="mt-3"><NewsScenarioLab /></div>
+    </details>
   </div>;
 }
