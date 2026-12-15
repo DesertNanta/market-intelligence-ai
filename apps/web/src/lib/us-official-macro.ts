@@ -235,7 +235,7 @@ export async function fetchOfficialUsCalendar(
     const [icsResult,monthly,html,beaCurrent,beaNext,censusHtml]=await Promise.all([
       fetchOfficialText(BLS_ICS,fetcher,1_500_000).catch(()=>null),
       fetchBlsHtmlFallback(now,fetcher).catch(()=>[] as UsMacroEvent[]),
-      fetchOfficialText(FED_MEETINGS,fetcher,2_000_000),
+      fetchOfficialText(FED_MEETINGS,fetcher,2_000_000).catch(()=>null),
       fetchOfficialText(BEA,fetcher,2_000_000).catch(()=>null),
       fetchOfficialText(BEA_NEXT,fetcher,2_000_000).catch(()=>null),
       fetchOfficialText(CENSUS,fetcher,1_500_000).catch(()=>null),
@@ -265,10 +265,20 @@ export async function fetchOfficialUsCalendar(
         return event;
       });
     }
-    const fed=parseFedMeetings(html,now);
-    // Insufficient coverage must NOT produce a green no-blackout message.
-    if(bls.length===0||fed.length===0)
-      return unavailable("Jadwal BLS atau FOMC tidak lengkap untuk cakupan mendatang.");
+    let fed:UsMacroEvent[]=[];
+    if(html){
+      try{fed=parseFedMeetings(html,now);}
+      catch{fed=[];}
+    }
+    // Preserve independently verified schedules if only one upstream source
+    // failed, but never assert full official calendar coverage from them.
+    if(bls.length===0&&fed.length===0)
+      return unavailable("Jadwal BLS dan FOMC gagal diverifikasi; tidak ada clearance news.");
+    const primaryCoverage={
+      bls:bls.length?"AVAILABLE" as const:"UNVERIFIED" as const,
+      fed:fed.length?"AVAILABLE" as const:"UNVERIFIED" as const,
+    };
+    const isPartial=bls.length===0||fed.length===0;
     let bea:UsMacroEvent[]=[];
     let retail:UsMacroEvent[]=[];
     try{
@@ -281,7 +291,9 @@ export async function fetchOfficialUsCalendar(
       census:retail.length?"AVAILABLE" as const:"UNVERIFIED" as const,
     };
     const events=[...bls,...fed,...bea,...retail].sort((a,b)=>a.atUTC.localeCompare(b.atUTC)).slice(0,60);
-    return {...base,status:"AVAILABLE",reason:null,events,supplementaryCoverage};
+    return {...base,status:isPartial?"PARTIAL":"AVAILABLE",
+      reason:isPartial?"Kalender BLS atau FOMC hanya sebagian: periksa sumber yang belum tersedia.":null,
+      events,primaryCoverage,supplementaryCoverage};
   }catch{
     return unavailable("Sumber kalender BLS/Fed tidak dapat divalidasi; cek jadwal resmi.");
   }
