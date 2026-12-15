@@ -97,7 +97,7 @@ test("authenticated API requires real official BLS schedule and post-news window
   const parent=read("../src/components/gold-high-impact-news-analyzer-panel.tsx");
   assert.match(api,/db\.auth\.getUser\(\)/);
   assert.match(api,/fetchOfficialUsCalendar\(now\)/);
-  assert.match(api,/official\.status!=="AVAILABLE"/);
+  assert.match(api,/\["AVAILABLE","PARTIAL"\]\.includes\(official\.status\)/);
   assert.match(api,/e\.id===eventId/);
   assert.match(api,/age<45\*60_000/);
   assert.match(api,/age>23\*3600_000/);

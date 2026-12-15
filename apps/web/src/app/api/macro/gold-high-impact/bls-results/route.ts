@@ -31,7 +31,7 @@ export async function GET(request:NextRequest){
   let official;
   try{official=await fetchOfficialUsCalendar(now);}
   catch{return json({ok:false,code:"OFFICIAL_CALENDAR_UNAVAILABLE"},503);}
-  if(official.status!=="AVAILABLE")
+  if(!["AVAILABLE","PARTIAL"].includes(official.status))
     return json({ok:false,code:"OFFICIAL_CALENDAR_UNAVAILABLE"},503);
   const event=official.events.find(e=>e.id===eventId);
   const at=Date.parse(event?.atUTC??"");

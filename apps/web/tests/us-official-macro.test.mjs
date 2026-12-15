@@ -85,14 +85,18 @@ test("official BLS/Fed source does not require an API key and blocks FOMC for fu
   assert.equal(blocked.activeEvent.kind,"FOMC");
   assert.match(blocked.reason,/waktu statement belum diverifikasi/i);
 });
-test("Official source failure or incomplete Fed schedule => UNAVAILABLE rather than false clearance",async()=>{
+test("Official source failure is UNAVAILABLE, BLS-only is PARTIAL without calendar clearance",async()=>{
   const deny=async()=>new Response("Error",{status:403});
   const result=await fetchOfficialUsCalendar(asOf,deny);
   assert.equal(result.status,"UNAVAILABLE");
   assert.equal(assessUsNewsGuard(result,asOf).status,"CALENDAR_UNVERIFIED");
   const blsOnly=async(url)=>new Response(url.endsWith(".ics")?ics:"<html>No data</html>",
     {status:200});
-  assert.equal((await fetchOfficialUsCalendar(asOf,blsOnly)).status,"UNAVAILABLE");
+  const partial=await fetchOfficialUsCalendar(asOf,blsOnly);
+  assert.equal(partial.status,"PARTIAL");
+  assert.equal(partial.primaryCoverage?.bls,"AVAILABLE");
+  assert.equal(partial.primaryCoverage?.fed,"UNVERIFIED");
+  assert.equal(assessUsNewsGuard(partial,asOf).status,"CALENDAR_UNVERIFIED");
   assert.throws(()=>parseBlsOfficialCalendar("invalid",asOf));
 });
 

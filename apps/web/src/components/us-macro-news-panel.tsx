@@ -51,7 +51,7 @@ export function UsMacroNewsPanel(){
         });
         const payload=await res.json() as Response;
         if(!res.ok||!payload.ok||!payload.calendar||
-          !["AVAILABLE","UNAVAILABLE"].includes(payload.calendar.status)||
+          !["AVAILABLE","PARTIAL","UNAVAILABLE"].includes(payload.calendar.status)||
           payload.calendar.source!=="OFFICIAL_BLS_FED"||
           payload.tradeReady!==false||payload.liveReleaseFeed!==false)
           throw Error("Jadwal berita tidak dapat diverifikasi.");
@@ -123,16 +123,23 @@ export function UsMacroNewsPanel(){
         {checkedAt?" Terakhir diperiksa aplikasi: "+wita(checkedAt):""}
       </p>
     </div>
-    {calendar?.status==="AVAILABLE"&&<p className="mt-3 text-xs text-amber-100">
+    {(calendar?.status==="AVAILABLE"||calendar?.status==="PARTIAL")&&
+      <p className="mt-3 text-xs text-amber-100">
+      Kalender utama: BLS {calendar.primaryCoverage?.bls??"UNVERIFIED"} ·
+      Fed {calendar.primaryCoverage?.fed??"UNVERIFIED"}. 
       Sumber tambahan: BEA {calendar.supplementaryCoverage?.bea??"UNVERIFIED"} ·
       Census {calendar.supplementaryCoverage?.census??"UNVERIFIED"}.
       Sumber yang tidak tersedia tidak membuktikan tidak ada berita.
     </p>}
     {error&&<p className="mt-3 text-sm text-rose-200">{error}</p>}
+    {calendar?.status==="PARTIAL"&&<p className="mt-3 text-sm text-amber-200">
+      {calendar.reason} Jadwal yang tampil tetap berasal dari sumber resmi,
+      tetapi cakupan belum lengkap dan pengaman entry tidak akan menyatakan aman.
+    </p>}
     {calendar?.status==="UNAVAILABLE"&&<p className="mt-3 text-sm text-amber-200">
       {calendar.reason} Periksa jadwal resmi melalui tautan di bawah sebelum mempertimbangkan trading news.
     </p>}
-    {calendar?.status==="AVAILABLE"&&(
+    {(calendar?.status==="AVAILABLE"||calendar?.status==="PARTIAL")&&(
       <div className="mt-4 space-y-3">
         {next.length===0?<p className="text-sm text-slate-400">
           Belum ada jadwal kategori yang terdeteksi pada cakupan BLS/Fed yang terambil.
@@ -160,7 +167,8 @@ export function UsMacroNewsPanel(){
         ))}
       </div>
     )}
-    {calendar?.status==="AVAILABLE"&&<OfficialMacroReminderPanel events={calendar.events}/>}
+    {(calendar?.status==="AVAILABLE"||calendar?.status==="PARTIAL")&&
+      <OfficialMacroReminderPanel events={calendar.events}/>} 
     <div className="mt-4 flex flex-wrap gap-4 text-xs text-cyan-200">
       <a href="https://www.bls.gov/schedule/" target="_blank" rel="noopener noreferrer"
         className="underline underline-offset-4">Sumber jadwal BLS resmi</a>

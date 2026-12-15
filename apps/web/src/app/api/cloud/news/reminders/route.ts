@@ -63,7 +63,7 @@ export async function POST(request:NextRequest){
   // Re-fetch official calendar on the server. Never trust timestamps,
   // forecast, actual, source, or label from the browser.
   const official=await fetchOfficialUsCalendar(now);
-  if(official.status!=="AVAILABLE")
+  if(!["AVAILABLE","PARTIAL"].includes(official.status))
     return json({ok:false,code:"OFFICIAL_CALENDAR_UNAVAILABLE",
       message:"Jadwal resmi BLS/Fed tidak dapat diverifikasi. Pengingat tidak dibuat."},503);
   const event=official.events.find(e=>e.id===eventId);
