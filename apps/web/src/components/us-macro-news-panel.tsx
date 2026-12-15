@@ -2,6 +2,7 @@
 
 import {useEffect,useState} from "react";
 import {CalendarClock,ShieldAlert} from "lucide-react";
+import {OfficialMacroReminderPanel} from "@/components/official-macro-reminder-panel";
 import {
   newsScenario,assessUsNewsGuard,interpretUsMacroSurprise,
   type UsMacroCalendar,type UsNewsGuard,
@@ -159,6 +160,7 @@ export function UsMacroNewsPanel(){
         ))}
       </div>
     )}
+    {calendar?.status==="AVAILABLE"&&<OfficialMacroReminderPanel events={calendar.events}/>}
     <div className="mt-4 flex flex-wrap gap-4 text-xs text-cyan-200">
       <a href="https://www.bls.gov/schedule/" target="_blank" rel="noopener noreferrer"
         className="underline underline-offset-4">Sumber jadwal BLS resmi</a>
