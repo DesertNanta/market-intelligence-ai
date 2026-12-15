@@ -3,6 +3,7 @@
 import {useState} from "react";
 import Link from "next/link";
 import {AutomaticBuyDiscovery} from "@/components/automatic-buy-discovery";
+import {CloudIdxDailyPanel} from "@/components/cloud-idx-daily-panel";
 import {GoldIntradayRetestPanel} from "@/components/gold-intraday-retest-panel";
 import {GoldCoreCpiNewsLensPanel} from "@/components/gold-core-cpi-news-lens-panel";
 import {UsMacroNewsPanel} from "@/components/us-macro-news-panel";
@@ -20,6 +21,7 @@ const tabs:{key:Section;label:string;detail:string}[]=[
  */
 export function MobileCloudResearchPanels(){
   const [active,setActive]=useState<Section>("NEWS");
+  const [manualIdx,setManualIdx]=useState(false);
   return <section className="space-y-4" aria-label="Riset market cloud tanpa laptop">
     <div className="rounded-2xl border border-[#34403d] bg-[#1b2326] p-4 sm:p-5">
       <h2 className="text-lg font-semibold text-[#e8eeea]">Analisis market langsung dari HP</h2>
@@ -58,7 +60,13 @@ export function MobileCloudResearchPanels(){
         Rekomendasi BEI diambil dari EODHD dan diperiksa melalui server.
         Harga EOD bukan kuotasi real-time; jika fundamental atau data tidak valid, hasil WAIT.
       </p>
-      <AutomaticBuyDiscovery/>
+      <CloudIdxDailyPanel/>
+      <button className="work-button-secondary text-xs" type="button"
+        onClick={()=>setManualIdx(value=>!value)}>
+        {manualIdx?"Tutup scanner manual":
+          "Jalankan scanner mendalam manual · memakai kuota EODHD"}
+      </button>
+      {manualIdx&&<AutomaticBuyDiscovery/>}
     </div>}
     {active==="CPI"&&<GoldCoreCpiNewsLensPanel/>}
   </section>;
