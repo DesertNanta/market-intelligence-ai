@@ -1,5 +1,6 @@
 import {NextResponse,type NextRequest} from "next/server";
 import {createClient} from "@/lib/supabase/server";
+import {assessGoldWatch,type Sample} from "@/lib/cloud-gold-watch-diagnostics";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"} as const;
@@ -31,7 +32,21 @@ export async function GET(){
     .in("status",["ACTIVE","TRIGGERED"])
     .order("created_at",{ascending:false}).limit(25);
   if(error)return json({ok:false,code:"WATCHES_UNAVAILABLE"},503);
-  return json({ok:true,watches:data??[],brokerSignals:false,automaticOrders:false});
+  // Shared independent spot samples, readable through authenticated RLS.
+  // Broker HFM quotes, user positions and secret settings are never returned.
+  const {data:samples,error:sampleError}=await ctx.db.from("cloud_gold_spot_quotes")
+    .select("price_usd_oz,observed_at").order("observed_at",{ascending:false}).limit(2);
+  const newest=!sampleError&&samples?.[0]?samples[0] as Sample:null;
+  const previous=!sampleError&&samples?.[1]?samples[1] as Sample:null;
+  const checkedAt=new Date();
+  const diagnostics=(data??[]).map(w=>({
+    id:w.id,...assessGoldWatch(w,newest,previous,checkedAt),
+  }));
+  return json({ok:true,watches:data??[],diagnostics,
+    spotMonitor:{source:"Gold API independent XAU/USD",sampledAt:newest?.observed_at??null,
+      lastSamplePrice:newest?.price_usd_oz??null,checkedAt:checkedAt.toISOString(),
+      sampleAvailable:!sampleError&&!!newest},
+    brokerSignals:false,automaticOrders:false});
 }
 export async function POST(request:NextRequest){
   const ctx=await authorize();
