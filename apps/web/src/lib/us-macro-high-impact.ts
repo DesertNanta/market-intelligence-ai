@@ -17,9 +17,10 @@ export type UsMacroEvent={
   priority:"HIGH_CATEGORY_HEURISTIC";
 };
 export type UsMacroCalendar={
-  source:"EODHD_ECONOMIC_EVENTS"|"OFFICIAL_BLS_FED";status:"AVAILABLE"|"UNAVAILABLE";
+  source:"EODHD_ECONOMIC_EVENTS"|"OFFICIAL_BLS_FED";status:"AVAILABLE"|"PARTIAL"|"UNAVAILABLE";
   fetchedAtUTC:string;fromUTC:string;throughUTC:string;
   events:UsMacroEvent[];reason:string|null;
+  primaryCoverage?:{bls:"AVAILABLE"|"UNVERIFIED";fed:"AVAILABLE"|"UNVERIFIED"};
   supplementaryCoverage?:{bea:"AVAILABLE"|"UNVERIFIED";census:"AVAILABLE"|"UNVERIFIED"};
 };
 export type UsNewsGuard={
@@ -104,7 +105,7 @@ export function assessUsNewsGuard(
     status:"CALENDAR_UNVERIFIED",nearestEvent:null,
     minutesToNearest:null,activeEvent:null,reason,
   });
-  if(!calendar||calendar.status!=="AVAILABLE")
+  if(!calendar||!["AVAILABLE","PARTIAL"].includes(calendar.status))
     return unknown(calendar?.reason||"Jadwal berita ekonomi belum diverifikasi.");
   const fetched=Date.parse(calendar.fetchedAtUTC);
   const from=Date.parse(calendar.fromUTC);
@@ -149,6 +150,13 @@ export function assessUsNewsGuard(
       reason:"Jendela risiko: 30 menit sebelum hingga 45 menit sesudah rilis kategori besar. Tidak ada entry otomatis.",
     };
   }
+  // A known verified release can still impose a blackout if another
+  // government source failed, but absence of a blackout cannot be asserted
+  // from a partially available calendar.
+  if(calendar.status==="PARTIAL")
+    return unknown("Kalender resmi hanya tersedia sebagian. "+
+      (calendar.reason??"Sumber BLS/Fed belum lengkap.")+
+      " Rilis yang tampak tetap resmi; tanpa seluruh sumber, keputusan entry WAIT.");
   // Do not claim a safe news window if optional official PCE/GDP or Retail
   // calendars are missing. Verified blackouts above take precedence.
   if(calendar.source==="OFFICIAL_BLS_FED"&&
