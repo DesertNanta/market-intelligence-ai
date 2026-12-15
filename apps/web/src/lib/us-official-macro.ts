@@ -72,7 +72,7 @@ export function parseBlsOfficialCalendar(ics:string,now:Date):UsMacroEvent[]{
     const label=unescapeIcs(summary).slice(0,110);
     const kind=classifyUsMacro(label);
     // Only these BLS-owned categories are authoritative here; Fed is separate.
-    if(!kind||!["CPI","NFP","PPI"].includes(kind))continue;
+    if(!kind||!["CPI","NFP","PPI","JOLTS","ECI"].includes(kind))continue;
     const start=fields.find(line=>line.startsWith("DTSTART"))??"";
     const colon=start.indexOf(":");
     if(colon<0)continue;
@@ -116,7 +116,7 @@ export function parseBlsOfficialMonthlyHtml(html:string,now:Date):UsMacroEvent[]
     "\\b(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\\s+"+
     "("+months+")\\s+(\\d{1,2}),\\s+(20\\d{2})\\s+"+
     "(\\d{1,2}):(\\d{2})\\s+(AM|PM)\\s+"+
-    "(Consumer Price Index|Employment Situation|Producer Price Index)\\b",
+    "(Consumer Price Index|Employment Situation|Producer Price Index|Job Openings and Labor Turnover Survey|Employment Cost Index)\\b",
     "gi",
   );
   const matched=new Map<string,UsMacroEvent>();
@@ -132,7 +132,7 @@ export function parseBlsOfficialMonthlyHtml(html:string,now:Date):UsMacroEvent[]
     if(Date.parse(atUTC)<now.valueOf()-24*3600_000||
        Date.parse(atUTC)>now.valueOf()+60*86400_000)continue;
     const label=entry[7],kind=classifyUsMacro(label);
-    if(!kind||!["CPI","NFP","PPI"].includes(kind))continue;
+    if(!kind||!["CPI","NFP","PPI","JOLTS","ECI"].includes(kind))continue;
     const id="BLS:"+kind+":"+atUTC;
     matched.set(id,{
       id,kind,label,atUTC,actual:null,estimate:null,previous:null,

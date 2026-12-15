@@ -5,7 +5,9 @@
  * no importance field is supplied. Importance below is a *local category
  * heuristic*, NEVER a provider-certified "high impact" or a BUY/SELL signal.
  */
-export type UsMacroKind="CPI"|"NFP"|"FOMC"|"PCE"|"PPI"|"GDP"|"RETAIL_SALES";
+export type UsMacroKind="CPI"|"NFP"|"FOMC"|"PCE"|"PPI"|"GDP"|
+  "RETAIL_SALES"|"JOLTS"|"UNEMPLOYMENT"|"JOBLESS_CLAIMS"|
+  "ISM_MANUFACTURING"|"ISM_SERVICES"|"ADP"|"ECI"|"DURABLE_GOODS";
 export type UsMacroEvent={
   id:string;kind:UsMacroKind;label:string;atUTC:string;
   actual:number|null;estimate:number|null;previous:number|null;
@@ -37,6 +39,22 @@ const value=(v:unknown):number|null=>
       ?Number(v):null;
 export function classifyUsMacro(title:string):UsMacroKind|null{
   const event=title.trim().toLowerCase();
+  // Distinguish labor components: unemployment or claims rising can imply
+  // the OPPOSITE risk to higher-than-consensus payrolls.
+  if(/unemployment rate|jobless rate/.test(event))return "UNEMPLOYMENT";
+  if(/initial (?:jobless|unemployment) claims|continuing (?:jobless|unemployment) claims|weekly jobless claims/.test(event))
+    return "JOBLESS_CLAIMS";
+  if(/jolts|job openings and labor turnover|job openings(?: rate)?/.test(event))
+    return "JOLTS";
+  if(/ism\s+(?:services?|non[\s-]?manufacturing)|non[\s-]?manufacturing\s+(?:ism|pmi)/.test(event))
+    return "ISM_SERVICES";
+  if(/ism\s+manufacturing|manufacturing\s+ism\s+(?:pmi|index)/.test(event))
+    return "ISM_MANUFACTURING";
+  if(/\badp\b.*(?:employment|payroll|nonfarm)|adp national employment/.test(event))
+    return "ADP";
+  if(/employment cost index|\beci\b/.test(event))return "ECI";
+  if(/durable goods orders|durable goods new orders/.test(event))
+    return "DURABLE_GOODS";
   if(/\b(core\s+)?cpi\b|consumer price index|inflation rate/.test(event))return "CPI";
   if(/non[\s-]?farm|nonfarm payroll|employment situation|payrolls/.test(event))return "NFP";
   if(/fomc|federal funds|fed rate decision|interest rate decision/.test(event))return "FOMC";
@@ -150,6 +168,16 @@ export function newsScenario(kind:UsMacroKind):string{
       return "Inflasi aktual di atas konsensus dapat mendukung USD/yield dan menekan gold; hasil sebaliknya dapat mendukung gold. Konfirmasi reaksi harga diperlukan; bukan sinyal BUY/SELL.";
     case "NFP":
       return "Payroll jauh di atas perkiraan dapat menguatkan USD/yield; di bawah perkiraan dapat mendukung gold. Revisi, upah, dan pengangguran dapat mengubah arah reaksi.";
+    case "UNEMPLOYMENT":case "JOBLESS_CLAIMS":
+      return "Angka pengangguran/klaim lebih tinggi dapat menandakan pasar kerja melemah dan mendukung gold; konfirmasi payroll, revisi, USD dan yield diperlukan.";
+    case "JOLTS":case "ADP":
+      return "Pembacaan tenaga kerja lebih kuat dari konsensus dapat mendukung USD/yield dan menekan gold; revisi dan NFP resmi bisa memberi arah berbeda.";
+    case "ISM_MANUFACTURING":case "ISM_SERVICES":
+      return "PMI lebih tinggi dapat menandakan aktivitas AS lebih kuat, tetapi subindeks harga/pekerjaan dapat membalik tafsir gold; jangan eksekusi dari PMI saja.";
+    case "ECI":
+      return "Upah/biaya tenaga kerja lebih panas dari forecast dapat mengubah prospek inflasi dan Fed; beberapa komponen membuat respons gold tidak linear.";
+    case "DURABLE_GOODS":
+      return "Pesanan barang tahan lama lebih kuat dapat mendukung USD tetapi komponen transportasi dan revisi menimbulkan volatilitas; ini bukan sinyal order.";
     case "FOMC":
       return "Bukan hanya keputusan suku bunga: pernyataan, proyeksi dan konferensi pers dapat membalik reaksi awal gold. Hindari entry pada volatilitas rilis.";
     default:
@@ -182,11 +210,19 @@ export function interpretUsMacroSurprise(
   if(event.actual===event.estimate)
     return {status:"NO_VERIFIED_SURPRISE",
       text:"Aktual sama dengan konsensus pada nilai provider; reaksi gold belum dapat disimpulkan."};
-  if(event.kind==="FOMC"||
-     event.kind==="GDP"||event.kind==="RETAIL_SALES")
+  if(event.kind==="FOMC"||event.kind==="ECI"||
+     event.kind==="GDP"||event.kind==="RETAIL_SALES"||
+     event.kind==="ISM_MANUFACTURING"||event.kind==="ISM_SERVICES")
     return {status:"MULTI_FACTOR",
       text:"Angka di atas/bawah konsensus perlu dikaitkan dengan komponen, revisi, pernyataan, USD dan yield; belum ada bias gold yang aman."};
   const high=event.actual>event.estimate;
+  const weakerLabor=event.kind==="UNEMPLOYMENT"||
+    event.kind==="JOBLESS_CLAIMS";
+  if(weakerLabor)return high
+    ?{status:"GOLD_UP_PRESSURE",
+      text:"Pengangguran/klaim melebihi konsensus; secara heuristik bisa melemahkan USD dan mendukung gold. Bukan sinyal BUY."}
+    :{status:"GOLD_DOWN_PRESSURE",
+      text:"Pengangguran/klaim di bawah konsensus; secara heuristik bisa mendukung USD dan menekan gold. Bukan sinyal SELL."};
   return high
     ?{status:"GOLD_DOWN_PRESSURE",
       text:"Aktual melebihi konsensus; secara heuristik dapat menambah tekanan turun gold melalui USD/yield. Bukan perintah SELL, tunggu reaksi harga/spread."}

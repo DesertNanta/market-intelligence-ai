@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useState} from "react";
 import {RefreshCw} from "lucide-react";
 import type {CpiLens} from "@/lib/gold-core-cpi-lens";
+import {GoldHighImpactNewsAnalyzerPanel} from "@/components/gold-high-impact-news-analyzer-panel";
 const format=(n:number|null)=>n===null?"—":n.toLocaleString("id-ID",{minimumFractionDigits:1,maximumFractionDigits:3})+"%";
 const time=(s:string)=>new Date(s).toLocaleString("id-ID",{timeZone:"Asia/Makassar",
   day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" WITA";
@@ -18,7 +19,7 @@ function parseValue(raw:string):number|null{
 const labels:Record<string,string>={
   PPI_MOM:"PPI m/m",CORE_PCE_MOM:"Core PCE m/m",CPI_YOY:"CPI y/y",
 };
-export function GoldCoreCpiNewsLensPanel(){
+function LegacyCoreCpiDetailPanel(){
   const [result,setResult]=useState<CpiLens|null>(null);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
@@ -213,4 +214,25 @@ export function GoldCoreCpiNewsLensPanel(){
       </a>
     </div>
   </section>;
+}
+
+/**
+ * Backward-compatible mount point for Gold and mobile workspaces.
+ * General high-impact analysis is primary; legacy video-based Core CPI
+ * is an explicit optional drill-down and is not fetched until requested.
+ */
+export function GoldCoreCpiNewsLensPanel(){
+  const [showCoreCpi,setShowCoreCpi]=useState(false);
+  return <div className="space-y-3">
+    <GoldHighImpactNewsAnalyzerPanel/>
+    <div className="rounded-xl border border-[#3b4b42] p-3">
+      <button type="button" className="text-xs font-semibold text-[#c2dec9]"
+        aria-expanded={showCoreCpi}
+        onClick={()=>setShowCoreCpi(v=>!v)}>
+        {showCoreCpi?"Tutup studi khusus Core CPI m/m":
+          "Buka studi khusus Core CPI m/m (opsional)"}
+      </button>
+      {showCoreCpi&&<div className="mt-3"><LegacyCoreCpiDetailPanel/></div>}
+    </div>
+  </div>;
 }

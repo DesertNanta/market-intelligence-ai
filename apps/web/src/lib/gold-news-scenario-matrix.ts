@@ -109,5 +109,15 @@ export function macroScenarioMatrix(kind:UsMacroKind):MacroCaseMatrix{
         row("Jauh lebih tinggi","Lebih tinggi","Naik","STRONG SELL"),
       ],
     };
+    default:return {
+      kind,headers:["Angka aktual","Komponen pendukung","USD / Treasury yield"],
+      description:"News kompleks membutuhkan beberapa komponen yang terverifikasi. Matriks tidak memiliki model valid untuk memprediksi arah dari satu angka.",
+      metricCaveat:"Data, sumber, dan konteks pasar wajib diperiksa; semua baris tetap WAIT.",
+      rows:[
+        row("Belum tersedia","Belum lengkap","Belum dikonfirmasi","WAIT"),
+        row("Di atas forecast","Komponen campuran","Belum dikonfirmasi","WAIT"),
+        row("Di bawah forecast","Komponen campuran","Belum dikonfirmasi","WAIT"),
+      ],
+    };
   }
 }
