@@ -8,12 +8,12 @@ import {GoldIntradayRetestPanel} from "@/components/gold-intraday-retest-panel";
 import {GoldCoreCpiNewsLensPanel} from "@/components/gold-core-cpi-news-lens-panel";
 import {UsMacroNewsPanel} from "@/components/us-macro-news-panel";
 
-type Section="NEWS"|"GOLD"|"IDX"|"CPI";
+type Section="NEWS"|"GOLD"|"IDX"|"ANALYZER";
 const tabs:{key:Section;label:string;detail:string}[]=[
   {key:"NEWS",label:"News High Impact",detail:"Jadwal BLS/Fed/BEA/Census dan blackout"},
   {key:"GOLD",label:"Rencana Entry XAU",detail:"Retest H1 cloud jika Forex EODHD tersedia"},
   {key:"IDX",label:"Rekomendasi Saham",detail:"Screener EODHD, teknikal dan fundamental"},
-  {key:"CPI",label:"Studi CPI Lanjutan",detail:"Analisis data inflation surprise lama"},
+  {key:"ANALYZER",label:"News Analyzer Lengkap",detail:"Analisis semua kategori high-impact Gold"},
 ];
 
 /** Lazy-mount paid/provider-intensive panels only on a direct tap.
@@ -43,7 +43,7 @@ export function MobileCloudResearchPanels(){
       </nav>
       <Link href="/workspace/gold/news"
         className="mt-4 block rounded-lg border border-amber-200/20 bg-amber-200/5 p-3 text-sm text-[#ead9ac] hover:bg-amber-200/10">
-        News Intelligence PPI / CPI · previous, forecast, actual dan skenario →
+        News Intelligence semua high-impact · previous, forecast, actual dan skenario →
       </Link>
     </div>
     {active==="NEWS"&&<UsMacroNewsPanel/>}
@@ -68,6 +68,6 @@ export function MobileCloudResearchPanels(){
       </button>
       {manualIdx&&<AutomaticBuyDiscovery/>}
     </div>}
-    {active==="CPI"&&<GoldCoreCpiNewsLensPanel/>}
+    {active==="ANALYZER"&&<GoldCoreCpiNewsLensPanel/>}
   </section>;
 }
