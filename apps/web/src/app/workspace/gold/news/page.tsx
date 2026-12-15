@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageHeading } from "@/components/workspace-shell";
 import { NewsScenarioLab } from "@/components/news-scenario-lab";
+import {GoldCoreCpiNewsLensPanel} from "@/components/gold-core-cpi-news-lens-panel";
 
 export const metadata = { title: "News Intelligence XAUUSD | Market Intelligence AI" };
 
