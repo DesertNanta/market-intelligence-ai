@@ -78,7 +78,7 @@ export function parseBlsTimeseriesPayload(raw:unknown,now:Date):BlsQueryData{
       const obs=observation as Record<string,unknown>;
       const period=periodMonth(obs.period,obs.year);
       const value=num(obs.value);
-      if(!period||value===null||period>now.toISOString().slice(0,7)||
+      if(!period||value===null||period>=now.toISOString().slice(0,7)||
         Number(period.slice(0,4))<now.getUTCFullYear()-2)
         continue;
       // Duplicate periods are ambiguous rather than picking a favorite.
