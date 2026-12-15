@@ -7,6 +7,7 @@
  */
 import type {UsMacroCalendar,UsMacroEvent,UsMacroKind} from "./us-macro-high-impact.ts";
 import {classifyUsMacro} from "./us-macro-high-impact.ts";
+import {parseOfficialBlsReferenceMonth} from "./gold-official-bls-results.ts";
 import {parseBeaOfficialSchedule,parseCensusRetailSchedule} from "./us-official-supplements.ts";
 
 const BLS_ICS="https://www.bls.gov/schedule/news_release/bls.ics";
@@ -116,7 +117,8 @@ export function parseBlsOfficialMonthlyHtml(html:string,now:Date):UsMacroEvent[]
     "\\b(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\\s+"+
     "("+months+")\\s+(\\d{1,2}),\\s+(20\\d{2})\\s+"+
     "(\\d{1,2}):(\\d{2})\\s+(AM|PM)\\s+"+
-    "(Consumer Price Index|Employment Situation|Producer Price Index|Job Openings and Labor Turnover Survey|Employment Cost Index)\\b",
+    "(Consumer Price Index|Employment Situation|Producer Price Index|Job Openings and Labor Turnover Survey|Employment Cost Index)"+
+    "(?:\\s+(for\\s+(?:"+months+")\\s+20\\d{2}))?\\b",
     "gi",
   );
   const matched=new Map<string,UsMacroEvent>();
@@ -131,7 +133,8 @@ export function parseBlsOfficialMonthlyHtml(html:string,now:Date):UsMacroEvent[]
     catch{continue;}
     if(Date.parse(atUTC)<now.valueOf()-24*3600_000||
        Date.parse(atUTC)>now.valueOf()+60*86400_000)continue;
-    const label=entry[7],kind=classifyUsMacro(label);
+    const label=entry[7]+(entry[8]?" "+entry[8]:"");
+    const kind=classifyUsMacro(label);
     if(!kind||!["CPI","NFP","PPI","JOLTS","ECI"].includes(kind))continue;
     const id="BLS:"+kind+":"+atUTC;
     matched.set(id,{
@@ -243,6 +246,25 @@ export async function fetchOfficialUsCalendar(
       catch{bls=[];}
     }
     if(bls.length===0)bls=monthly;
+    else {
+      // iCalendar may omit the BLS reference month, whereas the official
+      // monthly HTML schedule includes "for November 2026". Match by the
+      // EXACT kind and UTC release timestamp; never infer a reference month
+      // by subtracting one from the calendar date.
+      const htmlById=new Map(monthly.map(event=>[event.id,event]));
+      bls=bls.map(event=>{
+        const listed=htmlById.get(event.id);
+        if(!listed||listed.kind!==event.kind)return event;
+        const icsMonth=parseOfficialBlsReferenceMonth(event.label);
+        const htmlMonth=parseOfficialBlsReferenceMonth(listed.label);
+        // Inconsistent government calendar labels must fail closed.
+        if(icsMonth&&htmlMonth&&icsMonth!==htmlMonth)
+          return {...event,label:event.label.replace(
+            /\s+for\s+[A-Za-z]+\s+20\d{2}\b/i,"")};
+        if(!icsMonth&&htmlMonth)return {...event,label:listed.label};
+        return event;
+      });
+    }
     const fed=parseFedMeetings(html,now);
     // Insufficient coverage must NOT produce a green no-blackout message.
     if(bls.length===0||fed.length===0)
