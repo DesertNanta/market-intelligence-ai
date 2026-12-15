@@ -62,7 +62,7 @@ test("database restricts readers and two publishing RPCs require Vault secret",(
   assert.match(sql,/private\.idx_daily_publish_token_valid\(p_secret\)/);
   assert.match(sql,/run_date is distinct from p_day/);
   assert.match(sql,/status='RUNNING'/);
-  assert.match(sql,/status='READY'/);
+  assert.match(sql,/check\\(status in\\('RUNNING','READY','WAIT','PARTIAL','UNAVAILABLE'\\)\\)/);
   assert.doesNotMatch(sql,/service_role|orders|telegram_chat_id|INSERT INTO .*positions/i);
 });
 test("cron is one bounded production-only daily schedule protected by CRON_SECRET",()=>{
