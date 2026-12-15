@@ -241,16 +241,20 @@ $function$;
 revoke all on function private.deliver_cloud_gold_momentum_alerts()
  from public,anon,authenticated;
 
--- Extend the already working minute cloud pipeline; no new paid service/cron.
-create or replace function private.run_cloud_gold_alert_cycle()
+-- Separate research cron isolates failures from the already proven
+-- minute Gold spot price watch/Telegram alert cycle.
+create or replace function private.run_cloud_gold_momentum_cycle()
 returns void language plpgsql security invoker set search_path = '' as $function$
 begin
-  perform private.poll_cloud_gold_spot();
-  perform private.evaluate_cloud_gold_watches();
   perform private.evaluate_cloud_gold_momentum();
-  perform private.deliver_cloud_gold_watch_telegram();
   perform private.deliver_cloud_gold_momentum_alerts();
 end;
 $function$;
-revoke all on function private.run_cloud_gold_alert_cycle()
+revoke all on function private.run_cloud_gold_momentum_cycle()
  from public,anon,authenticated;
+
+select cron.schedule(
+  'market_gold_momentum_1min',
+  '* * * * *',
+  'select private.run_cloud_gold_momentum_cycle();'
+);
