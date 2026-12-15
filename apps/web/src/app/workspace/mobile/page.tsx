@@ -2,6 +2,7 @@ import Link from "next/link";
 import type {Metadata} from "next";
 import {MobileCloudGoldPanel} from "@/components/mobile-cloud-gold-panel";
 import {CloudGoldWatchesPanel} from "@/components/cloud-gold-watches-panel";
+import {TelegramAlertSettingsPanel} from "@/components/telegram-alert-settings-panel";
 import {MobileCloudResearchPanels} from "@/components/mobile-cloud-research-panels";
 export const metadata:Metadata={
   title:"Market Cloud Mobile · Gold, News & Saham | Market Intelligence AI",
@@ -28,5 +29,6 @@ export default function MobileGoldPage(){
     <MobileCloudGoldPanel/>
     <MobileCloudResearchPanels/>
     <CloudGoldWatchesPanel/>
+    <TelegramAlertSettingsPanel/>
   </div>;
 }
