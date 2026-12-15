@@ -159,9 +159,9 @@ const etDate=(stamp:string)=>new Intl.DateTimeFormat("en-CA",{
   timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",
 }).format(new Date(stamp));
 const matchOfficial=(item:UsMacroEvent,official:UsMacroEvent)=>{
-  // Unemployment is published as part of the BLS Employment Situation.
-  const grouping=item.kind==="UNEMPLOYMENT"?"NFP":item.kind;
-  if(grouping!==official.kind)return false;
+  // Related release time is NOT the same metric: never interpret an
+  // unemployment-rate upside as a higher nonfarm-payroll reading.
+  if(item.kind!==official.kind)return false;
   if(official.allDayEastern)return false;
   const a=Date.parse(item.atUTC),b=Date.parse(official.atUTC);
   return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=30*60_000;
