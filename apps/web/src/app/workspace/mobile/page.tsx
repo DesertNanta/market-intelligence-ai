@@ -1,10 +1,7 @@
 import Link from "next/link";
 import type {Metadata} from "next";
-import {MobileCloudGoldPanel} from "@/components/mobile-cloud-gold-panel";
-import {CloudGoldWatchesPanel} from "@/components/cloud-gold-watches-panel";
-import {TelegramAlertSettingsPanel} from "@/components/telegram-alert-settings-panel";
-import {CloudGoldMomentumPanel} from "@/components/cloud-gold-momentum-panel";
-import {CloudAlertHealthPanel} from "@/components/cloud-alert-health-panel";
+import {MarketEntryPulsePanel} from "@/components/market-entry-pulse-panel";
+import {MobileCloudUtilitiesPanels} from "@/components/mobile-cloud-utilities-panels";
 import {MobileCloudResearchPanels} from "@/components/mobile-cloud-research-panels";
 export const metadata:Metadata={
   title:"Market Cloud Mobile · Gold, News & Saham | Market Intelligence AI",
@@ -28,11 +25,8 @@ export default function MobileGoldPage(){
         Analisis saham BEI
       </Link>
     </div>
-    <CloudAlertHealthPanel/>
-    <MobileCloudGoldPanel/>
+    <MarketEntryPulsePanel/>
     <MobileCloudResearchPanels/>
-    <CloudGoldWatchesPanel/>
-    <CloudGoldMomentumPanel/>
-    <TelegramAlertSettingsPanel/>
+    <MobileCloudUtilitiesPanels/>
   </div>;
 }
