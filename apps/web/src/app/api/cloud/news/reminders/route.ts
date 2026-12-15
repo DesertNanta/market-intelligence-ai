@@ -8,7 +8,7 @@ export const dynamic="force-dynamic";
 const h={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"} as const;
 const json=(v:unknown,status=200)=>NextResponse.json(v,{headers:h,status});
 const columns="id,event_id,kind,source,event_at,status,created_at,sent_at";
-const allowed=new Set<UsMacroKind>(["CPI","PPI","NFP","PCE","GDP","RETAIL_SALES"]);
+const allowed=new Set<UsMacroKind>(["CPI","PPI","NFP","PCE","GDP","RETAIL_SALES","JOLTS","ECI"]);
 async function context(){
   try{
     const db=await createClient();
