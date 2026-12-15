@@ -139,7 +139,8 @@ export function GoldHighImpactNewsAnalyzerPanel(){
       <div className="rounded-xl border border-white/10 p-3">
         <p className="text-[#b2c3b4]">Kalender resmi BLS / Fed / BEA / Census</p>
         <p className="mt-1 font-semibold text-[#e4ede5]">
-          {hub?.officialCalendarStatus==="AVAILABLE"?"TERHUBUNG":"BELUM TERVERIFIKASI"}
+          {hub?.officialCalendarStatus==="AVAILABLE"?"TERHUBUNG":
+    hub?.officialCalendarStatus==="PARTIAL"?"SEBAGIAN TERHUBUNG":"BELUM TERVERIFIKASI"}
         </p>
       </div>
       <div className="rounded-xl border border-white/10 p-3">
@@ -149,6 +150,14 @@ export function GoldHighImpactNewsAnalyzerPanel(){
         </p>
       </div>
     </div>
+    {hub&&<p className="mt-3 text-xs leading-5 text-amber-100">
+      Sumber terverifikasi per lembaga: BLS {hub.officialSourceHealth.bls} ·
+      Federal Reserve {hub.officialSourceHealth.fed} ·
+      BEA {hub.officialSourceHealth.bea} ·
+      Census {hub.officialSourceHealth.census}.
+      Jika ada yang belum terverifikasi, jadwal yang terlihat tidak
+      membuktikan tidak ada news lain.
+    </p>}
     <div className="mt-3 flex flex-wrap gap-2" aria-label="Filter grup berita">
       {families.map(entry=><button type="button" key={entry.kind}
         aria-pressed={family===entry.kind}
