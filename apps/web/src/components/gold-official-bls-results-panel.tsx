@@ -19,7 +19,7 @@ export function GoldOfficialBlsResultsPanel({event}:{event:GoldNewsBrief}){
   const now=Date.now();
   const age=now-Date.parse(event.releaseAtUTC);
   const supported=event.officialScheduleVerified&&event.id.startsWith("BLS:")&&
-    ["CPI","NFP"].includes(event.kind)&&!event.allDayEastern;
+    ["CPI","NFP","PPI"].includes(event.kind)&&!event.allDayEastern;
   if(!supported)return null;
   const allowed=age>=45*60_000&&age<=23*3600_000;
   const current=response?.eventId===event.id?response.data:null;
@@ -53,6 +53,7 @@ export function GoldOfficialBlsResultsPanel({event}:{event:GoldNewsBrief}){
         </p>
         <p className="mt-1 text-[11px] leading-5 text-[#acbfb2]">
           {event.kind==="CPI"?"Headline & Core CPI m/m":
+            event.kind==="PPI"?"PPI final demand m/m":
             "Perubahan NFP dan unemployment"} · API pemerintah tanpa langganan.
         </p>
       </div>
