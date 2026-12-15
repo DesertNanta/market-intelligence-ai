@@ -147,7 +147,7 @@ test("authenticated API and Gold/mobile workspaces use multi-news hub, Core CPI 
   assert.match(ui,/Keputusan entry:/);
   assert.match(old,/GoldHighImpactNewsAnalyzerPanel/);
   assert.doesNotMatch(old,/LegacyCoreCpiDetailPanel|showCoreCpi/);
-  assert.match(mobile,/News Analyzer Lengkap/);
+  assert.match(mobile,/News & Dampak Gold/);
   assert.match(newsPage,/GoldHighImpactNewsAnalyzerPanel/);
   assert.doesNotMatch(api,/orderSend|placeOrder|NEXT_PUBLIC_EODHD|service_role/);
 });
