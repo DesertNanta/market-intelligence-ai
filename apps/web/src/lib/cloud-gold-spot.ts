@@ -27,7 +27,7 @@ export function parseGoldApiSpot(
   return {
     provider:"gold-api.com",symbol:"XAU/USD",unit:"USD per troy oz",
     price:px,observedAt:new Date(when).toISOString(),receivedAt:null,
-    freshness:age<=8*60000?"FRESH":"STALE",
+    freshness:age<=4*60000?"FRESH":"STALE",
     brokerComparable:false,tradeReady:false,
   };
 }
@@ -46,7 +46,7 @@ export function parseStoredCloudSpot(
   return {provider:"gold-api.com",symbol:"XAU/USD",unit:"USD per troy oz",
     price:px,observedAt:new Date(t).toISOString(),
     receivedAt:typeof o.received_at==="string"?o.received_at:null,
-    freshness:age<=10*60000?"FRESH":"STALE",
+    freshness:age<=4*60000?"FRESH":"STALE",
     brokerComparable:false,tradeReady:false};
 }
 export function deriveCloudSpotTrend(
