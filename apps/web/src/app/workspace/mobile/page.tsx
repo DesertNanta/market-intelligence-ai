@@ -3,6 +3,7 @@ import type {Metadata} from "next";
 import {MobileCloudGoldPanel} from "@/components/mobile-cloud-gold-panel";
 import {CloudGoldWatchesPanel} from "@/components/cloud-gold-watches-panel";
 import {TelegramAlertSettingsPanel} from "@/components/telegram-alert-settings-panel";
+import {CloudNotificationAuditPanel} from "@/components/cloud-notification-audit-panel";
 import {CloudGoldMomentumPanel} from "@/components/cloud-gold-momentum-panel";
 import {MobileCloudResearchPanels} from "@/components/mobile-cloud-research-panels";
 export const metadata:Metadata={
@@ -32,5 +33,6 @@ export default function MobileGoldPage(){
     <CloudGoldWatchesPanel/>
     <CloudGoldMomentumPanel/>
     <TelegramAlertSettingsPanel/>
+    <CloudNotificationAuditPanel/>
   </div>;
 }
