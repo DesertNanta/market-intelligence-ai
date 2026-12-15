@@ -4,12 +4,12 @@
  * evaluation. Never manufactures a BUY when required feeds are unavailable.
  * This is after-market END-OF-DAY research, not an executable broker quote.
  */
-import {discoverIdxUniverse} from "./idx-market-discovery";
-import {fetchIdxDailyCandles,MarketDataError} from "./eodhd-provider";
+import {discoverIdxUniverse} from "./idx-market-discovery.ts";
+import {fetchIdxDailyCandles,MarketDataError} from "./eodhd-provider.ts";
 import {fetchIdxFundamentals,evaluateIdxFundamentals,
-  unavailableIdxFundamentals} from "./idx-fundamentals";
+  unavailableIdxFundamentals} from "./idx-fundamentals.ts";
 import {rankIdxCandidate,selectIdxBuyCandidates,
-  type RankedIdxCandidate} from "./idx-market-recommendations";
+  type RankedIdxCandidate} from "./idx-market-recommendations.ts";
 
 export type CloudIdxCandidate={
   symbol:string;name:string;sector:string|null;score:number;
