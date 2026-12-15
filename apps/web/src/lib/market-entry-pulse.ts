@@ -55,15 +55,17 @@ export function evaluateGoldEntryPulse(
     return waiting("Quote/H1 kedaluwarsa, mode data tidak valid, atau kalender makro belum aman.",source);
   // An independent, up-to-date high-impact official calendar is required.
   // Outages of one official agency must NOT be treated as a quiet window.
-  if(!record(news)||news.ok!==true||!record(news.data)||
-    news.data.officialCalendarStatus!=="AVAILABLE"||
-    !age(news.data.checkedAtUTC,now,20*60_000)||
-    !record(news.data.officialSourceHealth)||
-    ["bls","fed","bea","census"].some(k=>
-      (news.data.officialSourceHealth as Record<string,unknown>)[k]!=="AVAILABLE")||
-    !Array.isArray(news.data.events))
+  const hub=record(news)&&news.ok===true&&record(news.data)?
+    news.data:null;
+  const sources=hub&&record(hub.officialSourceHealth)?
+    hub.officialSourceHealth:null;
+  if(!hub||hub.officialCalendarStatus!=="AVAILABLE"||
+    !age(hub.checkedAtUTC,now,20*60_000)||
+    !sources||
+    ["bls","fed","bea","census"].some(k=>sources[k]!=="AVAILABLE")||
+    !Array.isArray(hub.events))
     return waiting("Kalendar high-impact belum lengkap: tidak ada izin entry dari berita yang belum terpantau.",source);
-  const blackout=news.data.events.some(e=>{
+  const blackout=hub.events.some(e=>{
     if(!record(e))return true;
     const when=timestamp(e.releaseAtUTC);
     if(!Number.isFinite(when))return false;
