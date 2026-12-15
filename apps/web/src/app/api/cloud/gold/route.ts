@@ -44,7 +44,7 @@ export async function GET(){
     state:live?"SPOT_REFERENCE_FRESH":price?"SPOT_REFERENCE_STALE":"NO_SOURCE",
     price:price??null,trend,
     source:"Gold API independent XAU/USD spot, not HFM XAUUSDc",
-    snapshotHistoryKind:"5-minute independent spot samples, not M5 candles",
+    snapshotHistoryKind:"approximately 1-minute independent spot samples, not M1 candles",
     phoneAvailable:true,hfmLiveAvailable:false,
     executableSignal:"WAIT",entry:null,stopLoss:null,takeProfit:null,
     tradeReady:false,automaticOrders:false,
