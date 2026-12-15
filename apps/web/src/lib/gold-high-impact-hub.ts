@@ -247,6 +247,14 @@ export function buildGoldHighImpactNewsHub(
     const matches=p.filter(x=>matchOfficial(x,event));
     const metric=event.allDayEastern?null:chooseMeasure(matches,event.kind);
     for(const x of matches)used.add(x.id);
+    if(event.allDayEastern&&event.kind==="FOMC"){
+      // Never expose a provider-only clock as an officially verified FOMC
+      // statement time when the official source confirms a meeting DAY only.
+      for(const x of p){
+        if(x.kind==="FOMC"&&etDate(x.atUTC)===etDate(event.atUTC))
+          used.add(x.id);
+      }
+    }
     output.push(summarize(event,true,metric));
   }
   for(const event of p){
