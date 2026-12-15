@@ -19,7 +19,7 @@ const empty=(status:CloudIdxDailySnapshot["status"],message:string,
 });
 const rec=(x:unknown):x is Record<string,unknown>=>
   typeof x==="object"&&x!==null&&!Array.isArray(x);
-const positive=(x:unknown)=>typeof x==="number"&&Number.isFinite(x)&&x>0;
+const positive=(x:unknown):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>0;
 const allowable=(x:unknown):x is CloudIdxCandidate=>rec(x)&&
   typeof x.symbol==="string"&&/^[A-Z0-9]{2,7}$/.test(x.symbol)&&
   typeof x.name==="string"&&x.name.length<=100&&
