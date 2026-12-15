@@ -47,8 +47,10 @@ export function evaluateGoldEntryPulse(
   if(plan.status!=="INDICATIVE_ONLY"||
     raw.mode!=="EODHD_DELAYED_INDICATIVE"||
     !age(q.asOf,now,180_000)||!age(plan.lastCompletedH1,now,4*3600_000)||
-    !age(plan.priceAsOf,now,180_000)||!age(plan.expiresAt,now,5*60_000)||
+    !age(plan.priceAsOf,now,180_000)||
+    !Number.isFinite(timestamp(plan.expiresAt))||
     timestamp(plan.expiresAt)<=now.getTime()||
+    timestamp(plan.expiresAt)>now.getTime()+5*60_000||
     macro.status!=="AVAILABLE"||macro.risk!=="MONITOR")
     return waiting("Quote/H1 kedaluwarsa, mode data tidak valid, atau kalender makro belum aman.",source);
   // An independent, up-to-date high-impact official calendar is required.
@@ -135,7 +137,7 @@ export function evaluateIdxEntryPulse(
     !record(candidate.fundamentals)||candidate.fundamentals.status!=="PASS"||
     item.decision!=="BUY"||item.staleByCalendarDays!==false||
     item.recentQuality!=="NO_FLAGS"||
-    !(num(candidate.estimated20DayTurnoverIdr)!>=1e9)))
+    (num(candidate.estimated20DayTurnoverIdr)??0)<1e9))
     return waiting("Kriteria teknikal, nilai transaksi, atau fundamental belum lengkap.",source);
   const score=num(candidate.score);
   if(score===null||score<0||score>100)
