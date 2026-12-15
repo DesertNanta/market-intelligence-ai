@@ -52,10 +52,20 @@ export async function POST(request:NextRequest){
      !/^[1-9][0-9]{0,14}$/.test(body.chatId)||
      typeof body.enabled!=="boolean")
     return json({ok:false,code:"INVALID_CHAT_ID_OR_ENABLED"},422);
-  const {data,error}=await context.db.from("cloud_telegram_alert_prefs")
-    .upsert({user_id:context.userId,telegram_chat_id:body.chatId,
-      enabled:body.enabled},{onConflict:"user_id"})
-    .select(projection).single();
+  // Column-limited RLS grants intentionally prohibit updating user_id.
+  // Avoid upsert's potential UPDATE of user_id: insert or update explicitly.
+  const {data:existing,error:readError}=await context.db
+    .from("cloud_telegram_alert_prefs").select("user_id")
+    .eq("user_id",context.userId).maybeSingle();
+  if(readError)return json({ok:false,code:"PREFS_UNAVAILABLE"},503);
+  const values={telegram_chat_id:body.chatId,enabled:body.enabled};
+  const operation=existing
+    ?context.db.from("cloud_telegram_alert_prefs").update(values)
+      .eq("user_id",context.userId)
+    :context.db.from("cloud_telegram_alert_prefs").insert({
+      ...values,user_id:context.userId,
+    });
+  const {data,error}=await operation.select(projection).single();
   if(error)return json({ok:false,code:"SAVE_FAILED"},503);
   return json({ok:true,subscription:{chatId:String(data.telegram_chat_id),
       enabled:data.enabled,updatedAt:data.updated_at},
