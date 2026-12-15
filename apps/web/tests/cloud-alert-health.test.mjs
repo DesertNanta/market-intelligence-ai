@@ -43,12 +43,14 @@ test("missing quote, future quote and >6 minute data never show healthy",()=>{
   assert.equal(assessCloudAlertHealth({...base,latestQuote:{
     ...base.latestQuote,observed_at:"2026-12-15T03:02:00Z"}},now).spot.status,
     "UNAVAILABLE");
-  assert.equal(assessCloudAlertHealth({...base,latestQuote:{
-    ...base.latestQuote,observed_at:"2026-12-15T02:51:00Z"}},now).spot.status,
-    "STALE");
-  assert.equal(assessCloudAlertHealth({...base,latestQuote:{
-    ...base.latestQuote,observed_at:"2026-12-15T02:55:30Z"}},now).spot.status,
-    "DELAYED");
+  assert.equal(assessCloudAlertHealth({...base,
+    latestQuote:{...base.latestQuote,observed_at:"2026-12-15T02:51:00Z"},
+    previousQuote:{...base.previousQuote,observed_at:"2026-12-15T02:50:00Z"},
+  },now).spot.status,"STALE");
+  assert.equal(assessCloudAlertHealth({...base,
+    latestQuote:{...base.latestQuote,observed_at:"2026-12-15T02:55:30Z"},
+    previousQuote:{...base.previousQuote,observed_at:"2026-12-15T02:54:30Z"},
+  },now).spot.status,"DELAYED");
 });
 test("stale momentum always WAIT even if last displayed state was WATCH_UP",()=>{
   const h=assessCloudAlertHealth({...base,momentum:{
