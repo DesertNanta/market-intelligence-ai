@@ -108,7 +108,7 @@ export function TelegramAlertSettingsPanel(){
       </button>
     </form>
     {saved&&<p role="status" className="mt-3 text-xs text-[#c9dfce]">
-      Preferensi tersimpan. Status pesan momentum belum diverifikasi;
+      Preferensi disimpan. Pengiriman Telegram belum diverifikasi;
       bot harus dimulai dari Telegram dan token bot harus diaktifkan
       sebagai secret di Supabase Vault.
     </p>}
