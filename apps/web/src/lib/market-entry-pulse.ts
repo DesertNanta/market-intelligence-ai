@@ -6,7 +6,7 @@
 export type Pulse={
   status:"WATCH_BUY"|"WATCH_SELL"|"WAIT";
   label:string;reason:string;source:string;asOf:string|null;
-  symbol:string|null;reference:number|null;
+  symbol:string|null;reference:number|null;validUntil:string|null;
   entry:number|null;stopLoss:number|null;takeProfit1:number|null;
   takeProfit2:number|null;score:number|null;
   entryReady:false;automaticOrders:false;
@@ -24,7 +24,7 @@ const age=(v:unknown,now:Date,maxMs:number):boolean=>{
 };
 const waiting=(reason:string,source:string):Pulse=>({
   status:"WAIT",label:"WAIT",reason,source,asOf:null,symbol:null,
-  reference:null,entry:null,stopLoss:null,takeProfit1:null,takeProfit2:null,
+  reference:null,validUntil:null,entry:null,stopLoss:null,takeProfit1:null,takeProfit2:null,
   score:null,entryReady:false,automaticOrders:false,
 });
 const prices=(direction:"BUY"|"SELL",entry:number,sl:number,tp:number)=>
@@ -87,7 +87,7 @@ export function evaluateGoldEntryPulse(
     status:direction==="BUY"?"WATCH_BUY":"WATCH_SELL",
     label:direction==="BUY"?"WATCH BUY LIMIT":"WATCH SELL LIMIT",
     reason:"Retest H1 lolos indikator dan kalender yang terhubung. Tetap wajib konfirmasi broker, spread, candle dan news tak terjadwal.",
-    source,asOf:str(q.asOf),symbol:"XAUUSD",reference,
+    source,asOf:str(q.asOf),symbol:"XAUUSD",reference,validUntil:str(plan.expiresAt),
     entry,stopLoss:sl,takeProfit1:tp1,takeProfit2:tp2,score:null,
     entryReady:false,automaticOrders:false,
   };
@@ -146,6 +146,8 @@ export function evaluateIdxEntryPulse(
     status:"WATCH_BUY",label:"WATCH BUY · EOD",
     reason:"Kandidat lolos filter riset; konfirmasi harga sesi BEI, laporan terbaru, orderbook, ARA/ARB dan corporate action sebelum membeli.",
     source,asOf:str(asOf),symbol:symbol+".JK",reference:close,
+    validUntil:new Date(Date.parse(str(asOf)??"")+
+      (mode==="DAILY"?96*3600_000:30*60_000)).toISOString(),
     entry,stopLoss:sl,takeProfit1:tp,takeProfit2:null,score,
     entryReady:false,automaticOrders:false,
   };
