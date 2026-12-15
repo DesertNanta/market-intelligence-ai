@@ -77,7 +77,7 @@ begin
     prices:=pg_catalog.array_append(prices,row_item.price_usd_oz);
     dates:=pg_catalog.array_append(dates,row_item.observed_at);
   end loop;
-  n:=pg_catalog.coalesce(pg_catalog.array_length(prices,1),0);
+  n:=coalesce(pg_catalog.array_length(prices,1),0);
   if n=21 then
     last_px:=prices[1];
     last_at:=dates[1];
