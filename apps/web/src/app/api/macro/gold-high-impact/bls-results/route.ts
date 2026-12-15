@@ -25,7 +25,7 @@ export async function GET(request:NextRequest){
   }
   const eventId=request.nextUrl.searchParams.get("eventId");
   if(!eventId||eventId.length>180||
-    !/^BLS:(CPI|NFP):20\d{2}-\d{2}-\d{2}T/.test(eventId))
+    !/^BLS:(CPI|NFP|PPI):20\d{2}-\d{2}-\d{2}T/.test(eventId))
     return json({ok:false,code:"INVALID_EVENT_ID"},422);
   const now=new Date();
   let official;
@@ -38,7 +38,7 @@ export async function GET(request:NextRequest){
   const age=now.getTime()-at;
   const reference=event?parseOfficialBlsReferenceMonth(event.label):null;
   if(!event||!event.id.startsWith("BLS:")||
-    !["CPI","NFP"].includes(event.kind)||event.allDayEastern||
+    !["CPI","NFP","PPI"].includes(event.kind)||event.allDayEastern||
     !Number.isFinite(at)||age<45*60_000||age>23*3600_000||!reference)
     return json({ok:false,code:"RELEASE_NOT_CONFIRMED",
       message:"Acara harus sudah dirilis dan mencantumkan bulan referensi secara resmi."},422);
@@ -47,13 +47,14 @@ export async function GET(request:NextRequest){
     const observations=await getOfficialBlsPublishedData(reference,now);
     const accepted=observations.items.filter(v=>
       event.kind==="CPI"?["HEADLINE_CPI_MOM","CORE_CPI_MOM"].includes(v.metric):
+      event.kind==="PPI"?v.metric==="HEADLINE_PPI_MOM":
       ["NONFARM_PAYROLL_CHANGE_K","UNEMPLOYMENT_RATE"].includes(v.metric));
     if(!accepted.length)
       return json({ok:true,status:"PENDING",kind:event.kind,
         period:reference,observations:[],
         explanation:"Seri BLS untuk periode rilis ini belum tersedia. Jangan mengarang actual atau mengganti dengan data bulan lain.",
         tradeReady:false,automaticOrders:false});
-    return json({ok:true,status:accepted.length===2?"AVAILABLE":"PARTIAL",
+    return json({ok:true,status:accepted.length===(event.kind==="PPI"?1:2)?"AVAILABLE":"PARTIAL",
       kind:event.kind,period:reference,
       observations:accepted,
       retrievedAtUTC:observations.retrievedAtUTC,
