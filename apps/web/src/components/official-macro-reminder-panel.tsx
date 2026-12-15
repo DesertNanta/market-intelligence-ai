@@ -57,7 +57,7 @@ export function OfficialMacroReminderPanel({events}:{events:UsMacroEvent[]}){
     finally{setBusy(null);}
   }
   const upcoming=events.filter(e=>
-    !e.allDayEastern&&["CPI","PPI","NFP","PCE","GDP","RETAIL_SALES"].includes(e.kind)
+    !e.allDayEastern&&["CPI","PPI","NFP","PCE","GDP","RETAIL_SALES","JOLTS","ECI"].includes(e.kind)
     &&Date.parse(e.atUTC)>Date.now()+32*60_000
     &&Date.parse(e.atUTC)<Date.now()+14*86400_000).slice(0,8);
   return <section className="mt-4 rounded-xl border border-cyan-200/20 bg-cyan-200/[.035] p-4"
