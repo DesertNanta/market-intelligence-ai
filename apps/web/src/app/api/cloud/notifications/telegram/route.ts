@@ -23,7 +23,7 @@ function sameOrigin(request:NextRequest){
       (own.protocol==="https:"||own.hostname==="localhost");
   }catch{return false;}
 }
-const projection="telegram_chat_id,enabled,updated_at";
+const projection="telegram_chat_id,enabled,momentum_enabled,updated_at";
 export async function GET(){
   const context=await authorize();
   if(!context)return json({ok:false,code:"AUTH_REQUIRED"},401);
@@ -32,7 +32,7 @@ export async function GET(){
   if(error)return json({ok:false,code:"PREFS_UNAVAILABLE"},503);
   return json({ok:true,
     subscription:data?{chatId:String(data.telegram_chat_id),
-      enabled:data.enabled,updatedAt:data.updated_at}:null,
+      enabled:data.enabled,momentumEnabled:Boolean(data.momentum_enabled),updatedAt:data.updated_at}:null,
     deliveryState:"NOT_VERIFIED", // Never claim a Telegram message was delivered.
     watchesAreSpotOnly:true,tradeReady:false,automaticOrders:false});
 }
@@ -47,10 +47,11 @@ export async function POST(request:NextRequest){
   if(!raw||typeof raw!=="object"||Array.isArray(raw))
     return json({ok:false,code:"INVALID_INPUT"},422);
   const body=raw as Record<string,unknown>;
-  if(Object.keys(body).some(x=>!["chatId","enabled"].includes(x))||
+  if(Object.keys(body).some(x=>!["chatId","enabled","momentumEnabled"].includes(x))||
      typeof body.chatId!=="string"||
      !/^[1-9][0-9]{0,14}$/.test(body.chatId)||
-     typeof body.enabled!=="boolean")
+     typeof body.enabled!=="boolean"||
+     (body.momentumEnabled!==undefined&&typeof body.momentumEnabled!=="boolean"))
     return json({ok:false,code:"INVALID_CHAT_ID_OR_ENABLED"},422);
   // Column-limited RLS grants intentionally prohibit updating user_id.
   // Avoid upsert's potential UPDATE of user_id: insert or update explicitly.
@@ -58,7 +59,8 @@ export async function POST(request:NextRequest){
     .from("cloud_telegram_alert_prefs").select("user_id")
     .eq("user_id",context.userId).maybeSingle();
   if(readError)return json({ok:false,code:"PREFS_UNAVAILABLE"},503);
-  const values={telegram_chat_id:body.chatId,enabled:body.enabled};
+  const values={telegram_chat_id:body.chatId,enabled:body.enabled,
+    ...(body.momentumEnabled===undefined?{}:{momentum_enabled:body.momentumEnabled})};
   const operation=existing
     ?context.db.from("cloud_telegram_alert_prefs").update(values)
       .eq("user_id",context.userId)
@@ -68,7 +70,7 @@ export async function POST(request:NextRequest){
   const {data,error}=await operation.select(projection).single();
   if(error)return json({ok:false,code:"SAVE_FAILED"},503);
   return json({ok:true,subscription:{chatId:String(data.telegram_chat_id),
-      enabled:data.enabled,updatedAt:data.updated_at},
+      enabled:data.enabled,momentumEnabled:Boolean(data.momentum_enabled),updatedAt:data.updated_at},
     deliveryState:"NOT_VERIFIED",watchesAreSpotOnly:true,
     tradeReady:false,automaticOrders:false});
 }

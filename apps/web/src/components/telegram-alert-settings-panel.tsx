@@ -3,7 +3,7 @@
 import {useEffect,useState,type FormEvent} from "react";
 import {BellRing,RefreshCw,ShieldCheck} from "lucide-react";
 
-type Subscription={chatId:string;enabled:boolean;updatedAt:string};
+type Subscription={chatId:string;enabled:boolean;momentumEnabled?:boolean;updatedAt:string};
 type ResponseData={
   ok:boolean;subscription?:Subscription|null;deliveryState?:"NOT_VERIFIED";
   code?:string;tradeReady?:false;automaticOrders?:false;
@@ -12,6 +12,7 @@ type ResponseData={
 export function TelegramAlertSettingsPanel(){
   const [chatId,setChatId]=useState("");
   const [enabled,setEnabled]=useState(false);
+  const [momentumEnabled,setMomentumEnabled]=useState(false);
   const [busy,setBusy]=useState(false);
   const [loaded,setLoaded]=useState(false);
   const [saved,setSaved]=useState(false);
@@ -28,6 +29,7 @@ export function TelegramAlertSettingsPanel(){
           throw Error("Pengaturan belum tersedia.");
         setChatId(payload.subscription?.chatId??"");
         setEnabled(Boolean(payload.subscription?.enabled));
+        setMomentumEnabled(Boolean(payload.subscription?.momentumEnabled));
         setSaved(Boolean(payload.subscription));
       }catch{
         if(!controller.signal.aborted)setError("Tidak dapat membaca preferensi Telegram.");
@@ -49,7 +51,7 @@ export function TelegramAlertSettingsPanel(){
       const res=await fetch("/api/cloud/notifications/telegram",{
         method:"POST",cache:"no-store",credentials:"same-origin",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({chatId,enabled}),
+        body:JSON.stringify({chatId,enabled,momentumEnabled}),
       });
       const payload=await res.json() as ResponseData;
       if(!res.ok||!payload.ok||payload.deliveryState!=="NOT_VERIFIED")
@@ -85,6 +87,19 @@ export function TelegramAlertSettingsPanel(){
           onChange={e=>{setEnabled(e.target.checked);setSaved(false);}}
           disabled={busy||!loaded}/>
         Izinkan notifikasi level spot ke akun Telegram ini
+      </label>
+      <label className="flex items-start gap-2 rounded-lg border border-[#416252] bg-[#22362e] p-3 text-xs text-[#dceae0]">
+        <input type="checkbox" checked={momentumEnabled}
+          onChange={e=>{setMomentumEnabled(e.target.checked);setSaved(false);}}
+          disabled={busy||!loaded} aria-label="Aktifkan notifikasi momentum Gold"/>
+        <span>
+          <strong className="block">Tambahan: momentum Gold WATCH (penelitian)</strong>
+          <span className="mt-1 block leading-5">
+            Beri tahu saat perubahan spot ±0,20% selama 20 sampel satu-menitan
+            dikonfirmasi SMA 5/20 dan kualitas data. Maksimal 3 pesan per hari,
+            jeda minimal 75 menit. Bukan M15, bukan harga HFM, bukan instruksi BUY/SELL.
+          </span>
+        </span>
       </label>
       <button type="submit" className="work-button" disabled={busy||!loaded}>
         {busy?<RefreshCw size={14} className="animate-spin"/>:
