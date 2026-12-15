@@ -260,7 +260,7 @@ export async function fetchOfficialUsCalendar(
         // Inconsistent government calendar labels must fail closed.
         if(icsMonth&&htmlMonth&&icsMonth!==htmlMonth)
           return {...event,label:event.label.replace(
-            /\\s+for\\s+[A-Za-z]+\\s+20\\d{2}\\b/i,"")};
+            /\s+for\s+[A-Za-z]+\s+20\d{2}\b/i,"")};
         if(!icsMonth&&htmlMonth)return {...event,label:listed.label};
         return event;
       });
