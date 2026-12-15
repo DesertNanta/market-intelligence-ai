@@ -69,3 +69,26 @@
 - If Vercel project is not configured to load `apps/web/vercel.json`,
   the schedule may not activate; verify job in project settings and do not
   claim automation until confirmed.
+
+## Deployment activation — credentials deliberately NOT provisioned yet
+
+A server-side security check blocked automated cross-service secret
+provisioning in this session. No keys were written to Supabase Vault or
+Vercel, and no attempt was made to evade the control. The scheduled route
+returns HTTP 401 until these two **new private** 64-character hex keys
+are added by the account owner:
+
+1. Generate separate random 32-byte hexadecimal values on Windows
+   PowerShell using `[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()`
+   twice (do not send either value in chat).
+2. Add first value as **Production** `CRON_SECRET` to Vercel.
+3. Add second value as **Production** `IDX_CLOUD_PUBLISH_SECRET` to Vercel.
+4. Add the same second value to **Supabase Vault** using the exact secret
+   name `market_idx_cloud_publish_key` (not to GitHub).
+5. Redeploy production after the variables are saved; verify one actual
+   scheduled run and non-UNAVAILABLE database result. Never treat
+   `NOT_RUN` or an unauthorized cron as successful activation.
+
+Until credentials are installed the new dashboard safely displays
+`NOT_RUN`, existing manual discovery remains available on the explicit
+button, and previously working Gold/Telegram/news jobs continue.
