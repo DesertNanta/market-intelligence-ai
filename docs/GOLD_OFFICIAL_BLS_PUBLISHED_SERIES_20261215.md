@@ -49,3 +49,17 @@ Source documentation:
   release, Vercel free plan's daily deployment limit blocked production.
   If still blocked, preserve existing production and report feature as
   GitHub-ready, **not live**.
+
+## Telegram coverage for JOLTS / Employment Cost Index
+With the expanded official BLS calendar introduced in the preceding news
+analyzer release, owners may create a **manual opt-in** H-30 minute reminder
+for **JOLTS** and **ECI** too. Migration
+`20261215151000_macro_telegram_jolts_eci.sql` extends the existing kind
+constraint; it does not change any Gold crossing alert, bot secret,
+message delivery task, RLS policy, default opt-in or notification frequency.
+An event is eligible only with a BLS source-verified exact release timestamp.
+The reminder remains schedule-only; it does not claim live actual results
+or generate a buy/sell signal.
+
+As before, some official schedule websites may block cloud traffic.
+When the calendar is unavailable, the reminder API fails closed.
