@@ -55,8 +55,10 @@ export function evaluateGoldEntryPulse(
     return waiting("Quote/H1 kedaluwarsa, mode data tidak valid, atau kalender makro belum aman.",source);
   // An independent, up-to-date high-impact official calendar is required.
   // Outages of one official agency must NOT be treated as a quiet window.
-  const hub=record(news)&&news.ok===true&&record(news.data)?
-    news.data:null;
+  // Narrow the nested payload before reading fields. Vercel production
+  // TypeScript may otherwise infer `news.data` as unknown.
+  const payload=record(news)?news.data:null;
+  const hub=record(news)&&news.ok===true&&record(payload)?payload:null;
   const sources=hub&&record(hub.officialSourceHealth)?
     hub.officialSourceHealth:null;
   if(!hub||hub.officialCalendarStatus!=="AVAILABLE"||
