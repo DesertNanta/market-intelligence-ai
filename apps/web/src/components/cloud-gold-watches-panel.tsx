@@ -3,11 +3,17 @@ import {useCallback,useEffect,useState} from "react";
 type Watch={id:string;direction:"ABOVE"|"BELOW";target_price:string|number;
   status:"ACTIVE"|"TRIGGERED";created_at:string;
   triggered_at:string|null;triggered_price:string|number|null};
+type WatchDiagnostic={id:string;state:string;explanation:string};
+type SpotMonitor={source:string;sampledAt:string|null;
+  lastSamplePrice:string|number|null;checkedAt:string;sampleAvailable:boolean};
 const fmt=(n:number)=>n.toLocaleString("en-US",{
   minimumFractionDigits:2,maximumFractionDigits:2,
 });
 export function CloudGoldWatchesPanel(){
   const [watches,setWatches]=useState<Watch[]>([]);
+  const [diagnostics,setDiagnostics]=useState<WatchDiagnostic[]>([]);
+  const [spotMonitor,setSpotMonitor]=useState<SpotMonitor|null>(null);
+  const [monitorError,setMonitorError]=useState("");
   const [direction,setDirection]=useState<"ABOVE"|"BELOW">("ABOVE");
   const [price,setPrice]=useState("");
   const [busy,setBusy]=useState(false);
@@ -17,10 +23,18 @@ export function CloudGoldWatchesPanel(){
     try{
       const res=await fetch("/api/cloud/gold/watch",{cache:"no-store",
         credentials:"same-origin",headers:{Accept:"application/json"}});
-      const json=await res.json() as {ok:boolean;watches?:Watch[]};
-      if(!res.ok||!json.ok||!Array.isArray(json.watches))return;
+      const json=await res.json() as {ok:boolean;watches?:Watch[];
+        diagnostics?:WatchDiagnostic[];spotMonitor?:SpotMonitor};
+      if(!res.ok||!json.ok||!Array.isArray(json.watches))
+        throw Error("Tidak dapat membaca pantauan cloud.");
       setWatches(json.watches);
-    }catch{/* Keep existing rows, no false "updated" state. */}
+      setDiagnostics(Array.isArray(json.diagnostics)?json.diagnostics:[]);
+      setSpotMonitor(json.spotMonitor??null);
+      setMonitorError("");
+    }catch{
+      // Keep last rows, but make loss of contact visible instead of implying live monitoring.
+      setMonitorError("Tidak dapat memperbarui status pantauan dari server.");
+    }
   },[]);
   useEffect(()=>{
     const t=window.setTimeout(()=>{void load();},0);
@@ -72,6 +86,20 @@ export function CloudGoldWatchesPanel(){
       Bukan candle HFM, bukan push notification, dan dapat melewatkan sentuhan
       harga yang hanya berlangsung di antara dua sampel.
     </p>
+    <div className="mt-3 rounded-lg border border-white/10 bg-white/[.025] p-3 text-xs leading-5 text-[#cad6ca]">
+      <p className="font-semibold">Sampel terakhir yang dipantau server</p>
+      <p className="mt-1">{spotMonitor?.sampleAvailable&&
+        spotMonitor.lastSamplePrice!==null&&spotMonitor.sampledAt?
+        "$"+fmt(Number(spotMonitor.lastSamplePrice))+" · "+
+        new Date(spotMonitor.sampledAt).toLocaleString("id-ID",{timeZone:"Asia/Makassar",
+          day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" WITA":
+        "Belum tersedia; notifikasi tidak bisa dianggap real-time."}</p>
+      <p className="mt-1 text-[11px] text-[#aebdb3]">
+        Harga independen Gold API (bukan HFM). Sampel sekitar 5 menit,
+        dapat terlambat dan melewatkan sentuhan harga singkat.
+      </p>
+    </div>
+    {monitorError&&<p role="alert" className="mt-2 text-xs text-amber-200">{monitorError}</p>}
     <div className="mt-4 flex flex-wrap items-end gap-2">
       <label className="min-w-[105px] flex-1 text-xs text-[#b9c5bd]">
         Pantau saat harga
@@ -107,6 +135,9 @@ export function CloudGoldWatchesPanel(){
                 (w.triggered_price===null?"—":fmt(Number(w.triggered_price)))
               :"AKTIF · menunggu persilangan sampel"}
           </p>
+          {diagnostics.find(d=>d.id===w.id)&&<p className="mt-1 max-w-[440px] text-xs leading-5 text-[#e5d2a3]">
+            {diagnostics.find(d=>d.id===w.id)?.explanation}
+          </p>}
         </div>
         {w.status==="ACTIVE"?<button disabled={busy} type="button"
           onClick={()=>void cancel(w.id)}
