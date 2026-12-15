@@ -43,8 +43,9 @@ export function CloudIdxDailyPanel(){
           Scanner BEI harian · Cloud EODHD
         </h3>
         <p className="mt-1 text-xs leading-5 text-[#b8cabc]">
-          Dijadwalkan setiap 21.00 WITA, setelah penutupan BEI. Maksimal
-          enam saham diteliti per hari kerja; hasil bukan harga real-time.
+          Jadwal pemindaian dirancang pukul 21.00 WITA setelah penutupan BEI,
+          dan memerlukan aktivasi kredensial server. Maksimal enam saham per
+          hari kerja; hasil bukan harga real-time.
         </p>
       </div>
       <button type="button" className="work-button-secondary text-xs"
