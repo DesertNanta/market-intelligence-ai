@@ -76,6 +76,21 @@ export async function POST(request:NextRequest){
      event.country!=="US"||event.actual!==null||event.estimate!==null)
     return json({ok:false,code:"UNVERIFIED_TIMED_EVENT",
       message:"Acara tidak ada di jadwal resmi bertanggal dan berjam yang terverifikasi."},422);
+  const {data:old,error:oldError}=await ctx.db.from("cloud_us_macro_reminders")
+    .select("id,status").eq("user_id",ctx.userId).eq("event_id",event.id)
+    .maybeSingle();
+  if(oldError)return json({ok:false,code:"REMINDERS_UNAVAILABLE"},503);
+  if(old&&old.status!=="CANCELLED")
+    return json({ok:false,code:"ALREADY_SCHEDULED"},409);
+  if(old){
+    const {data:reactivated,error:rearmError}=await ctx.db
+      .from("cloud_us_macro_reminders").update({status:"ARMED"})
+      .eq("id",old.id).eq("user_id",ctx.userId).eq("status","CANCELLED")
+      .select(columns).single();
+    if(rearmError)return json({ok:false,code:"REARM_FAILED"},503);
+    return json({ok:true,reminder:reactivated,sourceVerifiedAt:now.toISOString(),
+      tradeReady:false,automaticOrders:false},200);
+  }
   const {data,error}=await ctx.db.from("cloud_us_macro_reminders")
     .insert({user_id:ctx.userId,event_id:event.id,kind:event.kind,
       source,event_at:event.atUTC,status:"ARMED"}).select(columns).single();
