@@ -43,6 +43,21 @@ function cases(kind:UsMacroKind):[string,string]{
         "Pertumbuhan/konsumsi lebih lemah dari konsensus dapat mendukung Gold jika yield dan USD turun.",
         "Pertumbuhan/konsumsi lebih kuat dari konsensus dapat menekan Gold jika yield dan USD naik.",
       ];
+    case "UNEMPLOYMENT":case "JOBLESS_CLAIMS":
+      return [
+        "Pengangguran/klaim melebihi perkiraan bisa mendukung Gold jika USD/yield turun.",
+        "Pengangguran/klaim di bawah perkiraan bisa menekan Gold jika USD/yield naik.",
+      ];
+    case "JOLTS":case "ADP":
+      return [
+        "Lowongan/payroll swasta lebih lemah dapat mendukung Gold jika USD/yield turun.",
+        "Lowongan/payroll swasta lebih kuat dapat menekan Gold jika USD/yield naik.",
+      ];
+    default:
+      return [
+        "Kenaikan Gold memerlukan konfirmasi berbagai komponen rilis, USD dan yield.",
+        "Penurunan Gold memerlukan konfirmasi berbagai komponen rilis, USD dan yield.",
+      ];
   }
 }
 function nyDay(ms:number):string{
