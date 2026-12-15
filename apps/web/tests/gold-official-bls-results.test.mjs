@@ -14,6 +14,7 @@ const monthly=(seriesID,nov,oct)=>({seriesID,data:[
 const sample={status:"REQUEST_SUCCEEDED",message:[],Results:{series:[
   monthly(BLS_SERIES.HEADLINE_CPI,320.2,319.3),
   monthly(BLS_SERIES.CORE_CPI,328.5,327.5),
+  monthly(BLS_SERIES.HEADLINE_PPI,221.4,220.9),
   monthly(BLS_SERIES.NONFARM_PAYROLL,160200,160010),
   monthly(BLS_SERIES.UNEMPLOYMENT,4.3,4.2),
 ]}};
@@ -34,10 +35,12 @@ test("BLS values are calculated from matched monthly series, not fake forecast",
   const r=interpretBlsMonthlyPublishedData(data,"2026-11",now);
   assert.equal(r.version,"BLS_PUBLISHED_SERIES_V1");
   assert.equal(r.status,"AVAILABLE");
-  assert.equal(r.items.length,4);
+  assert.equal(r.items.length,5);
   assert.equal(r.items.find(x=>x.metric==="CORE_CPI_MOM")?.value,
     Number(((328.5/327.5-1)*100).toFixed(3)));
   assert.equal(r.items.find(x=>x.metric==="NONFARM_PAYROLL_CHANGE_K")?.value,190);
+  assert.equal(r.items.find(x=>x.metric==="HEADLINE_PPI_MOM")?.value,
+    Number(((221.4/220.9-1)*100).toFixed(3)));
   assert.equal(r.items.find(x=>x.metric==="UNEMPLOYMENT_RATE")?.value,4.3);
   assert.match(r.disclaimer,/bukan salinan angka pertama/i);
   assert.match(r.disclaimer,/konsensus/i);
@@ -83,7 +86,7 @@ test("BLS free API calls are POST, bounded, and fail closed on access errors",as
   assert.equal(calls[0].url,"https://api.bls.gov/publicAPI/v1/timeseries/data/");
   assert.equal(calls[0].init.method,"POST");
   assert.equal(calls[0].init.redirect,"error");
-  assert.equal(JSON.parse(calls[0].init.body).seriesid.length,4);
+  assert.equal(JSON.parse(calls[0].init.body).seriesid.length,5);
   assert.equal(calls[0].init.body.includes("api_token"),false);
   await assert.rejects(()=>getOfficialBlsPublishedData("2026-11",now,
     async()=>new Response("Forbidden",{status:403})));
