@@ -2,7 +2,7 @@
 
 ## Added after all-high-impact analyzer PR #52
 Use the free **BLS Public Data API v1** (no registration, no new provider
-subscription) to inspect published **headline and Core CPI m/m, NFP monthly
+subscription) to inspect published **headline/Core CPI m/m, PPI final-demand m/m, NFP monthly
 employment change, and unemployment rate** after a matching official release.
 
 Source documentation:
@@ -28,7 +28,7 @@ Source documentation:
 
 ## Matching safeguards
 1. User must be authenticated.
-2. Exact official BLS calendar event ID and agency, CPI or NFP only.
+2. Exact official BLS calendar event ID and agency, CPI, PPI or NFP only.
 3. 45 minutes to 23 hours after officially scheduled release.
 4. Label must **explicitly state the reference month**, e.g. "for November
    2026". The application must not infer it from release date (especially
