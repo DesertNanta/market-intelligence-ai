@@ -19,8 +19,8 @@ const previous={price_usd_oz:"3675",observed_at:"2026-12-15T02:19:32.000Z"};
 const latest={price_usd_oz:"3677",observed_at:"2026-12-15T02:24:32.000Z"};
 
 test("watch created after last cloud sample must wait for a new observation",()=>{
-  const prev={price_usd_oz:"3677",observed_at:"2026-12-15T02:09:32.000Z"};
-  const old={price_usd_oz:"3677",observed_at:"2026-12-15T02:14:32.000Z"};
+  const prev={price_usd_oz:"3677",observed_at:"2026-12-15T02:17:32.000Z"};
+  const old={price_usd_oz:"3677",observed_at:"2026-12-15T02:18:32.000Z"};
   const d=assessGoldWatch(watch,old,prev,new Date("2026-12-15T02:20:00.000Z"));
   assert.equal(d.state,"WAIT_NEW_SAMPLE");
 });
