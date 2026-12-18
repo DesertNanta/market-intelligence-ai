@@ -91,12 +91,15 @@ class FakeMt5:
 class HfmBridgeTests(unittest.TestCase):
     def test_allowed_web_origins_are_exact_and_reject_unrelated_hosts(self):
         self.assertTrue(is_allowed_origin(
+            "https://market-intelligence-ai-black.vercel.app"))
+        self.assertTrue(is_allowed_origin(
             "https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app"))
         self.assertTrue(is_allowed_origin(
             "https://market-intelligence-66foi9yxt-ashnelmuhammad-5508.vercel.app"))
         self.assertTrue(is_allowed_origin("http://localhost:3000"))
         self.assertFalse(is_allowed_origin(None))
         self.assertFalse(is_allowed_origin("https://evil.example"))
+        self.assertFalse(is_allowed_origin("https://market-intelligence-ai-black.vercel.app.attacker.example"))
         self.assertFalse(is_allowed_origin(
             "https://market-intelligence-evil-ashnelmuhammad-5508.vercel.app.attacker.io"))
         self.assertFalse(is_allowed_origin(

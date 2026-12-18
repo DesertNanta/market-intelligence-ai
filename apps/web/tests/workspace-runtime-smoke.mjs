@@ -46,6 +46,14 @@ async function smoke() {
   assert.match(html, /Decisions start/);
   assert.match(html, /real data/);
 
+  const health = await request("/api/health");
+  assert.equal(health.status, 200, "Process health must respond without a session");
+  const check = await health.json();
+  assert.equal(check.ok, true);
+  assert.equal(check.status, "PROCESS_RESPONDING");
+  assert.equal(check.marketFeedsChecked, false);
+  assert.equal(check.automaticOrders, false);
+
   const login = await request("/login");
   assert.equal(login.status, 200, "Login page must load without a session");
   assert.match(await login.text(), /Masuk ke workspace/);
@@ -54,6 +62,9 @@ async function smoke() {
     "/workspace",
     "/workspace/stock",
     "/workspace/gold",
+    "/workspace/gold/news",
+    "/workspace/desk",
+    "/workspace/mobile",
     "/workspace/watchlist",
     "/workspace/scanner",
     "/workspace/history",
@@ -71,7 +82,7 @@ async function smoke() {
   assert.equal(marketJson.ok, false);
   assert.equal(marketJson.code, "AUTH_REQUIRED");
 
-  console.log("PASS: homepage, login, 7 workspace routes, and market API require authentication.");
+  console.log("PASS: homepage, health, login, 10 private workspace routes, and market API authorization.");
 }
 
 let success = false;
