@@ -3,6 +3,7 @@ import {ArrowRight,BarChart3,BookOpenText,Eye,FileClock,TrendingUp} from "lucide
 import {PageHeading} from "@/components/workspace-shell";
 import {loadWorkspaceData} from "./actions";
 import {MarketQuickActions} from "@/components/market-quick-actions";
+import {CloudGoldSpotStrip} from "@/components/cloud-gold-spot-strip";
 import {MarketEntryPulsePanel} from "@/components/market-entry-pulse-panel";
 
 export const dynamic="force-dynamic";
@@ -19,6 +20,7 @@ export default async function WorkspaceHome(){
       description="Analisis saham langsung, pantau Gold dan news, dan lihat alasan ketika feed tidak siap. Semua entry memerlukan konfirmasi broker; tidak ada order otomatis."/>
     {loadError&&<p role="alert" className="rounded-xl border border-amber-300/20 p-3 text-sm text-amber-100">{loadError}</p>}
     <MarketQuickActions/>
+    <CloudGoldSpotStrip/>
     <MarketEntryPulsePanel/>
     <div className="grid gap-3 sm:grid-cols-2">
       <Link href="/workspace/gold" className="rounded-xl border border-white/10 p-4 hover:border-cyan-300/30">
