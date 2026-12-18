@@ -25,6 +25,7 @@ BAR_REQUEST_COUNT = 270
 MAX_BARS = 240
 TICK_MAX_AGE_SECONDS = 15
 ALLOWED_ORIGINS = {
+    "https://market-intelligence-ai-black.vercel.app",
     "https://market-intelligence-ai-ashnelmuhammad-5508.vercel.app",
     "http://localhost:3000",
     "http://127.0.0.1:3000",

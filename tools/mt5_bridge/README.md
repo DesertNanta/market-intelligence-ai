@@ -1,5 +1,7 @@
 # HFM MT5 XAUUSDc — Bridge lokal READ ONLY
 
+**Peluncuran 19 Desember 2026:** Untuk koneksi satu klik setelah MT5 HFM login, gunakan `HUBUNGKAN_MT5_LOKAL.bat` dari root repository terbaru. File ini mendeteksi bridge yang sudah berjalan agar tidak membuat proses kedua, menyalakan bridge bila perlu, lalu membuka dashboard Gold pada domain produksi utama. Jendela bridge harus tetap hidup dan situs diakses dari PC yang sama. Domain produksi utama `market-intelligence-ai-black.vercel.app` serta domain alternatif kini masuk daftar CORS khusus (tidak wildcard).
+
 **Tahap integrasi:** QC pengembangan, bukan Production dan belum menghasilkan sinyal entry dari data broker.  
 **Biaya eksternal:** Rp0/bulan (menggunakan terminal MT5 dan komputer Windows milik sendiri).
 

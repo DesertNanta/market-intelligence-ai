@@ -22,8 +22,8 @@ export default function GoldAnalysisPage() {
         <span className="mt-1 block text-xs text-slate-300">Referensi XAU/USD + rencana H1 EODHD tanpa laptop · tidak mengganti HFM</span>
       </Link>
       <Link href="/workspace/gold/news" className="rounded-xl border border-amber-300/25 bg-amber-300/5 p-4 text-sm text-amber-100">
-        <strong className="block">News Intelligence · PPI / CPI</strong>
-        <span className="mt-1 block text-xs text-slate-300">Analisis actual vs forecast, dengan WAIT jika data belum valid</span>
+        <strong className="block">High-Impact News · Semua Rilis</strong>
+        <span className="mt-1 block text-xs text-slate-300">Analisis terpadu CPI, PPI, NFP, FOMC dan sumber lain yang tersedia. WAIT jika data tidak valid</span>
       </Link>
     </div>
     <HfmMt5ReadOnlyPanel/>
