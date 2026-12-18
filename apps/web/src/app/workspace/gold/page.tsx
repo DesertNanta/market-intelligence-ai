@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {PageHeading} from "@/components/workspace-shell";
 import {GoldIntradayRetestPanel} from "@/components/gold-intraday-retest-panel";
+import {CloudGoldSpotStrip} from "@/components/cloud-gold-spot-strip";
 import {HfmMt5ReadOnlyPanel} from "@/components/hfm-mt5-readonly-panel";
 import {HfmV2ForwardResearchPanel} from "@/components/hfm-v2-forward-research-panel";
 
@@ -26,6 +27,7 @@ export default function GoldAnalysisPage(){
         </span>
       </Link>
     </div>
+    <CloudGoldSpotStrip/>
     <GoldIntradayRetestPanel/>
     <details className="work-card p-4 md:p-5">
       <summary className="cursor-pointer text-sm font-semibold text-slate-200">

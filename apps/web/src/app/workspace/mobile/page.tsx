@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type {Metadata} from "next";
 import {MarketQuickActions} from "@/components/market-quick-actions";
+import {CloudGoldSpotStrip} from "@/components/cloud-gold-spot-strip";
 import {MarketEntryPulsePanel} from "@/components/market-entry-pulse-panel";
 import {MobileCloudUtilitiesPanels} from "@/components/mobile-cloud-utilities-panels";
 import {MobileCloudResearchPanels} from "@/components/mobile-cloud-research-panels";
@@ -28,6 +29,7 @@ export default function MobileGoldPage(){
       </Link>
     </div>
     <MarketQuickActions/>
+    <CloudGoldSpotStrip/>
     <MarketEntryPulsePanel/>
     <MobileCloudResearchPanels/>
     <MobileCloudUtilitiesPanels/>
