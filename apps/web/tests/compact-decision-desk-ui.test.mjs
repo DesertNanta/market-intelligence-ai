@@ -7,11 +7,11 @@ test("Decision Desk opens with quick stock analysis and market pulse, with expen
   const desk=src("../src/app/workspace/desk/page.tsx");
   const quick=desk.indexOf("<MarketQuickActions/>");
   const pulse=desk.indexOf("<MarketEntryPulsePanel/>");
-  const scan=desk.indexOf("<AutomaticBuyDiscovery/>");
+  const scan=desk.indexOf("<IdxScreenerLauncher/>");
   const hfm=desk.indexOf("<HfmMt5ReadOnlyPanel/>");
   assert.ok(quick>=0&&pulse>quick&&scan>pulse&&hfm>scan);
   assert.match(desk,/title="Decision Desk"/);
-  assert.match(desk,/Screening BEI lebih mendalam/);
+  assert.match(desk,/IdxScreenerLauncher/);
   assert.match(desk,/HFM MT5 lokal/);
   assert.doesNotMatch(desk,/<details[^>]+\sopen(?:[=\s>])/);
 });
@@ -46,7 +46,9 @@ test("asset-specific pages put minimal UI first; optional query opens ticker sea
   assert.ok(gold.indexOf("<CloudGoldSpotStrip/>")<gold.indexOf("<GoldIntradayRetestPanel/>"));
   assert.ok(gold.indexOf("<GoldIntradayRetestPanel/>")<gold.indexOf("<HfmMt5ReadOnlyPanel/>"));
   assert.match(gold,/Penelitian dan jurnal Gold lanjutan/);
-  assert.ok(stock.indexOf("<AutomaticStockLookup initialQuery={initialQuery} />")<stock.indexOf("<AutomaticBuyDiscovery />"));
-  assert.match(stock,/Screener otomatis saham unggulan BEI/);
-  assert.match(stock,/<AutomaticBuyDiscovery \/>/);
+  assert.ok(stock.indexOf("<AutomaticStockLookup initialQuery={initialQuery} />")<stock.indexOf("<IdxScreenerLauncher />"));
+  assert.match(stock,/<IdxScreenerLauncher \/>/);
+  const lazy=src("../src/components/idx-screener-launcher.tsx");
+  assert.match(lazy,/active&&<div/);
+  assert.match(lazy,/<AutomaticBuyDiscovery\/>/);
 });
