@@ -10,7 +10,7 @@
 import {createHmac,timingSafeEqual} from "node:crypto";
 import type {AutomaticIdxDiscoveryResponse} from "../app/api/market/discover/route.ts";
 
-export const DISCOVERY_CACHE_KIND="IDX_SIGNED_DISCOVERY_CACHE_V1";
+export const DISCOVERY_CACHE_KIND="IDX_SIGNED_DISCOVERY_CACHE_V2_SUPPORT_ONLY";
 export const DISCOVERY_CACHE_TTL_MS=30*60_000;
 type SignedEnvelope={
   kind:typeof DISCOVERY_CACHE_KIND;
@@ -34,7 +34,7 @@ export function canonicalIdxCacheJson(value:unknown,depth=0):string {
   throw Error("Non-JSON cache value");
 }
 function mac(uid:string,secret:string,content:string){
-  return createHmac("sha256",secret).update("IDX_DISCOVERY_CACHE_V1\0"+
+  return createHmac("sha256",secret).update("IDX_DISCOVERY_CACHE_V2_SUPPORT_ONLY\0"+
     uid+"\0"+content).digest("hex");
 }
 function validReport(raw:unknown,now:number,ttlMs:number):raw is AutomaticIdxDiscoveryResponse{
@@ -97,8 +97,8 @@ function validReport(raw:unknown,now:number,ttlMs:number):raw is AutomaticIdxDis
       candidate.summary.recentQuality!=="NO_FLAGS"||
       candidate.summary.staleByCalendarDays!==false||
       !money(candidate.summary.entry)||
-      candidate.summary.entry<candidate.summary.close||
-      candidate.summary.entry>candidate.summary.close*1.07||
+      candidate.summary.entry>=candidate.summary.close||
+      candidate.summary.entry<candidate.summary.close*0.92||
       !money(candidate.summary.stopLoss)||
       candidate.summary.stopLoss>=candidate.summary.entry||
       !money(candidate.summary.takeProfit1)||

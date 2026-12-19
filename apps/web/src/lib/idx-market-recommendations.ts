@@ -35,14 +35,14 @@ export function rankIdxCandidate(
   const averageVolume=vols.length===20 && vols.every((v):v is number=>v!==null&&v>=0)
     ?vols.reduce((sum,v)=>sum+(v??0),0)/20:null;
   const turnover=averageVolume!==null?summary.close*averageVolume:null;
-  const entryDistance=summary.entry!==null && summary.close>0
-    ?(summary.entry-summary.close)/summary.close*100:null;
+  const entryDistance=summary.decision==="BUY"&&summary.entry!==null && summary.close>0
+    ?(summary.close-summary.entry)/summary.close*100:null;
   const stopDistance=summary.entry!==null&&summary.stopLoss!==null&&summary.entry>0
     ?(summary.entry-summary.stopLoss)/summary.entry*100:null;
   const reasons:string[]=[];
   if(summary.decision!=="BUY"||summary.entry===null
     ||summary.stopLoss===null||summary.takeProfit1===null){
-    reasons.push("Tidak ada setup BUY EOD bersyarat yang lolos indikator dan veto data.");
+    reasons.push("Belum ada setup BUY di zona support terkonfirmasi yang lolos indikator dan veto data.");
   }
   if(summary.recentQuality!=="NO_FLAGS"||summary.staleByCalendarDays)
     reasons.push("Kualitas atau usia candle terakhir belum memenuhi syarat.");
@@ -59,8 +59,9 @@ export function rankIdxCandidate(
   // overextended BUY setup. Only evaluate distances for an actual BUY plan.
   if(summary.decision==="BUY"&&summary.entry!==null&&summary.stopLoss!==null
     &&summary.takeProfit1!==null){
-    if(entryDistance===null||entryDistance<0||entryDistance>7)
-      reasons.push("Entry breakout BUY lebih dari 7% dari penutupan EOD, atau tidak valid.");
+    if(entryDistance===null||entryDistance<0||entryDistance>8||
+      summary.entry>=summary.close)
+      reasons.push("Entry harus di BAWAH penutupan EOD, maksimal 8% dari harga kini, pada support terkonfirmasi.");
     if(stopDistance===null||stopDistance<=0||stopDistance>8)
       reasons.push("Stop BUY lebih dari 8% dari entry, atau tidak valid.");
   }
@@ -83,7 +84,7 @@ export function rankIdxCandidate(
   )):0;
   const selectionNotes=[
     "Skor adalah prioritas heuristik, bukan win rate atau probabilitas naik.",
-    "Setup BUY belum tentu terpicu; harga broker, antrean, ARA/ARB, berita emiten dan risiko eksekusi belum diverifikasi.",
+    "BUY support menunggu pullback dan konfirmasi pantulan; broker, antrean, ARA/ARB, berita emiten dan risiko eksekusi belum diverifikasi.",
     "Harga minimum lebih dari Rp50; harga tinggi bukan veto otomatis, namun likuiditas dan risiko tetap wajib lolos.",
   ];
   if(!candidate.sector)selectionNotes.push(

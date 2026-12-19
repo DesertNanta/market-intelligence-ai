@@ -116,16 +116,14 @@ export function buildIdxDecisionBrief(
     base.conditionReason="EMA dan RSI campuran, belum lengkap, atau momentum sudah ekstrem.";
   }
 
-  const main=validBuy(plan.mainSetup,report.close)&&plan.decision==="BUY"
-    ?plan.mainSetup:null;
-  const watch=validBuy(plan.buyWatch,report.close)?plan.buyWatch:null;
+  // The user's stock-entry policy is SUPPORT ONLY: a breakout above close
+  // must NEVER become the primary recommendation, nor a secondary trigger.
+  // An unconfirmed support is WAIT, not a fabricated lower entry.
   const strongSupport=Boolean(
     pullback&&pullback.status==="WATCH_PULLBACK"&&
-    pullback.symbol===report.symbol&&
-    pullback.asOf===report.lastTradingDate&&
-    pullback.referenceClose===report.close&&
-    pullback.isRealtime===false&&pullback.orderReady===false&&
-    pullback.touches>=2&&
+    pullback.symbol===report.symbol&&pullback.asOf===report.lastTradingDate&&
+    pullback.referenceClose===report.close&&pullback.isRealtime===false&&
+    pullback.orderReady===false&&pullback.touches>=2&&
     finite(pullback.zoneLow)&&finite(pullback.zoneHigh)&&
     finite(pullback.support)&&finite(pullback.entry)&&
     finite(pullback.stopLoss)&&finite(pullback.takeProfit1)&&
@@ -140,55 +138,39 @@ export function buildIdxDecisionBrief(
     pullback.takeProfit1<pullback.takeProfit2&&
     pullback.rewardRisk1!==null&&pullback.rewardRisk1>=1.48&&
     pullback.distanceFromClosePct!==null&&
-    pullback.distanceFromClosePct>=0&&
-    pullback.distanceFromClosePct<=8&&
-    report.trend==="UP"&&plan.decision==="BUY"&&
-    plan.vetoes.length===0
+    pullback.distanceFromClosePct>=0&&pullback.distanceFromClosePct<=8&&
+    report.trend==="UP"&&plan.vetoes.length===0
   );
   if(strongSupport&&pullback){
     base.action="WATCH_PULLBACK";
-    base.actionLabel="PANTAU BUY DI SUPPORT · BUKAN BELI SEKARANG";
-    base.actionReason="Ada zona support historis dengan ≥2 pantulan terkonfirmasi, tren EMA bullish, dan potensi TP1 ke swing resistance. Tetap harus menunggu reaksi harga pada sesi baru.";
+    base.actionLabel="PANTAU BELI DI SUPPORT · BELUM TERKONFIRMASI";
+    base.actionReason="Zona support EOD memiliki minimal dua pantulan swing terkonfirmasi, tren bullish, dan target resistance dengan R/R memadai.";
     base.pullbackPlan=pullback;
-    base.breakoutAlternative=main??watch;
     base.waitAt=pullback.entry;
-    base.waitInstruction="Utamakan pantau zona support "+currency(pullback.zoneLow!)+
-      "–"+currency(pullback.zoneHigh!)+
-      ". Entry indikatif "+currency(pullback.entry!)+
-      " hanya setelah harga kembali ke zona dan memantul dengan konfirmasi broker/volume. Jangan pasang order otomatis di support.";
+    base.waitInstruction="Pantau zona support "+currency(pullback.zoneLow!)+
+      "–"+currency(pullback.zoneHigh!)+". Entry indikatif "+
+      currency(pullback.entry!)+" hanya jika harga kembali ke zona dan memantul"+
+      " dengan konfirmasi sesi terbaru, volume dan broker. Jangan beli langsung di harga EOD.";
     return base;
   }
+  // Keep diagnostic reasons visible, but do not expose any breakout levels.
   base.pullbackPlan=pullback&&pullback.status!=="BLOCKED"?pullback:null;
-  if(main){
-    base.action="WATCH_BUY";
-    base.actionLabel="PANTAU BUY · BELUM TERPICU";
-    base.actionReason="Setup teknikal BUY bersyarat tersedia, tetapi belum ada validasi harga broker, fundamental dan sesi perdagangan.";
-    base.waitAt=main.entry;
-    base.waitInstruction="Tunggu penembusan ke atas "+currency(main.entry)+
-      " pada sesi berikutnya, lalu verifikasi harga ask, volume, berita dan risiko. Bukan beli sekarang.";
-    base.mainLevels=main;
-  }else if(plan.decision==="SELL"&&plan.stockExitAlert&&
+  if(plan.decision==="SELL"&&plan.stockExitAlert&&
     finite(plan.stockExitAlert.belowPrice)&&
     plan.stockExitAlert.belowPrice<report.close){
     base.action="REVIEW_EXIT";
-    base.actionLabel="WASPADA · TINJAU EXIT";
-    base.actionReason="Tekanan teknikal turun. SELL hanya untuk pemegang saham yang sudah memiliki posisi, bukan membuka short BEI.";
+    base.actionLabel="WASPADA · EVALUASI POSISI";
+    base.actionReason="Tren teknikal melemah. SELL hanya untuk saham yang sudah dimiliki, bukan membuka short BEI.";
     base.exitBelow=plan.stockExitAlert.belowPrice;
-    base.waitInstruction="Pemegang saham: tinjau risiko jika harga turun di bawah "+
-      currency(base.exitBelow)+". Tidak ada rencana entry BUY aktif.";
-    if(watch){
-      base.waitAt=watch.entry;
-      base.watchOnlyLevels=watch;
-    }
+    base.waitInstruction="Jika sudah memiliki saham, tinjau risiko saat harga turun di bawah "+
+      currency(base.exitBelow)+". Tidak ada setup BUY support yang valid.";
   }else{
-    base.actionReason=plan.nextAction;
-    if(watch){
-      base.waitAt=watch.entry;
-      base.watchOnlyLevels=watch;
-      base.waitInstruction="Tunggu konfirmasi bullish dan penembusan "+
-        currency(watch.entry)+
-        ". Zona di bawah hanya skenario pemantauan, bukan instruksi entry atau SL/TP aktif.";
-    }
+    base.action="WAIT";
+    base.actionLabel="WAIT · BELUM ADA SUPPORT KUAT";
+    base.actionReason="Tidak ada zona pullback yang lolos syarat saat ini; menunggu breakout di atas harga sengaja tidak menjadi rekomendasi.";
+    base.waitInstruction=pullback?.reasons[0]??
+      pullback?.vetoes[0]??
+      "Belum ada zona support terkonfirmasi. Tunggu pembentukan swing low/pantulan berikutnya dan analisis ulang setelah EOD baru.";
   }
   return base;
 }
