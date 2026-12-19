@@ -45,7 +45,7 @@ test("asset-specific pages put minimal UI first; optional query opens ticker sea
   const stock=src("../src/app/workspace/stock/page.tsx");
   assert.ok(gold.indexOf("<CloudGoldSpotStrip/>")<gold.indexOf("<GoldIntradayRetestPanel/>"));
   assert.ok(gold.indexOf("<GoldIntradayRetestPanel/>")<gold.indexOf("<HfmMt5ReadOnlyPanel/>"));
-  assert.match(gold,/Jurnal riset, paper, dan audit Gold \(opsional\)/);
+  assert.match(gold,/Penelitian dan jurnal Gold lanjutan/);
   assert.ok(stock.indexOf("<AutomaticStockLookup initialQuery={initialQuery} />")<stock.indexOf("<AutomaticBuyDiscovery />"));
   assert.match(stock,/Screener otomatis saham unggulan BEI/);
   assert.match(stock,/<AutomaticBuyDiscovery \/>/);
