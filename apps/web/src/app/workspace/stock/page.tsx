@@ -1,6 +1,6 @@
 import { PageHeading } from "@/components/workspace-shell";
 import { AutomaticStockLookup } from "@/components/automatic-stock-lookup";
-import { AutomaticBuyDiscovery } from "@/components/automatic-buy-discovery";
+import { IdxScreenerLauncher } from "@/components/idx-screener-launcher";
 import { MarketCsvWorkbench } from "@/components/market-csv-workbench";
 
 export const metadata = { title: "Analisis Saham Otomatis BEI | Market Intelligence AI" };
@@ -20,12 +20,7 @@ export default async function StockAnalysisPage({
         description="Emiten yang lolos filter beserta Entry, Take Profit, dan Stop Loss. Data EOD; transaksi tetap manual."
       />
       <AutomaticStockLookup initialQuery={initialQuery} />
-      <details className="work-card p-4 md:p-5">
-        <summary className="cursor-pointer text-sm font-semibold text-slate-300">
-          Screener otomatis saham unggulan BEI (opsional, memakai kuota API)
-        </summary>
-        <div className="mt-4"><AutomaticBuyDiscovery /></div>
-      </details>
+      <IdxScreenerLauncher />
       <details className="work-card group p-6">
         <summary className="cursor-pointer font-semibold text-slate-200">
           Alternatif: analisis dari file CSV sendiri (opsional)

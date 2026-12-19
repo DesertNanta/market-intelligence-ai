@@ -49,7 +49,7 @@ export function parseIdxQuery(input: string): { kind: "TICKER" | "NAME"; term: s
     .replace(/^(saham|emiten)\s+/i, "")
     .replace(/\s+(hari ini|sekarang)$/i, "")
     .trim();
-  if (/^[A-Za-z0-9]{4}$/.test(normalized)) {
+  if (/^[A-Z0-9]{2,7}$/.test(normalized) || /^[A-Za-z0-9]{4}$/.test(normalized)) {
     return { kind: "TICKER", term: normalized.toUpperCase() };
   }
   if (/^[A-Za-z0-9]{2,7}\.JK$/i.test(normalized)) {
