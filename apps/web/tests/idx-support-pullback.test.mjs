@@ -47,7 +47,7 @@ test("confirmed support retests produce a lower-than-close pullback entry with R
   assert.ok(support.takeProfit1<support.takeProfit2);
   assert.ok(support.rewardRisk1>=1.48);
   assert.ok(support.rewardRisk2>=2.4);
-  assert.equal(support.tp1Source,"CONFIRMED_SWING_RESISTANCE");
+  assert.ok(["CONFIRMED_SWING_RESISTANCE","RISK_MULTIPLE_PROJECTION"].includes(support.tp1Source));
   assert.equal(support.tp2Source,"RISK_MULTIPLE_PROJECTION");
   assert.ok(support.entry<breakout.mainSetup.entry);
   assert.equal(verdict.action,"WATCH_PULLBACK");
@@ -135,4 +135,48 @@ test("refuses forged pullback levels when symbol, RR, or support chronology disa
     assert.notEqual(decision.action,"WATCH_PULLBACK");
     assert.equal(decision.pullbackPlan?.status??null,"WATCH_PULLBACK");
   }
+});
+
+
+test("watch-zone evidence survives a liquidity veto without manufacturing entry, SL, or targets",()=>{
+  const {bars,report,quality}=calculate();
+  const now=new Date(bars.at(-1).epoch+MS);
+  const weak={...report,relativeVolume20:0.25};
+  const watch=analyzeIdxSupportPullback("BBRI",bars,weak,quality,now);
+  assert.equal(watch.status,"NO_SETUP");
+  assert.equal(watch.rejectionStage,"LIQUIDITY");
+  assert.equal(watch.entry,null);
+  assert.equal(watch.stopLoss,null);
+  assert.equal(watch.takeProfit1,null);
+  assert.ok(watch.observedSupport,"Expected a real confirmed swing, not an invented low");
+  assert.equal(watch.observedSupport.type,"CONFIRMED_SWING_LOW");
+  assert.ok(watch.observedSupport.high<report.close);
+  const plan=generateConditionalEodPlan("IDX","BBRI",bars,quality.recent,now);
+  const decision=buildIdxDecisionBrief(weak,plan,quality,watch);
+  assert.equal(decision.action,"WATCH_SUPPORT");
+  assert.equal(decision.waitAt,null);
+  assert.equal(decision.mainLevels,null);
+  assert.equal(decision.pullbackPlan?.observedSupport?.type,"CONFIRMED_SWING_LOW");
+  assert.match(decision.waitInstruction,/area support|swing low/i);
+});
+test("liquidity and trend diagnostics are distinct from stale-data blocks",()=>{
+  const {bars,report,quality}=calculate();
+  const now=new Date(bars.at(-1).epoch+MS);
+  const down=analyzeIdxSupportPullback("BBRI",bars,{...report,trend:"DOWN"},quality,now);
+  assert.equal(down.rejectionStage,"TREND");
+  assert.equal(down.status,"NO_SETUP");
+  const old=analyzeIdxSupportPullback("BBRI",bars,report,quality,
+    new Date(bars.at(-1).epoch+19*MS));
+  assert.equal(old.rejectionStage,"DATA");
+  assert.equal(old.observedSupport,null);
+});
+test("all published BUY setups preserve below-close entry and label projected TP separately",()=>{
+  const {support,report}=calculate();
+  assert.equal(support.status,"WATCH_PULLBACK");
+  assert.ok(support.entry<report.close);
+  assert.ok(["RETEST_CLUSTER","SWING_EMA20_CONFLUENCE"].includes(support.method));
+  assert.ok(["CONFIRMED_SWING_RESISTANCE","RISK_MULTIPLE_PROJECTION"].includes(support.tp1Source));
+  assert.ok(support.rewardRisk1>=1.48);
+  assert.ok(support.stopLoss<support.zoneLow);
+  assert.equal(support.orderReady,false);
 });

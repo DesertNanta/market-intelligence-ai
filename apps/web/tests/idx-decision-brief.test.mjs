@@ -119,3 +119,26 @@ test("forged support entry above close or bad risk ladder never becomes BUY",()=
     assert.equal(item.waitAt,null);
   }
 });
+
+
+test("valid single swing with EMA20 confluence can be watched, but a forged single pivot cannot",()=>{
+  const sample={
+    version:"IDX_CONFIRMED_SUPPORT_PULLBACK_V1",status:"WATCH_PULLBACK",
+    symbol:"BBCA",asOf:"2026-12-18",referenceClose:1000,
+    method:"SWING_EMA20_CONFLUENCE",rejectionStage:"NONE",
+    observedSupport:null,zoneLow:950,zoneHigh:975,support:955,
+    touches:1,touchDates:["2026-12-15"],entry:960,stopLoss:925,
+    takeProfit1:1015,takeProfit2:1050,
+    rewardRisk1:1.57,rewardRisk2:2.57,
+    tp1Source:"RISK_MULTIPLE_PROJECTION",tp2Source:"RISK_MULTIPLE_PROJECTION",
+    distanceFromClosePct:4,isRealtime:false,orderReady:false,
+    reasons:[],vetoes:[],
+  };
+  const result=call({}, {},quality,sample);
+  assert.equal(result.action,"WATCH_PULLBACK");
+  assert.equal(result.waitAt,960);
+  assert.equal(result.pullbackPlan.tp1Source,"RISK_MULTIPLE_PROJECTION");
+  const invalid=call({}, {},quality,{...sample,method:"RETEST_CLUSTER"});
+  assert.equal(invalid.action,"WAIT");
+  assert.equal(invalid.waitAt,null);
+});

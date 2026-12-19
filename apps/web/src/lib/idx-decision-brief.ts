@@ -13,7 +13,7 @@ export type IdxDecisionBrief={
   symbol:string;asOf:string;referenceClose:number;
   condition:"BAGUS_TEKNIKAL"|"BURUK_TEKNIKAL"|"NETRAL"|"DATA_PERLU_CEK";
   conditionLabel:string;conditionReason:string;
-  action:"WATCH_BUY"|"WATCH_PULLBACK"|"WAIT"|"REVIEW_EXIT";
+  action:"WATCH_BUY"|"WATCH_PULLBACK"|"WATCH_SUPPORT"|"WAIT"|"REVIEW_EXIT";
   actionLabel:string;actionReason:string;
   waitAt:number|null;waitInstruction:string;
   mainLevels:EodTradeSetup|null;
@@ -123,12 +123,15 @@ export function buildIdxDecisionBrief(
     pullback&&pullback.status==="WATCH_PULLBACK"&&
     pullback.symbol===report.symbol&&pullback.asOf===report.lastTradingDate&&
     pullback.referenceClose===report.close&&pullback.isRealtime===false&&
-    pullback.orderReady===false&&pullback.touches>=2&&
+    pullback.orderReady===false&&
+    ((pullback.touches>=2&&pullback.method!=="SWING_EMA20_CONFLUENCE")||
+      (pullback.touches===1&&pullback.method==="SWING_EMA20_CONFLUENCE"))&&
     finite(pullback.zoneLow)&&finite(pullback.zoneHigh)&&
     finite(pullback.support)&&finite(pullback.entry)&&
     finite(pullback.stopLoss)&&finite(pullback.takeProfit1)&&
     finite(pullback.takeProfit2)&&
-    pullback.tp1Source==="CONFIRMED_SWING_RESISTANCE"&&
+    ["CONFIRMED_SWING_RESISTANCE","RISK_MULTIPLE_PROJECTION"]
+      .includes(pullback.tp1Source)&&
     pullback.tp2Source==="RISK_MULTIPLE_PROJECTION"&&
     pullback.stopLoss<pullback.zoneLow&&
     pullback.zoneLow<=pullback.entry&&
@@ -144,7 +147,11 @@ export function buildIdxDecisionBrief(
   if(strongSupport&&pullback){
     base.action="WATCH_PULLBACK";
     base.actionLabel="PANTAU BELI DI SUPPORT · BELUM TERKONFIRMASI";
-    base.actionReason="Zona support EOD memiliki minimal dua pantulan swing terkonfirmasi, tren bullish, dan target resistance dengan R/R memadai.";
+    base.actionReason=pullback.method==="SWING_EMA20_CONFLUENCE"?
+      "Satu swing low terkonfirmasi berkonfluensi dengan EMA20 bullish, dengan SL dan target risiko terukur. Entry tetap menunggu konfirmasi pantulan aktual.":
+      "Zona support EOD memiliki minimal dua pantulan swing terkonfirmasi, tren bullish, dan rasio imbal hasil/risiko memadai.";
+    if(pullback.tp1Source==="RISK_MULTIPLE_PROJECTION")
+      base.actionReason+=" TP1 adalah proyeksi 1,6R, bukan resistance historis terverifikasi.";
     base.pullbackPlan=pullback;
     base.waitAt=pullback.entry;
     base.waitInstruction="Pantau zona support "+currency(pullback.zoneLow!)+
@@ -164,12 +171,24 @@ export function buildIdxDecisionBrief(
     base.exitBelow=plan.stockExitAlert.belowPrice;
     base.waitInstruction="Jika sudah memiliki saham, tinjau risiko saat harga turun di bawah "+
       currency(base.exitBelow)+". Tidak ada setup BUY support yang valid.";
+  }else if(report.trend==="UP"&&pullback?.status==="NO_SETUP"&&
+    pullback.observedSupport&&pullback.observedSupport.high<report.close){
+    base.action="WATCH_SUPPORT";
+    base.actionLabel="PANTAU SUPPORT · ENTRY BELUM VALID";
+    base.actionReason="Support historis telah ditemukan, tetapi belum memenuhi syarat BUY. Status saham tidak otomatis buruk hanya karena belum ada entry.";
+    base.waitInstruction="Area support terpantau "+
+      currency(pullback.observedSupport.low)+"–"+
+      currency(pullback.observedSupport.high)+
+      " dari swing low "+pullback.observedSupport.date+
+      ". Belum ada rekomendasi entry/SL/TP: "+
+      (pullback.reasons?.[0]??"konfirmasi belum cukup.")+
+      " Tunggu pantulan dan hitung ulang setelah candle EOD berikutnya.";
   }else{
     base.action="WAIT";
-    base.actionLabel="WAIT · BELUM ADA SUPPORT KUAT";
+    base.actionLabel="WAIT · BELUM ADA SETUP BUY VALID";
     base.actionReason="Tidak ada zona pullback yang lolos syarat saat ini; menunggu breakout di atas harga sengaja tidak menjadi rekomendasi.";
-    base.waitInstruction=pullback?.reasons[0]??
-      pullback?.vetoes[0]??
+    base.waitInstruction=pullback?.reasons?.[0]??
+      pullback?.vetoes?.[0]??
       "Belum ada zona support terkonfirmasi. Tunggu pembentukan swing low/pantulan berikutnya dan analisis ulang setelah EOD baru.";
   }
   return base;
