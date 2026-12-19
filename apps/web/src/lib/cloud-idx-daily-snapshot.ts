@@ -27,7 +27,8 @@ const allowable=(x:unknown):x is CloudIdxCandidate=>rec(x)&&
   typeof x.score==="number"&&x.score>=0&&x.score<=100&&
   positive(x.close)&&x.close>50&&positive(x.entry)&&
   positive(x.stopLoss)&&positive(x.takeProfit1)&&
-  x.stopLoss<x.entry&&x.entry<x.takeProfit1;
+  x.stopLoss<x.entry&&x.entry<x.takeProfit1&&
+  x.entry<x.close&&x.entry>=x.close*0.92;
 
 export function validateCloudIdxDailySnapshot(
   row:DBRow|null,now:Date=new Date(),

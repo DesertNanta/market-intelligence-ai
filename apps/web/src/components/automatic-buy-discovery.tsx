@@ -165,7 +165,7 @@ export function AutomaticBuyDiscovery() {
                       ?"border-cyan-300/40 bg-cyan-300/[.045]":"border-white/10 bg-white/[.02]")}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-semibold text-cyan-200">BUY BERSYARAT · EOD</p>
+                        <p className="text-xs font-semibold text-cyan-200">PANTAU BUY DI SUPPORT · EOD</p>
                         <p className="mt-1 text-xl font-bold text-white">{item.symbol}.JK</p>
                         <p className="mt-1 text-xs text-slate-400">{item.name}</p>
                       </div>
@@ -175,7 +175,7 @@ export function AutomaticBuyDiscovery() {
                     </div>
                     <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                       {[
-                        ["Entry",rupiah(p.entry)],
+                        ["Entry di support",rupiah(p.entry)],
                         ["Stop Loss",rupiah(p.stopLoss)],
                         ["Take Profit 1",rupiah(p.takeProfit1)],
                         ["Take Profit 2",rupiah(p.takeProfit2)],
@@ -208,7 +208,7 @@ export function AutomaticBuyDiscovery() {
                       </p>
                     </div>
                     <p className="mt-3 text-xs leading-5 text-slate-400">
-                      EOD {p.lastTradingDate} · Jarak entry {item.entryDistancePercent?.toFixed(2)??"–"}% · Jarak SL {item.stopDistancePercent?.toFixed(2)??"–"}% · QC {p.recentQuality} ·
+                      EOD {p.lastTradingDate} · Jarak ke support {item.entryDistancePercent?.toFixed(2)??"–"}% · Jarak SL {item.stopDistancePercent?.toFixed(2)??"–"}% · QC {p.recentQuality} ·
                       estimasi nilai transaksi 20 sesi {rupiah(item.estimated20DayTurnoverIdr)} / hari.
                     </p>
                     </details>

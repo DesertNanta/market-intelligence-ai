@@ -3,7 +3,7 @@ import { ArrowRight, CloudOff, Database, ShieldAlert, Sparkles } from "lucide-re
 import { PageHeading } from "@/components/workspace-shell";
 import { ManualTechnicalScreener } from "@/components/manual-technical-screener";
 import { AutoWatchlistScanner } from "@/components/auto-watchlist-scanner";
-import { AutomaticBuyDiscovery } from "@/components/automatic-buy-discovery";
+import { IdxScreenerLauncher } from "@/components/idx-screener-launcher";
 import { loadWorkspaceData } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -51,7 +51,7 @@ export default async function ScannerPage() {
             <p>Analisis multi-CSV: <strong className="text-emerald-300">Tetap tersedia secara lokal</strong></p>
             <p>Chart TradingView (real-time / tertunda): <strong className="text-emerald-300">Tersedia sebagai sumber terpisah</strong></p>
             <p>Feed broker live terverifikasi untuk sinyal: <strong className="text-amber-300">Belum tersedia</strong></p>
-            <p>Bias BUY/SELL/WAIT teknikal: <strong className="text-emerald-300">Tersedia dari EOD</strong></p>
+            <p>Bias WATCH BUY support/EXIT/WAIT teknikal: <strong className="text-emerald-300">Tersedia dari EOD</strong></p>
             <p>Eksekusi broker / sinyal live: <strong className="text-amber-300">Tidak tersedia</strong></p>
           </div>
           <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100">
@@ -60,7 +60,7 @@ export default async function ScannerPage() {
           </p>
         </section>
       </div>
-      <AutomaticBuyDiscovery />
+      <IdxScreenerLauncher />
       <AutoWatchlistScanner />
       <ManualTechnicalScreener />
       <p className="flex items-center gap-2 text-xs text-slate-500">
