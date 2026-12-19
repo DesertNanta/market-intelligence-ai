@@ -49,7 +49,8 @@ test("above-close breakout never appears in stock main decision when support is 
   assert.equal(result.breakoutAlternative,null);
   assert.equal(result.fundamentalsVerified,false);
   assert.equal(result.orderReady,false);
-  assert.match(result.actionReason,/breakout/i);
+  assert.match(result.actionReason,/support/i);
+  assert.equal(result.breakoutAlternative,null);
 });
 test("confirmed below-close support takes priority and retains genuine stop/target",()=>{
   const result=call({}, {},quality,pullback);
@@ -141,4 +142,45 @@ test("valid single swing with EMA20 confluence can be watched, but a forged sing
   const invalid=call({}, {},quality,{...sample,method:"RETEST_CLUSTER"});
   assert.equal(invalid.action,"WAIT");
   assert.equal(invalid.waitAt,null);
+});
+
+
+test("neutral BBRI-like EOD does not become BUY just because one day rose sharply; exact failing indicator visible",()=>{
+  const result=call({
+    symbol:"BBCA",close:1000,trend:"MIXED",ema20:985,ema50:1025,
+    rsi14:54.5,relativeVolume20:1.4,changePercent:6.29,summary:["Rally harian."],
+  },{referenceClose:1000,decision:"WAIT",mainSetup:null});
+  assert.equal(result.condition,"NETRAL");
+  assert.equal(result.action,"WAIT");
+  const audit=Object.fromEntries(result.indicatorAudit.map(x=>[x.label,x.status]));
+  assert.equal(audit["Close > EMA20"],"PASS");
+  assert.equal(audit["EMA20 > EMA50"],"FAIL");
+  assert.equal(audit.RSI14,"PASS");
+  assert.equal(audit.RVOL20,"PASS");
+  assert.match(result.conditionReason,/EMA20 > EMA50/);
+  assert.match(result.conditionReason,/satu hari positif/);
+  assert.equal(result.waitAt,null);
+  assert.equal(result.mainLevels,null);
+});
+test("neutral stock may expose a separately confirmed observation zone without turning it into entry",()=>{
+  const neutral={...report,trend:"MIXED",ema20:985,ema50:1025,
+    rsi14:54,relativeVolume20:1.3,changePercent:6.29};
+  const support={
+    version:"IDX_CONFIRMED_SUPPORT_PULLBACK_V1",status:"NO_SETUP",
+    symbol:"BBCA",asOf:"2026-12-18",referenceClose:1000,
+    observedSupport:{low:930,high:955,anchor:945,date:"2026-12-14",
+      type:"CONFIRMED_SWING_LOW",distancePercent:4.5,evidence:"Dua candle kiri kanan"},
+    method:"NONE",rejectionStage:"TREND",reasons:["EMA20 di bawah EMA50"],
+    vetoes:[],entry:null,stopLoss:null,takeProfit1:null,takeProfit2:null,
+  };
+  const result=buildIdxDecisionBrief(neutral,{...plan,decision:"WAIT",
+    mainSetup:null},quality,support);
+  assert.equal(result.condition,"NETRAL");
+  assert.equal(result.action,"WATCH_SUPPORT");
+  assert.equal(result.pullbackPlan.observedSupport.high,955);
+  assert.equal(result.waitAt,null);
+  assert.equal(result.mainLevels,null);
+  assert.equal(result.breakoutAlternative,null);
+  assert.equal(result.orderReady,false);
+  assert.match(result.actionReason,/bukan izin entry/i);
 });

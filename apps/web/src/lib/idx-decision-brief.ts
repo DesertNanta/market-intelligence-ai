@@ -23,6 +23,9 @@ export type IdxDecisionBrief={
   exitBelow:number|null;
   support:number|null;resistance:number|null;
   explanations:string[];blockers:string[];
+  indicatorAudit:{label:string;actual:string;requirement:string;
+    status:"PASS"|"FAIL"|"NO_DATA"}[];
+  lastDayChangePercent:number|null;
   fundamentalsVerified:false;liveBrokerQuote:false;orderReady:false;
   expiry:"NEXT_NEW_EOD_CANDLE";
 };
@@ -76,6 +79,39 @@ export function buildIdxDecisionBrief(
       "× rata-rata volume 20 sesi sebelumnya.",
     "Fundamental, berita emiten, orderbook, ARA/ARB dan likuiditas intraday belum diverifikasi di analisis kode tunggal.",
   ];
+  const readable=(value:number|null|undefined,prefix="")=>
+    value===null||value===undefined||!Number.isFinite(value)?"—":
+      prefix+value.toLocaleString("id-ID",{maximumFractionDigits:2});
+  const check=(label:string,actual:number|null|undefined,requirement:string,valid:boolean|null)=>
+    ({label,actual:readable(actual,label.startsWith("RSI")?"":"Rp"),
+      requirement,status:(valid===null?"NO_DATA":valid?"PASS":"FAIL") as
+        "PASS"|"FAIL"|"NO_DATA"});
+  const rsi14=report.rsi14;
+  const ema20=report.ema20,ema50=report.ema50;
+  const indicatorAudit=[
+    check("Close > EMA20",report.close,"Close harus lebih tinggi dari EMA20",
+      finite(ema20)?report.close>ema20:null),
+    check("EMA20 > EMA50",ema20,"EMA20 harus lebih tinggi dari EMA50",
+      finite(ema20)&&finite(ema50)?ema20>ema50:null),
+    check("RSI14",rsi14,"RSI14 untuk setup 45–75; kategori BAGUS mensyaratkan 50–75",
+      rsi14===null||!Number.isFinite(rsi14)?null:rsi14>=45&&rsi14<=75),
+    check("RVOL20",report.relativeVolume20,"RVOL20 minimum 0,60× untuk setup pullback",
+      report.relativeVolume20===null||!Number.isFinite(report.relativeVolume20)?
+        null:report.relativeVolume20>=0.6),
+  ];
+  indicatorAudit[3].actual=readable(report.relativeVolume20)+"×";
+  const failed=indicatorAudit.filter(x=>x.status==="FAIL").map(x=>x.label);
+  const unavailable=indicatorAudit.filter(x=>x.status==="NO_DATA").map(x=>x.label);
+  const indicatorsDescription=failed.length?
+    "Filter belum lolos: "+failed.join(", ")+
+      (unavailable.length?". Indikator belum tersedia: "+unavailable.join(", "):"")+". ":
+    unavailable.length?
+      "Indikator belum tersedia: "+unavailable.join(", ")+". ":
+      "Indikator inti tercatat; interpretasi tren dan risiko tetap diperlukan. ";
+  const movement=Number.isFinite(report.changePercent)?
+    "Perubahan sesi terakhir "+(report.changePercent>0?"+":"")+
+    readable(report.changePercent)+"%; satu hari positif belum membuktikan struktur uptrend.":
+    "Perubahan harga sesi terakhir belum tersedia.";
   const base:IdxDecisionBrief={
     version:"IDX_DECISION_BRIEF_V1",
     symbol:report.symbol,asOf:report.lastTradingDate,
@@ -90,7 +126,8 @@ export function buildIdxDecisionBrief(
     pullbackPlan:null,breakoutAlternative:null,exitBelow:null,
     support:finite(report.support20)?report.support20:null,
     resistance:finite(report.resistance20)?report.resistance20:null,
-    explanations,blockers,
+    explanations,blockers,indicatorAudit,
+    lastDayChangePercent:Number.isFinite(report.changePercent)?report.changePercent:null,
     fundamentalsVerified:false,liveBrokerQuote:false,orderReady:false,
     expiry:"NEXT_NEW_EOD_CANDLE",
   };
@@ -113,7 +150,8 @@ export function buildIdxDecisionBrief(
     base.conditionLabel="BURUK · TEKNIKAL";
     base.conditionReason="EMA dan RSI menunjukkan tekanan turun; ini bukan penilaian kualitas bisnis.";
   }else{
-    base.conditionReason="EMA dan RSI campuran, belum lengkap, atau momentum sudah ekstrem.";
+    base.conditionReason=indicatorsDescription+movement+
+      " Kondisi NETRAL bukan berarti fundamental emiten buruk.";
   }
 
   // The user's stock-entry policy is SUPPORT ONLY: a breakout above close
@@ -171,11 +209,13 @@ export function buildIdxDecisionBrief(
     base.exitBelow=plan.stockExitAlert.belowPrice;
     base.waitInstruction="Jika sudah memiliki saham, tinjau risiko saat harga turun di bawah "+
       currency(base.exitBelow)+". Tidak ada setup BUY support yang valid.";
-  }else if(report.trend==="UP"&&pullback?.status==="NO_SETUP"&&
+  }else if(report.trend!=="DOWN"&&pullback?.status==="NO_SETUP"&&
     pullback.observedSupport&&pullback.observedSupport.high<report.close){
     base.action="WATCH_SUPPORT";
     base.actionLabel="PANTAU SUPPORT · ENTRY BELUM VALID";
-    base.actionReason="Support historis telah ditemukan, tetapi belum memenuhi syarat BUY. Status saham tidak otomatis buruk hanya karena belum ada entry.";
+    base.actionReason="Support swing low historis teridentifikasi. Karena "+
+      (report.trend==="MIXED"?"EMA belum membentuk struktur uptrend konsisten, ":"")+
+      "syarat BUY belum lengkap, statusnya hanya area observasi. Bukan izin entry.";
     base.waitInstruction="Area support terpantau "+
       currency(pullback.observedSupport.low)+"–"+
       currency(pullback.observedSupport.high)+
@@ -186,7 +226,8 @@ export function buildIdxDecisionBrief(
   }else{
     base.action="WAIT";
     base.actionLabel="WAIT · BELUM ADA SETUP BUY VALID";
-    base.actionReason="Tidak ada zona pullback yang lolos syarat saat ini; menunggu breakout di atas harga sengaja tidak menjadi rekomendasi.";
+    base.actionReason="Belum ada setup BUY di support yang lolos validasi. "+
+      indicatorsDescription+"Area harga historis tetap tersedia sebagai observasi, bukan order.";
     base.waitInstruction=pullback?.reasons?.[0]??
       pullback?.vetoes?.[0]??
       "Belum ada zona support terkonfirmasi. Tunggu pembentukan swing low/pantulan berikutnya dan analisis ulang setelah EOD baru.";
