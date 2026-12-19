@@ -37,7 +37,7 @@ test("IDX auto research fails closed without EODHD screener and contains bounded
 });
 test("stale or invalid cloud report never returns prior BUY candidates",()=>{
   const item={symbol:"BBCA",name:"Bank Central Asia",date:"2026-12-15",
-    close:10000,entry:10100,stopLoss:9800,takeProfit1:10600,score:80,
+    close:10000,entry:9900,stopLoss:9800,takeProfit1:10600,score:80,
     sector:null,rsi14:55,rvol20:1,turnover20IDR:1e10,
     roePercent:12,peTrailing:20};
   const report={version:"IDX_DAILY_CLOUD_V1",source:"EODHD",
@@ -79,8 +79,9 @@ test("phone reads cached server-produced research; deep EOD scan requires user t
   assert.match(route,/db\.auth\.getUser\(\)/);
   assert.match(route,/validateCloudIdxDailySnapshot/);
   assert.match(route,/tradeReady:false,automaticOrders:false/);
-  assert.match(dashboard,/CloudIdxDailyPanel/);
-  assert.match(dashboard,/manualIdx&&<AutomaticBuyDiscovery\/>/);
+  assert.doesNotMatch(dashboard,/CloudIdxDailyPanel/);
+  assert.match(dashboard,/IdxScreenerLauncher/);
+  assert.match(dashboard,/News High Impact XAUUSD/);
   assert.match(panel,/WAIT — belum ada kandidat BUY/);
   assert.match(panel,/tidak/);
 });

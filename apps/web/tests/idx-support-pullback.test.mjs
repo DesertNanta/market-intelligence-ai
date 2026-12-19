@@ -53,7 +53,7 @@ test("confirmed support retests produce a lower-than-close pullback entry with R
   assert.equal(verdict.action,"WATCH_PULLBACK");
   assert.equal(verdict.waitAt,support.entry);
   assert.equal(verdict.pullbackPlan.status,"WATCH_PULLBACK");
-  assert.equal(verdict.breakoutAlternative.entry,breakout.mainSetup.entry);
+  assert.equal(verdict.breakoutAlternative,null);
   assert.equal(verdict.orderReady,false);
   const t=support.tickSizeIDR;
   for(const value of [support.zoneLow,support.zoneHigh,support.entry,
