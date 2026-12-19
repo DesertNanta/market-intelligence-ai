@@ -12,8 +12,10 @@ export function IdxDecisionBriefPanel({brief}:{brief:IdxDecisionBrief}){
     pull?.status==="WATCH_PULLBACK"&&pull.entry!==null&&
     pull.entry<brief.referenceClose;
   const isExit=brief.action==="REVIEW_EXIT";
+  const isWatching=brief.action==="WATCH_SUPPORT"&&!!pull?.observedSupport;
   const isDataIssue=brief.condition==="DATA_PERLU_CEK";
   const statusClass=isPullback?"border-emerald-300/30 text-emerald-100":
+    isWatching?"border-cyan-300/30 text-cyan-100":
     isExit?"border-rose-300/30 text-rose-100":"border-amber-300/30 text-amber-100";
   return <section className="work-card overflow-hidden border-[#486353]"
     aria-label="Kesimpulan analisis saham entry di support, stop loss dan take profit">
@@ -53,14 +55,32 @@ export function IdxDecisionBriefPanel({brief}:{brief:IdxDecisionBrief}){
           Zona support {rupiah(pull.zoneLow)} – {rupiah(pull.zoneHigh)}
         </p>
         <p className="mt-2 text-xs leading-5 text-slate-300">
-          Terbentuk dari {pull.touches} pivot low terkonfirmasi:
+          {pull.method==="SWING_EMA20_CONFLUENCE"?
+            "Satu swing low terkonfirmasi + konfluensi EMA20":
+            pull.touches+" pantulan swing low terkonfirmasi"}:
           {" "}{pull.touchDates.join(", ")}. Entry berada
           {" "}{pull.distanceFromClosePct?.toFixed(2)}% di bawah penutupan.
-          Pantau pantulan setelah harga menyentuh zona; stop tidak menjamin batas rugi ketika gap.
+          Pantau pantulan, periksa volume dan broker. Stop tidak menjamin batas rugi saat gap.
+        </p>
+        <p className="mt-2 text-xs leading-5 text-emerald-100">
+          {pull.tp1Source==="CONFIRMED_SWING_RESISTANCE"?
+            "TP1 memakai swing resistance historis.":
+            "TP1 memakai proyeksi 1,6R; BELUM menjadi resistance yang diverifikasi."}
         </p>
         <p className="mt-2 text-xs leading-5 text-amber-100">{pull.confirmation}</p>
       </section>}
-      {!isPullback&&!isDataIssue&&<p className="mb-4 rounded-lg border border-amber-200/20 p-3 text-xs leading-6 text-amber-100">
+      {isWatching&&pull?.observedSupport&&<div className="mb-4 rounded-xl border border-cyan-300/25 bg-cyan-300/[.035] p-4" aria-label="Support historis observasi tanpa entry">
+        <p className="text-xs font-bold uppercase text-cyan-200">SUPPORT TERIDENTIFIKASI · BELUM ENTRY</p>
+        <p className="mt-2 text-lg font-bold text-white">
+          {rupiah(pull.observedSupport.low)} – {rupiah(pull.observedSupport.high)}
+        </p>
+        <p className="mt-2 text-xs leading-5 text-slate-300">{pull.observedSupport.evidence}</p>
+        <p className="mt-2 text-xs leading-5 text-amber-100">
+          Alasan belum BUY ({pull.rejectionStage}): {pull.reasons[0]??"Setup belum tervalidasi."}
+          {" "}Harga dalam kotak ini bukan instruksi buy limit dan belum mempunyai SL/TP sah.
+        </p>
+      </div>}
+      {!isPullback&&!isDataIssue&&!isWatching&&<p className="mb-4 rounded-lg border border-amber-200/20 p-3 text-xs leading-6 text-amber-100">
         <strong>WAIT · tidak ada entry BUY yang dapat digunakan.</strong>
         {" "}{pull?.reasons[0]??pull?.vetoes[0]??"Support belum cukup terkonfirmasi."}
         {" "}Sistem tidak menggantinya dengan harga breakout di atas penutupan.
@@ -90,8 +110,8 @@ export function IdxDecisionBriefPanel({brief}:{brief:IdxDecisionBrief}){
       </div>}
       <p className="mt-4 text-xs leading-5 text-slate-400">
         Support historis 20 sesi {rupiah(brief.support)} · Resistance historis 20 sesi
-        {" "}{rupiah(brief.resistance)}. TP1 berasal dari swing resistance; TP2
-        merupakan proyeksi R/R, bukan jaminan harga akan tercapai.
+        {" "}{rupiah(brief.resistance)}. Ini hanya rentang historis, bukan level entry.
+        TP1 bisa berasal dari resistance terkonfirmasi atau proyeksi R/R seperti ditandai pada kartu. Tidak ada jaminan harga tercapai.
       </p>
       <div className="mt-4 rounded-lg border border-amber-300/20 p-3">
         <p className="flex items-center gap-2 text-xs font-semibold text-amber-100">

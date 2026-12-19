@@ -89,7 +89,10 @@ export function summarizeIdxWatchlistCandle(
     comment:validSupport?
       "WATCH BUY ON SUPPORT · entry indikatif hanya jika pullback memantul di broker; bukan order.":
       exit?"SELL/EXIT: tinjau posisi saham yang dimiliki, tanpa short.":
-      "WAIT: "+(support.reasons[0]??support.vetoes[0]??"Tidak ada support yang tervalidasi."),
+      "WAIT: "+(support.observedSupport?
+        "Swing low terakhir diamati "+support.observedSupport.low+
+        "–"+support.observedSupport.high+" IDR, bukan entry. ":"")+
+        (support.reasons[0]??support.vetoes[0]??"Tidak ada support yang tervalidasi."),
 
   };
 }
