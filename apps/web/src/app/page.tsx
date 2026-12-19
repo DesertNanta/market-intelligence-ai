@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 
 const features=[
-  {icon:TrendingUp,title:"Gold XAUUSD",body:"Riset teknikal H1 dan pembacaan HFM XAUUSDc dari MT5 lokal (read-only). Sumber cloud tidak disamakan dengan kuotasi broker."},
+  {icon:TrendingUp,title:"News High Impact XAUUSD",body:"Fokus dampak CPI, PPI, NFP, FOMC dan agenda makro lainnya. Tidak ada analisa teknikal Gold biasa."},
   {icon:BarChart3,title:"Saham BEI",body:"Scanner EOD, indikator, likuiditas dan pemeriksaan fundamental. Sinyal bersyarat menunggu konfirmasi transaksi aktual."},
   {icon:BookOpenText,title:"News & Fundamental",body:"Satu analyzer untuk CPI, PPI, NFP, FOMC dan jadwal high-impact lain yang tersedia dari sumber terhubung."},
 ];
@@ -27,14 +27,14 @@ export default function LandingPage(){
       <section className="grid items-center gap-10 py-16 md:grid-cols-[1.15fr_.85fr] md:py-24">
         <div>
           <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/5 px-4 py-2 text-xs font-semibold text-emerald-200">
-            <span className="h-2 w-2 rounded-full bg-emerald-300"/> NEWS · XAUUSD · SAHAM BEI
+            <span className="h-2 w-2 rounded-full bg-emerald-300"/> SAHAM BEI · NEWS HIGH IMPACT XAUUSD
           </span>
           <h1 className="mt-7 text-4xl font-bold leading-tight tracking-tight text-white md:text-6xl">
             Decisions start<br/>with <span className="text-emerald-300">real data.</span>
           </h1>
           <p className="mt-6 max-w-xl text-base leading-8 text-slate-300">
-            Satu dashboard untuk analisis saham Indonesia, Gold, dan berita ekonomi berdampak tinggi.
-            Market Pulse memeriksa kondisi saat halaman dibuka dan hanya menampilkan level ketika sumber serta aturan riset lolos validasi.
+            Satu dashboard dengan dua fokus: analisis saham BEI di support dan berita high impact yang memengaruhi XAUUSD.
+            Harga saham hanya diterbitkan untuk support yang memenuhi syarat; tanpa support valid sistem menampilkan WAIT.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/workspace/mobile" className="work-button px-6 py-3">Masuk ke Market Pulse <ArrowRight size={17}/></Link>
