@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowRight,BarChart3,RefreshCw,ShieldAlert,Sparkles } from "lucide-react";
 import type { AutomaticIdxDiscoveryResponse } from "@/app/api/market/discover/route";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
-import { IdxEntryReadinessPanel } from "@/components/idx-entry-readiness-panel";
 import type {WatchFundamentalAudit} from "@/lib/idx-watch-fundamental-cache";
 import {idxWatchFundamentalExplanation} from "@/lib/idx-fundamental-status-copy";
 import { summarizeIdxScreenRejections,selectIdxTechnicalWatch } from "@/lib/idx-discovery-diagnostics";
@@ -345,22 +344,11 @@ export function AutomaticBuyDiscovery() {
           {selected&&(
             <div className="mt-5 space-y-5">
               <MarketStreamingChart market="IDX" symbol={selected}/>
-              {report.topBuys.filter(item=>item.symbol===selected).map(item=>(
-                <details key={item.symbol+"-"+item.summary.lastTradingDate}
-                  className="rounded-xl border border-white/10 p-3">
-                  <summary className="cursor-pointer text-xs text-slate-300">
-                    Audit kesiapan entry (opsional)
-                  </summary>
-                  <IdxEntryReadinessPanel
-                    setup={{
-                      market:"IDX",symbol:item.symbol,
-                      referenceDate:item.summary.lastTradingDate,
-                      referenceClose:item.summary.close,decision:"BUY",
-                      entry:item.summary.entry,stopLoss:item.summary.stopLoss,
-                      takeProfit1:item.summary.takeProfit1,vetoes:[],
-                    }}/>
-                </details>
-              ))}
+              <p className="text-xs leading-5 text-amber-100">
+                Entry di support tetap memerlukan konfirmasi pantulan dan bid/ask broker.
+                Checklist breakout lama tidak digunakan agar tidak salah memvalidasi sentuhan support.
+                Periksa laporan emiten, volume dan spread secara manual sebelum keputusan.
+              </p>
             </div>
           )}
           <details className="mt-4 rounded-xl border border-white/10 p-4">

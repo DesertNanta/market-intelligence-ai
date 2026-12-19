@@ -7,7 +7,7 @@ import {
 const features=[
   {icon:TrendingUp,title:"News High Impact XAUUSD",body:"Fokus dampak CPI, PPI, NFP, FOMC dan agenda makro lainnya. Tidak ada analisa teknikal Gold biasa."},
   {icon:BarChart3,title:"Saham BEI",body:"Scanner EOD, indikator, likuiditas dan pemeriksaan fundamental. Sinyal bersyarat menunggu konfirmasi transaksi aktual."},
-  {icon:BookOpenText,title:"News & Fundamental",body:"Satu analyzer untuk CPI, PPI, NFP, FOMC dan jadwal high-impact lain yang tersedia dari sumber terhubung."},
+  {icon:BookOpenText,title:"Jurnal & Watchlist",body:"Catat hasil analisis saham serta simpan kode emiten. Bukan alat order otomatis."},
 ];
 export default function LandingPage(){
   return <main className="min-h-screen text-slate-100">
@@ -37,7 +37,7 @@ export default function LandingPage(){
             Harga saham hanya diterbitkan untuk support yang memenuhi syarat; tanpa support valid sistem menampilkan WAIT.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/workspace/mobile" className="work-button px-6 py-3">Masuk ke Market Pulse <ArrowRight size={17}/></Link>
+            <Link href="/workspace/mobile" className="work-button px-6 py-3">Buka dua fokus riset <ArrowRight size={17}/></Link>
             <Link href="/workspace/desk" className="work-button-secondary px-6 py-3">Decision Desk</Link>
           </div>
           <p className="mt-5 text-xs leading-6 text-slate-400">
@@ -56,11 +56,11 @@ export default function LandingPage(){
           <div className="mt-4 space-y-3">
             <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.025] p-4">
               <TrendingUp size={19} className="shrink-0 text-emerald-300"/>
-              <div><p className="text-sm font-semibold">XAUUSD · HFM dan referensi cloud</p><p className="mt-1 text-xs text-slate-400">Harga, candle, berita, status WATCH / WAIT</p></div>
+              <div><p className="text-sm font-semibold">XAUUSD · News High Impact</p><p className="mt-1 text-xs text-slate-400">Dampak rilis CPI, PPI, NFP, FOMC dan makro</p></div>
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.025] p-4">
               <BarChart3 size={19} className="shrink-0 text-emerald-300"/>
-              <div><p className="text-sm font-semibold">BEI · IDX Scanner</p><p className="mt-1 text-xs text-slate-400">Kandidat EOD, fundamental, likuiditas, SL/TP bersyarat</p></div>
+              <div><p className="text-sm font-semibold">BEI · Support Entry Only</p><p className="mt-1 text-xs text-slate-400">Support terkonfirmasi, entry di bawah close atau WAIT</p></div>
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.025] p-4">
               <Clock3 size={19} className="shrink-0 text-emerald-300"/>
@@ -68,7 +68,7 @@ export default function LandingPage(){
             </div>
           </div>
           <div className="mt-4 flex items-center gap-2 text-xs leading-5 text-slate-400">
-            <Wifi size={15} className="shrink-0 text-emerald-300"/> MT5 memerlukan bridge lokal; cloud tidak mengklaim harga HFM live.
+            <Wifi size={15} className="shrink-0 text-emerald-300"/> News dan harga EOD tidak menggantikan verifikasi sumber, broker dan risiko.
           </div>
         </aside>
       </section>
