@@ -3,13 +3,16 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const src=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 
-test("compact Decision Desk shows Gold and recommended stocks before optional news panels",()=>{
+test("Decision Desk opens with quick stock analysis and market pulse, with expensive screens optional",()=>{
   const desk=src("../src/app/workspace/desk/page.tsx");
-  const g=desk.indexOf("<HfmMt5ReadOnlyPanel/>"),s=desk.indexOf("<AutomaticBuyDiscovery/>");
-  const n=desk.indexOf("<UsMacroNewsPanel/>");
-  assert.ok(g>=0&&s>g&&n>s);
-  assert.match(desk,/title="Rekomendasi Market"/);
-  assert.match(desk,/Kalender berita ekonomi \(opsional\)/);
+  const quick=desk.indexOf("<MarketQuickActions/>");
+  const pulse=desk.indexOf("<MarketEntryPulsePanel/>");
+  const scan=desk.indexOf("<AutomaticBuyDiscovery/>");
+  const hfm=desk.indexOf("<HfmMt5ReadOnlyPanel/>");
+  assert.ok(quick>=0&&pulse>quick&&scan>pulse&&hfm>scan);
+  assert.match(desk,/title="Decision Desk"/);
+  assert.match(desk,/Screening BEI lebih mendalam/);
+  assert.match(desk,/HFM MT5 lokal/);
   assert.doesNotMatch(desk,/<details[^>]+\sopen(?:[=\s>])/);
 });
 test("Gold calm daily desk gates the legacy technical research and hides long details",()=>{
@@ -40,7 +43,8 @@ test("IDX cards show eligible topBuys with EOD date and Entry SL TP",()=>{
 test("asset-specific pages put minimal UI first; optional query opens ticker search",()=>{
   const gold=src("../src/app/workspace/gold/page.tsx");
   const stock=src("../src/app/workspace/stock/page.tsx");
-  assert.ok(gold.indexOf("<HfmMt5ReadOnlyPanel/>")<gold.indexOf("<UsMacroNewsPanel/>"));
+  assert.ok(gold.indexOf("<CloudGoldSpotStrip/>")<gold.indexOf("<GoldIntradayRetestPanel/>"));
+  assert.ok(gold.indexOf("<GoldIntradayRetestPanel/>")<gold.indexOf("<HfmMt5ReadOnlyPanel/>"));
   assert.match(gold,/Jurnal riset, paper, dan audit Gold \(opsional\)/);
   assert.ok(stock.indexOf("<AutomaticStockLookup initialQuery={initialQuery} />")<stock.indexOf("<AutomaticBuyDiscovery />"));
   assert.match(stock,/Screener otomatis saham unggulan BEI/);
