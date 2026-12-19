@@ -11,13 +11,17 @@ import type {RecentSignalQuality} from "./recent-signal-quality.ts";
 export type IdxSupportPullbackPlan={
   version:"IDX_CONFIRMED_SUPPORT_PULLBACK_V1";
   status:"WATCH_PULLBACK"|"NO_SETUP"|"BLOCKED";
+  method:"RETEST_CLUSTER"|"SWING_EMA20_CONFLUENCE"|"NONE";
+  rejectionStage:"DATA"|"TREND"|"VOLATILITY"|"LIQUIDITY"|"SUPPORT"|"RISK"|"NONE";
+  observedSupport:{low:number;high:number;anchor:number;date:string;
+    distancePercent:number;type:"CONFIRMED_SWING_LOW";evidence:string}|null;
   symbol:string;asOf:string;referenceClose:number;
   zoneLow:number|null;zoneHigh:number|null;
   support:number|null;touches:number;touchDates:string[];
   entry:number|null;stopLoss:number|null;takeProfit1:number|null;takeProfit2:number|null;
   riskPerShare:number|null;rewardRisk1:number|null;rewardRisk2:number|null;
   distanceFromClosePct:number|null;tickSizeIDR:number|null;
-  tp1Source:"CONFIRMED_SWING_RESISTANCE"|"NONE";
+  tp1Source:"CONFIRMED_SWING_RESISTANCE"|"RISK_MULTIPLE_PROJECTION"|"NONE";
   tp2Source:"RISK_MULTIPLE_PROJECTION"|"NONE";
   confirmation:string;reasons:string[];vetoes:string[];
   expiresOn:"NEXT_NEW_EOD_CANDLE";
@@ -58,6 +62,7 @@ export function analyzeIdxSupportPullback(
   const base:IdxSupportPullbackPlan={
     version:"IDX_CONFIRMED_SUPPORT_PULLBACK_V1",
     status:"NO_SETUP",symbol,asOf:report.lastTradingDate,
+    method:"NONE",rejectionStage:"NONE",observedSupport:null,
     referenceClose:report.close,
     zoneLow:null,zoneHigh:null,support:null,touches:0,touchDates:[],
     entry:null,stopLoss:null,takeProfit1:null,takeProfit2:null,
@@ -69,9 +74,11 @@ export function analyzeIdxSupportPullback(
     isRealtime:false,requiresManualConfirmation:true,orderReady:false,
   };
   const block=(message:string)=>{
-    base.status="BLOCKED";base.vetoes.push(message);return base;
+    base.status="BLOCKED";base.rejectionStage="DATA";base.vetoes.push(message);return base;
   };
-  const reject=(message:string)=>{base.reasons.push(message);return base;};
+  const reject=(stage:IdxSupportPullbackPlan["rejectionStage"],message:string)=>{
+    base.rejectionStage=stage;base.reasons.push(message);return base;
+  };
   if(!Number.isFinite(now.valueOf()))return block("Waktu evaluasi tidak valid.");
   if(symbol!==report.symbol||report.exchange!=="IDX"||
     report.source!=="EODHD"||report.pricing!=="UNADJUSTED_OHLC"||
@@ -94,24 +101,52 @@ export function analyzeIdxSupportPullback(
   if(!positive(ema20)||!positive(ema50)||!positive(atr14)||
     rsi14===null||!Number.isFinite(rsi14))
     return block("EMA20/50, RSI14 atau ATR14 belum lengkap.");
-  if(report.trend!=="UP"||!(report.close>ema20&&ema20>ema50)||
-    rsi14<45||rsi14>75)
-    return reject("Tren naik/RSI belum cukup sehat untuk buy on pullback. Jangan menangkap saham yang masih turun.");
-  if(atr14/report.close>0.08)
-    return reject("ATR14 melebihi 8% penutupan: volatilitas terlalu tinggi untuk setup default.");
-  if(report.relativeVolume20===null||report.relativeVolume20<0.6||
-    report.averageVolume20===null||
-    report.averageVolume20*report.close<100_000_000)
-    return reject("Bukti partisipasi/likuiditas kurang: butuh RVOL20 ≥0,60× dan estimasi nilai transaksi ≥Rp100 juta/sesi.");
   const tick=idxTickPolicy(report.close).tickSizeIDR;
   const recent=bars.slice(-100);
   const lows=pivots(recent,"LOW"),highs=pivots(recent,"HIGH");
-  const tolerance=Math.max(atr14*0.55,report.close*0.006,2*tick);
-  type Candidate={support:number;touches:Pivot[];zoneLow:number;zoneHigh:number;entry:number;
-    stop:number;tp1:number;tp2:number;rr1:number;rr2:number;distance:number;risk:number};
+  const tolerance=Math.max(atr14*0.75,report.close*0.008,2*tick);
+  // Diagnosis is independent of order eligibility: a legitimate observed
+  // swing can exist even when RSI, volume, or target RR veto a trade.
+  // Require two bars on EACH side of pivot and a later close above its low.
+  const watched=lows.filter(p=>{
+    const after=recent.slice(p.index+1);
+    const lowFloor=p.price-0.30*atr14;
+    const zoneHigh=alignIdxPrice(p.price+0.40*atr14,tick,"UP");
+    return p.index>=recent.length-60&&p.price<report.close&&
+      zoneHigh<report.close&&after.length>=2&&
+      after.every(b=>b.close>=lowFloor)&&
+      (report.close-zoneHigh)/report.close<=0.12&&
+      after.some(b=>b.close>=p.price+0.65*atr14);
+  }).sort((a,b)=>b.price-a.price||b.index-a.index);
+  if(watched.length){
+    const p=watched[0];
+    const low=alignIdxPrice(p.price-0.20*atr14,tick,"DOWN");
+    const high=alignIdxPrice(p.price+0.40*atr14,tick,"UP");
+    if(low>0&&high<report.close&&low<=high){
+      base.observedSupport={
+        low,high,anchor:alignIdxPrice(p.price,tick,"DOWN"),
+        date:p.date,type:"CONFIRMED_SWING_LOW",
+        distancePercent:round((report.close-high)/report.close*100),
+        evidence:"Swing low "+p.date+" dikonfirmasi dua candle kanan/kiri dan belum ditembus close sesudahnya. Satu pivot BUKAN dua pantulan atau izin entry.",
+      };
+    }
+  }
+  if(report.trend!=="UP"||!(report.close>ema20&&ema20>ema50)||
+    rsi14<45||rsi14>75)
+    return reject("TREND","Struktur harga belum UP yang sehat: butuh close > EMA20 > EMA50 dan RSI14 45–75. Support historis mungkin ada, tetapi bukan sinyal BUY.");
+  if(atr14/report.close>0.08)
+    return reject("VOLATILITY","ATR14 melebihi 8% harga; volatilitas terlalu tinggi untuk setup default.");
+  if(report.relativeVolume20===null||report.relativeVolume20<0.6||
+    report.averageVolume20===null||
+    report.averageVolume20*report.close<100_000_000)
+    return reject("LIQUIDITY","Bukti partisipasi/likuiditas kurang: RVOL20 ≥0,60× dan nilai transaksi perkiraan ≥Rp100 juta/sesi diperlukan.");
+  type Candidate={support:number;touches:Pivot[];method:IdxSupportPullbackPlan["method"];
+    zoneLow:number;zoneHigh:number;entry:number;stop:number;
+    tp1:number;tp2:number;tp1Source:IdxSupportPullbackPlan["tp1Source"];
+    rr1:number;rr2:number;distance:number;risk:number};
   const candidates:Candidate[]=[];
+  let groupsSeen=0,broken=0,riskFailures=0,resistanceFailures=0;
   for(const pivot of lows){
-    // Detect distinct swing retests, not repeated lows inside one consolidation.
     const touches=lows.filter(x=>Math.abs(x.price-pivot.price)<=tolerance)
       .sort((a,b)=>a.index-b.index);
     const spaced:Pivot[]=[];
@@ -119,46 +154,78 @@ export function analyzeIdxSupportPullback(
       if(!spaced.length||touch.index-spaced[spaced.length-1].index>=7)
         spaced.push(touch);
     }
-    if(spaced.length<2)continue;
-    const floor=median(spaced.map(x=>x.price));
+    // Alternative to two identical retests: ONE recently confirmed swing low
+    // whose price also meets a rising EMA20 (independent confluence). Require
+    // a clear subsequent rebound and a recent pivot to avoid dead supports.
+    const multi=spaced.length>=2;
+    const eligibleTouches=multi?spaced:[pivot];
+    const method:IdxSupportPullbackPlan["method"]=multi?"RETEST_CLUSTER":"SWING_EMA20_CONFLUENCE";
+    if(!multi){
+      const emaDistance=Math.abs(pivot.price-ema20);
+      const after=recent.slice(pivot.index+1);
+      if(pivot.index<recent.length-34||
+        emaDistance>Math.max(atr14*1.15,report.close*0.012)||
+        !after.some(x=>x.close>=pivot.price+atr14*0.9))
+        continue;
+    }
+    groupsSeen++;
+    const floor=median(eligibleTouches.map(x=>x.price));
     if(floor>=report.close||floor<=0)continue;
-    const rawLow=Math.min(...spaced.map(x=>x.price))-0.20*atr14;
-    const rawHigh=Math.max(...spaced.map(x=>x.price))+0.30*atr14;
-    // A close beneath the zone invalidates the observed support thesis.
-    // Compare only bars AFTER the earliest confirmed swing in this cluster.
-    const afterward=recent.slice(spaced[0].index+1);
-    if(afterward.some(x=>x.close<rawLow))continue;
+    const rawLow=Math.min(...eligibleTouches.map(x=>x.price))-0.20*atr14;
+    const rawHigh=Math.max(...eligibleTouches.map(x=>x.price))+0.30*atr14;
+    // A later CLOSE below the support floor invalidates the setup, even if
+    // a wick briefly traded under it. Historical pivots remain descriptive.
+    const afterward=recent.slice(eligibleTouches[0].index+1);
+    if(afterward.some(x=>x.close<rawLow)){broken++;continue;}
     const zoneLow=alignIdxPrice(rawLow,tick,"DOWN");
     const zoneHigh=alignIdxPrice(rawHigh,tick,"UP");
     const entry=alignIdxPrice(floor+atr14*0.18,tick,"UP");
     const stop=alignIdxPrice(zoneLow-atr14*0.60,tick,"DOWN");
-    if(![zoneLow,zoneHigh,entry,stop].every(x=>x>0&&Number.isFinite(x))
-      ||!(stop<zoneLow&&zoneLow<=entry&&entry<=zoneHigh&&zoneHigh<report.close))
-      continue;
+    if(![zoneLow,zoneHigh,entry,stop].every(x=>x>0&&Number.isFinite(x))||
+      !(stop<zoneLow&&zoneLow<=entry&&entry<=zoneHigh&&zoneHigh<report.close)){
+      riskFailures++;continue;
+    }
     const distance=(report.close-entry)/report.close*100;
     const risk=entry-stop;
     if(distance<0||distance>8||
       distance>atr14/report.close*350||
-      risk/entry>0.08||risk<2*tick)
-      continue;
-    const resistance=highs.map(x=>x.price)
-      .filter(x=>x>=entry+1.5*risk)
-      .map(x=>alignIdxPrice(x,tick,"DOWN"))
-      .filter(x=>x>entry+1.5*risk-tick)
-      .sort((a,b)=>a-b);
-    const tp1=resistance[0];
-    if(tp1===undefined)continue; // No invented TP1 without a prior swing high.
+      risk/entry>0.08||risk<2*tick){
+      riskFailures++;continue;
+    }
+    const highsAbove=highs.map(x=>alignIdxPrice(x.price,tick,"DOWN"))
+      .filter(x=>x>entry).sort((a,b)=>a-b);
+    // Known near resistance inside 1R makes this setup unattractive; do not
+    // fabricate a breakout through that barrier to force projected TP.
+    if(highsAbove.length&&highsAbove[0]-entry<risk*1.0){
+      resistanceFailures++;continue;
+    }
+    const verified=highsAbove.find(x=>(x-entry)/risk>=1.48);
+    const tp1Source:IdxSupportPullbackPlan["tp1Source"]=verified===undefined?
+      "RISK_MULTIPLE_PROJECTION":"CONFIRMED_SWING_RESISTANCE";
+    const tp1=verified??alignIdxPrice(entry+1.6*risk,tick,"UP");
+    // Projection is clearly named; it is NOT a verified resistance.
     const tp2=alignIdxPrice(Math.max(entry+2.5*risk,tp1+tick),tick,"UP");
     const rr1=round((tp1-entry)/risk),rr2=round((tp2-entry)/risk);
-    if(!(stop<entry&&entry<tp1&&tp1<tp2)||rr1<1.48||rr2<2.4)
-      continue;
+    if(!(stop<entry&&entry<tp1&&tp1<tp2)||rr1<1.48||rr2<2.4){
+      riskFailures++;continue;
+    }
     candidates.push({
-      support:floor,touches:spaced,zoneLow,zoneHigh,
-      entry,stop,tp1,tp2,rr1,rr2,distance,risk,
+      support:floor,touches:eligibleTouches,method,
+      zoneLow,zoneHigh,entry,stop,tp1,tp2,tp1Source,rr1,rr2,distance,risk,
     });
   }
-  if(!candidates.length)
-    return reject("Belum ada support kuat dengan ≥2 swing low terkonfirmasi, belum jebol, zona entry di bawah close, dan TP resistance minimal sekitar 1,5R.");
+  if(!candidates.length){
+    const explanation=groupsSeen===0?
+      "Tidak ditemukan dua pantulan support yang independen ATAU swing low terbaru yang bertemu EMA20. Support satu pivot tetap ditampilkan sebagai area pantau, bukan entry.":
+      resistanceFailures>0?
+        "Area support ditemukan, tetapi resistance terdekat membuat reward/risk tidak cukup. Entry ditahan.":
+        riskFailures>0?
+          "Area support ditemukan, tetapi jarak ke entry, lebar stop atau zona fraksi harga membuat risiko tidak layak.":
+          broken>0?
+            "Support sebelumnya sudah ditembus penutupan setelah terbentuk; tidak layak menjadi entry.":
+            "Ada pola support, tetapi belum memenuhi seluruh syarat risiko dan konfirmasi.";
+    return reject(groupsSeen===0?"SUPPORT":"RISK",explanation);
+  }
   // Prefer nearest valid independently retested support; favor more touches
   // only when distance to price is similar, avoiding a too-distant low.
   candidates.sort((a,b)=>a.distance-b.distance||
@@ -166,6 +233,7 @@ export function analyzeIdxSupportPullback(
     b.support-a.support);
   const best=candidates[0];
   base.status="WATCH_PULLBACK";
+  base.method=best.method;
   base.zoneLow=best.zoneLow;base.zoneHigh=best.zoneHigh;
   base.support=alignIdxPrice(best.support,tick,"DOWN");
   base.touches=best.touches.length;
@@ -175,13 +243,18 @@ export function analyzeIdxSupportPullback(
   base.riskPerShare=best.risk;
   base.rewardRisk1=best.rr1;base.rewardRisk2=best.rr2;
   base.distanceFromClosePct=round(best.distance);base.tickSizeIDR=tick;
-  base.tp1Source="CONFIRMED_SWING_RESISTANCE";
+  base.tp1Source=best.tp1Source;
   base.tp2Source="RISK_MULTIPLE_PROJECTION";
   base.reasons=[
-    best.touches.length+" pantulan swing low terkonfirmasi pada "+best.touches.map(x=>x.date).join(", ")+".",
+    (best.method==="RETEST_CLUSTER"?
+      best.touches.length+" swing low terkonfirmasi berdekatan pada ":
+      "Satu swing low terkonfirmasi dengan konfluensi EMA20 pada ")+
+      best.touches.map(x=>x.date).join(", ")+".",
     "Close > EMA20 > EMA50, RSI14 "+round(rsi14)+"; belum ada verifikasi reversal pada sesi berjalan.",
     "Entry berada "+round(best.distance)+"% di bawah penutupan. Stop di bawah zona support dengan buffer ATR.",
-    "TP1 berasal dari swing high historis; TP2 adalah proyeksi ≥2,5R, BUKAN resistance terverifikasi.",
+    (best.tp1Source==="CONFIRMED_SWING_RESISTANCE"?
+      "TP1 di swing resistance terkonfirmasi; TP2 proyeksi minimal 2,5R.":
+      "TP1 1,6R dan TP2 minimal 2,5R PROYEKSI risiko, BUKAN resistance terverifikasi. Periksa hambatan harga di broker."),
     "Level memakai fraksi BEI dari penutupan EOD sebelumnya dan kedaluwarsa pada candle berikutnya.",
   ];
   return base;
