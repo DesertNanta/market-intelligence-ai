@@ -30,7 +30,7 @@ test("single-click Windows connector reuses expected read-only bridge",()=>{
 
 test("public landing matches actual shipped functionality rather than CSV-only MVP",()=>{
   const landing=read("apps/web/src/app/page.tsx");
-  assert.match(landing,/Market Pulse/);
+  assert.match(landing,/MARKET PULSE|News High Impact/);
   assert.match(landing,/XAUUSD/);
   assert.match(landing,/BEI/);
   assert.match(landing,/WAIT/);

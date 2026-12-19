@@ -17,7 +17,7 @@ const json=(x:unknown,status=200)=>NextResponse.json(x,{status,headers});
 // app_settings is user-writable: only accept HMAC-signed SERVER-produced
 // snapshots, bound to the authenticated user and current private EODHD key.
 // Change policy => invalidate prior signed snapshots that applied Rp5,000 cap.
-const cacheKey="idx_auto_recommendations_v4_price_floor";
+const cacheKey="idx_auto_recommendations_v5_support_only";
 type CandidateError={symbol:string;code:string;message:string};
 export type AutomaticIdxDiscoveryResponse={
   version:"IDX_AUTODISCOVERY_V2";
@@ -146,11 +146,11 @@ export async function GET(request:NextRequest){
         shortlisted:topBuys.length,
       },
       notes:[
-        "Kandidat BUY adalah hasil prioritas teknikal EOD bersyarat, BUKAN instruksi langsung membeli atau probabilitas keuntungan.",
+        "Kandidat BUY hanya pada support kuat di BAWAH penutupan EOD; menunggu pullback dan konfirmasi pantulan. BUKAN order broker.",
         "Skor 0–100 adalah heuristik pemeringkatan lokal dari EMA/RSI/volume/liquiditas dan tidak dilatih dengan hasil transaksi.",
         "Screener memfilter penutupan di atas Rp50 tanpa batas maksimum harga serta aktivitas volume, kemudian semua kandidat final harus lolos dua tahun laba, ROE, EPS, margin dan P/E dari API fundamental asli.",
         "Laba dan valuasi dinilai heuristik dengan laporan tahunan; tidak setara riset mendalam, koreksi corporate action dan rekomendasi finansial personal.",
-        "Pencarian awal mengambil maksimal 8 saham dan menampilkan sampai 5 kandidat. Ini bukan pemeriksaan seluruh saham BEI.",
+        "Pencarian awal mengambil maksimal 8 saham dan menampilkan sampai 5 kandidat. Tanpa support valid hasil WAIT. Ini bukan pemeriksaan seluruh BEI.",
         "Chart pihak ketiga memiliki sumber dan latensi terpisah dari EODHD; harga dapat berbeda.",
         "Jika tidak ada saham yang memenuhi semua syarat, daftar kosong adalah hasil yang benar (WAIT pasar sampel).",
         "Cache per akun dibatasi 30 menit dan ditandatangani server agar isi setting yang diubah lewat browser tidak menyamar sebagai Fundamental PASS.",

@@ -26,7 +26,7 @@ const required=[
   "lib/cloud-gold-spot.ts",
   "lib/news-scenario.ts",
 ];
-test("release preserves prior Gold, MT5, stocks, news and mobile subsystems",()=>{
+test("news-focused release retains historical modules without mounting Gold technical UI",()=>{
   for(const path of required){
     assert.ok(existsSync(src+path),"Missing pre-existing or required feature: "+path);
   }
@@ -34,13 +34,12 @@ test("release preserves prior Gold, MT5, stocks, news and mobile subsystems",()=
 test("phone dashboard uses cloud providers, not a local HFM bridge",()=>{
   const page=readFileSync(src+"app/workspace/mobile/page.tsx","utf8");
   const panels=readFileSync(src+"components/mobile-cloud-research-panels.tsx","utf8");
-  assert.match(page,/MarketEntryPulsePanel/);
-  assert.match(page,/MobileCloudUtilitiesPanels/);
   assert.match(page,/MobileCloudResearchPanels/);
+  assert.doesNotMatch(page,/MarketEntryPulsePanel|CloudGoldSpotStrip/);
   assert.match(panels,/UsMacroNewsPanel/);
   assert.match(panels,/GoldHighImpactNewsAnalyzerPanel/);
-  assert.match(panels,/GoldIntradayRetestPanel/);
-  assert.match(panels,/AutomaticBuyDiscovery/);
+  assert.doesNotMatch(panels,/GoldIntradayRetestPanel|MobileCloudGoldPanel/);
+  assert.match(panels,/IdxScreenerLauncher/);
   assert.doesNotMatch(page+panels,/http:\/\/127\.0\.0\.1|http:\/\/localhost/);
 });
 test("spot reference endpoint must never pretend to be broker order",()=>{

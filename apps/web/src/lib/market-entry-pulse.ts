@@ -133,7 +133,7 @@ export function evaluateIdxEntryPulse(
   const daysSince=(now.getTime()-tradingDate)/86400_000;
   if(!symbol||!/^[A-Z0-9]{2,7}$/.test(symbol)||close===null||
     close<=50||entry===null||sl===null||tp===null||
-    !prices("BUY",entry,sl,tp)||entry<close||entry>close*1.07||
+    !prices("BUY",entry,sl,tp)||entry>=close||entry<close*0.92||
     !Number.isFinite(daysSince)||daysSince<0||daysSince>5)
     return waiting("Data penutupan, tanggal, atau struktur entry BEI tidak valid.",source);
   if(mode==="DISCOVERY"&&(

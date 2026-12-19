@@ -52,7 +52,8 @@ function compact(item:RankedIdxCandidate):CloudIdxCandidate{
     s.decision!=="BUY"||s.entry===null||s.stopLoss===null||
     s.takeProfit1===null||s.close<=50||
     s.recentQuality!=="NO_FLAGS"||s.staleByCalendarDays||
-    !(s.stopLoss<s.entry&&s.entry<s.takeProfit1))
+    !(s.stopLoss<s.entry&&s.entry<s.takeProfit1&&
+      s.entry<s.close&&s.entry>=s.close*0.92))
     throw new Error("IDX daily candidate has unverified prices or fundamentals");
   return {symbol:item.symbol,name:item.name.slice(0,100),
     sector:item.sector?.slice(0,70)??null,score:item.score,

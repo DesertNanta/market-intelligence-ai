@@ -21,7 +21,7 @@ const issuer={
   entryDistancePercent:2,stopDistancePercent:4,
   summary:{
     decision:"BUY",close:1000,recentQuality:"NO_FLAGS",staleByCalendarDays:false,
-    entry:1020,stopLoss:975,takeProfit1:1080,
+    entry:980,stopLoss:950,takeProfit1:1080,
   },
 };
 function report(){
@@ -110,7 +110,7 @@ test("signed verified BUY cache accepts shares above Rp5,000 when entry, stop, a
   const x=report();
   for(const item of [...x.candidates,...x.topBuys]){
     item.summary.close=7500;
-    item.summary.entry=7600;
+    item.summary.entry=7400;
     item.summary.stopLoss=7300;
     item.summary.takeProfit1=8100;
   }

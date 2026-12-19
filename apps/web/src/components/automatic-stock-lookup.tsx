@@ -15,14 +15,11 @@ import type { SmcResearch } from "@/lib/smc-research";
 import type { ConfluenceReport } from "@/lib/research-confluence";
 import { ResearchEvidencePanel } from "@/components/research-evidence-panel";
 import { QuickIdxComparison } from "@/components/quick-idx-comparison";
-import { EodBacktestPanel } from "@/components/idx-eod-backtest-panel";
-import { ConditionalTradePlanPanel } from "@/components/conditional-trade-plan-panel";
+
 import type { ConditionalTradePlan } from "@/lib/conditional-trade-plan";
 import type { SignalOutcomeAudit } from "@/lib/signal-outcome-audit";
-import { SignalOutcomeAuditPanel } from "@/components/signal-outcome-audit-panel";
 import type { RecentSignalQuality } from "@/lib/recent-signal-quality";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
-import { IdxEntryReadinessPanel } from "@/components/idx-entry-readiness-panel";
 import { IdxDecisionBriefPanel } from "@/components/idx-decision-brief-panel";
 import type {IdxDecisionBrief} from "@/lib/idx-decision-brief";
 
@@ -482,28 +479,13 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
               : " Tidak ada anomali lama di luar jendela sinyal."}
             Pemeriksaan ini bukan verifikasi aksi korporasi atau harga bursa secara independen.
           </p>
-          <ConditionalTradePlanPanel plan={response.tradePlan}/>
-          {response.tradePlan.decision==="BUY"&&response.tradePlan.mainSetup&&
-            response.tradePlan.referenceDate&&response.tradePlan.referenceClose&&(
-            <IdxEntryReadinessPanel
-              key={report.symbol+"-"+response.tradePlan.referenceDate}
-              setup={{
-                market:"IDX",symbol:report.symbol,
-                referenceDate:response.tradePlan.referenceDate,
-                referenceClose:response.tradePlan.referenceClose,
-                decision:"BUY",
-                entry:response.tradePlan.mainSetup.entry,
-                stopLoss:response.tradePlan.mainSetup.stopLoss,
-                takeProfit1:response.tradePlan.mainSetup.takeProfit1,
-                vetoes:response.tradePlan.vetoes,
-              }}/>
-          )}
-          <SignalOutcomeAuditPanel audit={response.signalAudit}/>
+          <p className="rounded-xl border border-emerald-300/15 px-4 py-3 text-xs leading-6 text-emerald-100">
+            Strategi saham pada halaman ini hanya BUY di support terkonfirmasi.
+            Entry breakout historis tidak dipakai sebagai rekomendasi.
+            Jika zona support tidak lolos syarat, hasil adalah WAIT.
+          </p>
           <ResearchEvidencePanel report={report} structure={response.structure} confluence={response.confluence}/>
-          <EodBacktestPanel key={report.symbol + "-" + report.retrievedAt} symbol={report.symbol} bars={response.backtestBars}
-            provenance={{ symbol: report.symbol, source: report.source, currency: report.currency,
-              pricing: report.pricing, isRealtime: report.isRealtime,
-              lastTradingDate: report.lastTradingDate, close: report.close }}/>
+
 
           {audit && (
             <section className="work-card p-6" aria-label="Audit konsistensi data historis">

@@ -2,6 +2,7 @@ import { analyzeIdxEod } from "./automatic-stock-analysis.ts";
 import { inspectCandleQuality } from "./eod-chart-quality.ts";
 import { inspectRecentSignalQuality } from "./recent-signal-quality.ts";
 import { generateConditionalEodPlan } from "./conditional-trade-plan.ts";
+import {analyzeIdxSupportPullback} from "./idx-support-pullback.ts";
 import type { Candle } from "./market-csv.ts";
 
 export const MAX_AUTO_SCAN_STOCKS=5;
@@ -65,6 +66,11 @@ export function summarizeIdxWatchlistCandle(
   const full=inspectCandleQuality(candles);
   const scoped=inspectRecentSignalQuality(candles,full);
   const plan=generateConditionalEodPlan("IDX",symbol,candles,scoped.recent,now);
+  const support=analyzeIdxSupportPullback(symbol,candles,report,scoped,now);
+  const validSupport=plan.vetoes.length===0&&support.status==="WATCH_PULLBACK"&&
+    support.entry!==null&&support.entry<report.close&&support.stopLoss!==null&&
+    support.takeProfit1!==null&&support.takeProfit2!==null;
+  const exit=plan.stockExitAlert;
   return {
     symbol,source:"EODHD",timeframe:"1day",isRealtime:false,
     close:report.close,lastTradingDate:report.lastTradingDate,
@@ -74,12 +80,16 @@ export function summarizeIdxWatchlistCandle(
     atr14:report.atr14,relativeVolume20:report.relativeVolume20,
     recentQuality:scoped.recent.status,
     olderQualityFlags:scoped.historicalFlagsOutsideWindow,
-    decision:plan.decision,
-    stockExitOnly:plan.stockExitAlert!==null,
-    entry:plan.mainSetup?.entry??plan.stockExitAlert?.belowPrice??null,
-    stopLoss:plan.mainSetup?.stopLoss??null,
-    takeProfit1:plan.mainSetup?.takeProfit1??null,
-    takeProfit2:plan.mainSetup?.takeProfit2??null,
-    comment:plan.nextAction,
+    decision:validSupport?"BUY":exit?"SELL":"WAIT",
+    stockExitOnly:exit!==null,
+    entry:validSupport?support.entry:exit?.belowPrice??null,
+    stopLoss:validSupport?support.stopLoss:null,
+    takeProfit1:validSupport?support.takeProfit1:null,
+    takeProfit2:validSupport?support.takeProfit2:null,
+    comment:validSupport?
+      "WATCH BUY ON SUPPORT · entry indikatif hanya jika pullback memantul di broker; bukan order.":
+      exit?"SELL/EXIT: tinjau posisi saham yang dimiliki, tanpa short.":
+      "WAIT: "+(support.reasons[0]??support.vetoes[0]??"Tidak ada support yang tervalidasi."),
+
   };
 }

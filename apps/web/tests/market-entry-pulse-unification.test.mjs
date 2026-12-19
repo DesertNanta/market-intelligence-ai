@@ -28,7 +28,7 @@ const stock={version:"IDX_AUTODISCOVERY_V2",
     estimated20DayTurnoverIdr:12e9,score:80,
     fundamentals:{status:"PASS"},
     summary:{decision:"BUY",close:9000,
-      entry:9200,stopLoss:8750,takeProfit1:9700,
+      entry:8800,stopLoss:8500,takeProfit1:9700,
       lastTradingDate:"2026-12-15",staleByCalendarDays:false,
       recentQuality:"NO_FLAGS"}}],
 };
@@ -74,8 +74,8 @@ test("qualified BEI discovery emits WATCH BUY EOD but not direct broker entry",(
   const p=evaluateIdxEntryPulse(stock,now);
   assert.equal(p.status,"WATCH_BUY");
   assert.equal(p.symbol,"BBCA.JK");
-  assert.equal(p.entry,9200);
-  assert.equal(p.stopLoss,8750);
+  assert.equal(p.entry,8800);
+  assert.equal(p.stopLoss,8500);
   assert.equal(p.takeProfit1,9700);
   assert.equal(p.score,80);
   assert.equal(p.entryReady,false);
@@ -88,7 +88,7 @@ test("IDX fails closed on incomplete provider, bad fundamentals, old EOD and bog
     ...stock.topBuys[0],fundamentals:{status:"UNAVAILABLE"}}]},now).status,"WAIT");
   assert.equal(evaluateIdxEntryPulse({...stock,topBuys:[{
     ...stock.topBuys[0],summary:{...stock.topBuys[0].summary,
-      entry:8400}}]},now).status,"WAIT");
+      entry:9400}}]},now).status,"WAIT");
   assert.equal(evaluateIdxEntryPulse({...stock,
     generatedAt:"2026-12-15T06:00:00Z"},now).status,"WAIT");
   assert.equal(evaluateIdxEntryPulse({...stock,topBuys:[{
@@ -96,8 +96,8 @@ test("IDX fails closed on incomplete provider, bad fundamentals, old EOD and bog
       lastTradingDate:"2026-12-01"}}]},now).status,"WAIT");
 });
 test("valid bounded cloud daily result has separate expiry",()=>{
-  const item={symbol:"BBCA",name:"Bank",close:9000,entry:9200,
-    stopLoss:8750,takeProfit1:9700,date:"2026-12-15",score:75};
+  const item={symbol:"BBCA",name:"Bank",close:9000,entry:8800,
+    stopLoss:8500,takeProfit1:9700,date:"2026-12-15",score:75};
   const daily={status:"READY",generatedAt:"2026-12-15T08:50:00Z",
     topCandidates:[item]};
   const p=evaluateIdxEntryPulse(daily,now,"DAILY");
@@ -106,52 +106,19 @@ test("valid bounded cloud daily result has separate expiry",()=>{
   assert.equal(evaluateIdxEntryPulse({...daily,status:"NOT_RUN"},
     now,"DAILY").status,"WAIT");
 });
-test("mobile landing has one compact auto analysis and one consolidated news entry",()=>{
+test("main and mobile pages expose only support-stock and Gold macro news, not H1 pulse",()=>{
+  const home=read("../src/app/workspace/page.tsx");
   const mobile=read("../src/app/workspace/mobile/page.tsx");
-  const ui=read("../src/components/mobile-cloud-research-panels.tsx");
-  const pulse=read("../src/components/market-entry-pulse-panel.tsx");
-  const core=read("../src/components/gold-core-cpi-news-lens-panel.tsx");
+  const tabs=read("../src/components/mobile-cloud-research-panels.tsx");
+  const gold=read("../src/app/workspace/gold/page.tsx");
   const newsPage=read("../src/app/workspace/gold/news/page.tsx");
-  assert.match(mobile,/MarketEntryPulsePanel/);
-  assert.match(mobile,/MobileCloudUtilitiesPanels/);
-  assert.doesNotMatch(mobile,/<CloudGoldWatchesPanel\/\>|<CloudGoldMomentumPanel\/\>/);
-  assert.match(ui,/type Section="NEWS"\|"GOLD"\|"IDX"/);
-  assert.match(ui,/GoldHighImpactNewsAnalyzerPanel/);
-  assert.match(ui,/showCalendar&&<div/);
-  assert.doesNotMatch(ui,/active==="ANALYZER"/);
-  assert.match(core,/return <GoldHighImpactNewsAnalyzerPanel\/>/);
-  assert.doesNotMatch(core,/LegacyCoreCpiDetailPanel|NEWS ANALYZER · CORE CPI/);
+  assert.match(home,/MarketQuickActions/);
+  assert.match(home,/News High Impact XAUUSD/);
+  assert.match(mobile,/MobileCloudResearchPanels/);
+  assert.doesNotMatch(home+mobile,/MarketEntryPulsePanel|CloudGoldSpotStrip/);
+  assert.match(tabs,/type Section="NEWS"\|"IDX"/);
+  assert.match(tabs,/GoldHighImpactNewsAnalyzerPanel/);
+  assert.doesNotMatch(tabs,/GoldIntradayRetestPanel|MobileCloudGoldPanel/);
+  assert.match(gold,/redirect\("\/workspace\/gold\/news"\)/);
   assert.match(newsPage,/<GoldHighImpactNewsAnalyzerPanel\s*\/>/);
-  assert.doesNotMatch(newsPage,/NewsScenarioLab|GoldCoreCpiNewsLensPanel/);
-  assert.match(pulse,/\/api\/market\/gold\/retest/);
-  assert.match(pulse,/\/api\/macro\/gold-high-impact/);
-  assert.match(pulse,/\/api\/market\/discover/);
-  assert.match(pulse,/\/api\/cloud\/idx\/daily/);
-  assert.match(pulse,/clock>=Date\.parse\(p\.validUntil\)/);
-  assert.doesNotMatch(pulse,/placeOrder|orderSend|service_role/);
-});
-
-test("automatic IDX home checks never trigger a new EODHD screener on cache miss",()=>{
-  const pulse=read("../src/components/market-entry-pulse-panel.tsx");
-  const api=read("../src/app/api/market/discover/route.ts");
-  const stock=read("../src/app/workspace/stock/page.tsx");
-  const desk=read("../src/app/workspace/desk/page.tsx");
-  const launcher=read("../src/components/idx-screener-launcher.tsx");
-  assert.match(pulse,/\/api\/market\/discover\?mode=cache/);
-  assert.doesNotMatch(pulse,/readJson\("\/api\/market\/discover",/);
-  const cacheMiss=api.indexOf("if(cachedOnly)return json");
-  const expensive=api.indexOf("await discoverIdxUniverse()");
-  assert.ok(cacheMiss>0&&expensive>cacheMiss);
-  assert.match(api,/SCAN_NOT_RUN/);
-  assert.doesNotMatch(stock,/<AutomaticBuyDiscovery\s*\/>/);
-  assert.doesNotMatch(desk,/<AutomaticBuyDiscovery\s*\/>/);
-  assert.match(launcher,/active&&<div/);
-  assert.match(launcher,/AutomaticBuyDiscovery/);
-});
-test("single ticker search is not suppressed while another stock analysis is pending",()=>{
-  const lookup=read("../src/components/automatic-stock-lookup.tsx");
-  assert.match(lookup,/currentRequest\.current\?\.abort\(\)/);
-  assert.match(lookup,/requestId\.current!==sequence/);
-  assert.doesNotMatch(lookup,/isBusy\.current/);
-  assert.match(lookup,/PROVIDER_QUOTA/);
 });

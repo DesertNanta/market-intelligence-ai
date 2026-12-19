@@ -93,11 +93,11 @@ export function MarketQuickActions(){
       {samples.map(code=><button key={code} type="button"
         className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-[#d8eadc] hover:border-[#a8d8bd]"
         onClick={()=>openSymbol(code)}>{code}</button>)}
-      <Link href="/workspace/gold" className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-[#d8eadc]">
-        XAUUSD
+      <Link href="/workspace/gold/news" className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-[#d8eadc]">
+        News High Impact XAUUSD
       </Link>
       <Link href="/workspace/mobile" className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-[#d8eadc]">
-        News + market
+        Tampilan HP
       </Link>
     </div>
     <div className="mt-4 border-t border-white/10 pt-3">
@@ -131,7 +131,7 @@ export function MarketQuickActions(){
           Pencarian saham manual tetap dapat digunakan dengan paket API yang mendukung.
         </p>}
         <p className="sm:col-span-2 text-[11px] text-[#a9c0b0]">
-          Token terpasang tidak berarti kuota atau paket Forex/fundamental tersedia.
+          Token terpasang tidak berarti kuota atau paket fundamental tersedia.
           Tidak ada transaksi broker otomatis.
         </p>
       </div>}

@@ -17,7 +17,7 @@ export default async function StockAnalysisPage({
       <PageHeading
         eyebrow="SAHAM BEI"
         title="Rekomendasi Saham"
-        description="Emiten yang lolos filter beserta Entry, Take Profit, dan Stop Loss. Data EOD; transaksi tetap manual."
+        description="Entry BUY hanya di support terkonfirmasi di bawah penutupan EOD. Jika belum ada support valid, WAIT tanpa memaksakan harga. Broker dan fundamental tetap diverifikasi manual."
       />
       <AutomaticStockLookup initialQuery={initialQuery} />
       <IdxScreenerLauncher />

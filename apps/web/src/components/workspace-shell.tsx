@@ -2,21 +2,22 @@ import Link from "next/link";
 import { logout } from "@/app/login/actions";
 import {
   Activity, BarChart3, BookOpenText, CalendarClock, ChartNoAxesCombined, ChevronRight,
-  CircleHelp, Compass, Eye, Gem, LayoutDashboard, LogOut, Settings2, ShieldCheck,
+  CircleHelp, Compass, Eye, LayoutDashboard, LogOut, Settings2, ShieldCheck,
   TrendingUp, Waves, Smartphone,
 } from "lucide-react";
 
-const sections = [
+const primarySections = [
   { href: "/workspace", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/workspace/desk", label: "Decision Desk · Semua Pasar", icon: CalendarClock },
+  { href: "/workspace/stock", label: "Analisis Saham BEI", icon: BarChart3 },
+  { href: "/workspace/gold/news", label: "News High Impact XAUUSD", icon: CalendarClock },
+];
+const secondarySections = [
   { href: "/workspace/watchlist", label: "Watchlist", icon: Eye },
-  { href: "/workspace/stock", label: "Analisis Saham", icon: BarChart3 },
-  { href: "/workspace/gold", label: "Analisis Gold", icon: Gem },
-  { href: "/workspace/mobile", label: "Trading dari HP", icon: Smartphone },
-  { href: "/workspace/scanner", label: "CSV Screener", icon: Waves },
-  { href: "/workspace/history", label: "Jurnal Analisis", icon: BookOpenText },
-  { href: "/workspace/system", label: "Kesiapan Sistem", icon: Activity },
+  { href: "/workspace/history", label: "Jurnal", icon: BookOpenText },
+  { href: "/workspace/scanner", label: "Scanner Saham", icon: Waves },
   { href: "/workspace/settings", label: "Pengaturan", icon: Settings2 },
+  { href: "/workspace/system", label: "Kesiapan Sistem", icon: Activity },
+  { href: "/workspace/mobile", label: "Mode HP", icon: Smartphone },
 ];
 
 export function WorkspaceShell({
@@ -40,7 +41,7 @@ export function WorkspaceShell({
         </Link>
         <div className="mt-9 px-2 text-[10px] font-bold uppercase tracking-[.22em] text-slate-500">WORKSPACE</div>
         <nav className="mt-3 flex gap-1 overflow-x-auto md:flex-col md:overflow-visible" aria-label="Navigasi workspace">
-          {sections.slice(0,6).map(({ href, label, icon: Icon }) => (
+          {primarySections.map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href} className="workspace-nav-item flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white">
               <Icon size={17} className="shrink-0 text-[#91ada2]" />
               <span>{label}</span>
@@ -48,10 +49,10 @@ export function WorkspaceShell({
           ))}
           <details className="mt-3 shrink-0 rounded-xl border border-[#33403e] px-2 py-2">
             <summary className="cursor-pointer px-2 py-1 text-xs font-semibold text-[#bbc9c2]">
-              Alat lainnya · scanner, jurnal, pengaturan
+              Alat lainnya · watchlist, jurnal, pengaturan
             </summary>
             <div className="mt-2 flex flex-col gap-1">
-              {sections.slice(6).map(({ href, label, icon: Icon }) => (
+              {secondarySections.map(({ href, label, icon: Icon }) => (
                 <Link key={href} href={href} className="workspace-nav-item flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-400 hover:bg-white/5 hover:text-white">
                   <Icon size={16} className="shrink-0 text-[#91ada2]" />
                   <span>{label}</span>

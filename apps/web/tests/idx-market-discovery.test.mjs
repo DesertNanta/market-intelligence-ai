@@ -87,14 +87,14 @@ test("provider quota or bad auth never trigger unrestricted fallback scanning",a
     error=>error instanceof MarketDataError && error.code==="PROVIDER_NOT_CONFIGURED");
 });
 
-test("real downloaded EOD hypothetically bullish yields BUY with a transparent non-probabilistic priority score",()=>{
+test("real EOD bullish with confirmed support produces BUY only below close and a non-probabilistic score",()=>{
   const bars=fixture();
   const frozen=JSON.stringify(bars);
   const r=rankIdxCandidate(candidate(),bars,now);
   assert.equal(r.eligibleBuy,true);
   assert.equal(r.summary.decision,"BUY");
   assert.ok(r.score>0&&r.score<=100);
-  assert.ok(r.summary.entry>r.summary.close);
+  assert.ok(r.summary.entry<r.summary.close);
   assert.ok(r.summary.takeProfit1>r.summary.entry);
   assert.ok(r.estimated20DayTurnoverIdr>1e9);
   assert.ok(!("winProbability" in r));
@@ -206,7 +206,7 @@ test("stocks over Rp5,000 are not rejected solely for price; floor is strictly a
 test("WAIT/SELL without a BUY plan is not incorrectly diagnosed as too-distant entry or stop",()=>{
   const declining=rankIdxCandidate(candidate(),fixture(-1.5),now);
   assert.notEqual(declining.summary.decision,"BUY");
-  assert.ok(declining.eligibilityReasons.some(x=>x.includes("Tidak ada setup BUY")));
+  assert.ok(declining.eligibilityReasons.some(x=>x.includes("Belum ada setup BUY")));
   assert.ok(!declining.eligibilityReasons.some(x=>x.includes("Entry breakout BUY")));
   assert.ok(!declining.eligibilityReasons.some(x=>x.includes("Stop BUY")));
 });

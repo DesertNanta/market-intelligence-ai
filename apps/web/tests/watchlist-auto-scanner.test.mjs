@@ -40,7 +40,7 @@ test("a malicious or excessively large watchlist cannot exceed five provider tar
   }
 });
 
-test("positive EOD trend produces compact conditional BUY without raw candles or live quote",()=>{
+test("a bullish trend that qualifies must show support BUY below close rather than breakout above",()=>{
   const candles=history();
   const before=JSON.stringify(candles);
   const scan=summarizeIdxWatchlistCandle("BBCA",candles,now);
@@ -50,7 +50,7 @@ test("positive EOD trend produces compact conditional BUY without raw candles or
   assert.equal(scan.isRealtime,false);
   assert.equal(scan.decision,"BUY");
   assert.equal(scan.stockExitOnly,false);
-  assert.ok(scan.entry>scan.close);
+  assert.ok(scan.entry<scan.close);
   assert.ok(scan.takeProfit1>scan.entry);
   assert.ok(scan.stopLoss<scan.entry);
   assert.equal(scan.lastTradingDate,"2026-12-02");
@@ -91,4 +91,22 @@ test("invalid names and too short data cannot silently become recommendations",(
     assert.throws(()=>summarizeIdxWatchlistCandle(symbol,candles,now));
   }
   assert.throws(()=>summarizeIdxWatchlistCandle("BBCA",candles.slice(0,1),now));
+});
+
+test("two independent support retests produce BUY below close with valid stop and target",()=>{
+  const start=Date.UTC(2026,7,1);
+  const candles=Array.from({length:140},(_,i)=>{
+    const close=i<110?1024+23*Math.sin(i*.43):
+      1020+(i-110)*.9+7*Math.sin(i*.85);
+    const epoch=start+i*86400000;
+    return {time:new Date(epoch).toISOString(),epoch,open:close-1,
+      high:close+10,low:close-10,close,volume:850000+i*1500};
+  });
+  const result=summarizeIdxWatchlistCandle("BBRI",candles,
+    new Date(candles.at(-1).epoch+86400000));
+  assert.equal(result.decision,"BUY",result.comment);
+  assert.ok(result.entry<result.close);
+  assert.ok(result.stopLoss<result.entry);
+  assert.ok(result.entry<result.takeProfit1);
+  assert.match(result.comment,/SUPPORT/);
 });

@@ -3,17 +3,14 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const src=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 
-test("Decision Desk opens with quick stock analysis and market pulse, with expensive screens optional",()=>{
+test("Decision Desk has stock + news as main destinations with optional support screener",()=>{
   const desk=src("../src/app/workspace/desk/page.tsx");
   const quick=desk.indexOf("<MarketQuickActions/>");
-  const pulse=desk.indexOf("<MarketEntryPulsePanel/>");
   const scan=desk.indexOf("<IdxScreenerLauncher/>");
-  const hfm=desk.indexOf("<HfmMt5ReadOnlyPanel/>");
-  assert.ok(quick>=0&&pulse>quick&&scan>pulse&&hfm>scan);
+  assert.ok(quick>=0&&scan>quick);
+  assert.match(desk,/News High Impact XAUUSD/);
   assert.match(desk,/title="Decision Desk"/);
-  assert.match(desk,/IdxScreenerLauncher/);
-  assert.match(desk,/HFM MT5 lokal/);
-  assert.doesNotMatch(desk,/<details[^>]+\sopen(?:[=\s>])/);
+  assert.doesNotMatch(desk,/MarketEntryPulsePanel|HfmMt5ReadOnlyPanel|HfmV2ForwardResearchPanel/);
 });
 test("Gold calm daily desk gates the legacy technical research and hides long details",()=>{
   const gold=src("../src/components/hfm-mt5-readonly-panel.tsx");
@@ -32,21 +29,21 @@ test("Gold calm daily desk gates the legacy technical research and hides long de
 test("IDX cards show eligible topBuys with EOD date and Entry SL TP",()=>{
   const stock=src("../src/components/automatic-buy-discovery.tsx");
   assert.match(stock,/\{report\.topBuys\.map\(\(item\)=>/);
-  assert.match(stock,/BUY BERSYARAT · EOD/);
-  for(const label of ["Entry","Stop Loss","Take Profit 1","Take Profit 2"])
+  assert.match(stock,/PANTAU BUY DI SUPPORT · EOD/);
+  for(const label of ["Entry di support","Stop Loss","Take Profit 1","Take Profit 2"])
     assert.ok(stock.includes('["'+label+'",rupiah(p.'));
   assert.match(stock,/Detail fundamental, skor, dan kualitas data/);
   assert.match(stock,/Emiten belum lolos filter \(opsional\)/);
   assert.doesNotMatch(stock,/<details\s+open=/);
   assert.match(stock,/onClick=\{\(\)=>setSelected\(item\.symbol\)\}/);
 });
-test("asset-specific pages put minimal UI first; optional query opens ticker search",()=>{
+test("stock lookup is first and Gold legacy page redirects to consolidated news",()=>{
   const gold=src("../src/app/workspace/gold/page.tsx");
   const stock=src("../src/app/workspace/stock/page.tsx");
-  assert.ok(gold.indexOf("<CloudGoldSpotStrip/>")<gold.indexOf("<GoldIntradayRetestPanel/>"));
-  assert.ok(gold.indexOf("<GoldIntradayRetestPanel/>")<gold.indexOf("<HfmMt5ReadOnlyPanel/>"));
-  assert.match(gold,/Penelitian dan jurnal Gold lanjutan/);
-  assert.ok(stock.indexOf("<AutomaticStockLookup initialQuery={initialQuery} />")<stock.indexOf("<IdxScreenerLauncher />"));
+  assert.match(gold,/redirect\("\/workspace\/gold\/news"\)/);
+  assert.doesNotMatch(gold,/GoldIntradayRetestPanel|CloudGoldSpotStrip|HfmMt5ReadOnlyPanel/);
+  assert.ok(stock.indexOf("<AutomaticStockLookup initialQuery={initialQuery} />")<
+    stock.indexOf("<IdxScreenerLauncher />"));
   assert.match(stock,/<IdxScreenerLauncher \/>/);
   const lazy=src("../src/components/idx-screener-launcher.tsx");
   assert.match(lazy,/active&&<div/);

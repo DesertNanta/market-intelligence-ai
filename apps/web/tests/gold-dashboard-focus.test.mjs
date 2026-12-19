@@ -6,21 +6,15 @@ function read(relative) {
   return readFileSync(new URL(relative, import.meta.url), "utf8");
 }
 
-test("Gold workspace exposes independently sourced cloud spot and conditional H1 first, with local HFM optional", () => {
-  const page = read("../src/app/workspace/gold/page.tsx");
-  assert.match(page, /<CloudGoldSpotStrip\s*\/>/);
-  assert.match(page, /<GoldIntradayRetestPanel\s*\/>/);
-  assert.match(page, /<HfmV2ForwardResearchPanel\s*\/>/);
-  assert.match(page, /<HfmMt5ReadOnlyPanel\s*\/>/);
-  const spot=page.indexOf("<CloudGoldSpotStrip/>");
-  const h1=page.indexOf("<GoldIntradayRetestPanel/>");
-  const hfm=page.indexOf("<HfmMt5ReadOnlyPanel/>");
-  assert.ok(spot>=0&&h1>spot&&hfm>h1);
-  const retired=["MarketCsvWorkbench","AutomaticGoldLookup","GoldTradingViewSignalPanel"];
-  for(const name of retired)assert.doesNotMatch(page,new RegExp("<"+name+"\\b"));
-  assert.doesNotMatch(page, /<.*Phase [345]/);
+test("Gold technical workspace is retired and delegates to news-only route",()=>{
+  const page=read("../src/app/workspace/gold/page.tsx");
+  const news=read("../src/app/workspace/gold/news/page.tsx");
+  const shell=read("../src/components/workspace-shell.tsx");
+  assert.match(page,/redirect\("\/workspace\/gold\/news"\)/);
+  assert.match(news,/GoldHighImpactNewsAnalyzerPanel/);
+  assert.match(shell,/href: "\/workspace\/gold\/news"/);
+  assert.doesNotMatch(page,/CloudGoldSpotStrip|GoldIntradayRetestPanel|HfmMt5ReadOnlyPanel|HfmV2ForwardResearchPanel/);
 });
-
 test("Daily research view is concise with advanced audit hidden by native details", () => {
   const research = read("../src/components/hfm-v2-forward-research-panel.tsx");
   const details = research.indexOf("<details ");
