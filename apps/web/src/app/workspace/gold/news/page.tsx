@@ -6,8 +6,8 @@ export const metadata = { title: "News Intelligence XAUUSD | Market Intelligence
 
 export default function GoldNewsPage() {
   return <div className="space-y-5">
-    <PageHeading eyebrow="MACRO RESEARCH" title="News Intelligence · XAUUSD" description="News Analyzer lengkap untuk berita berdampak tinggi AS, disertai skenario pilihan dan verifikasi sumber." />
-    <Link href="/workspace/gold" className="inline-block text-sm text-cyan-300 hover:underline">← Kembali ke Analisis Gold</Link>
+    <PageHeading eyebrow="MACRO RESEARCH" title="News High Impact · XAUUSD" description="Fokus CPI, PPI, NFP, FOMC dan berita makro berdampak tinggi lain. Skenario actual versus forecast merupakan analisa dampak news, bukan analisa teknikal Gold biasa." />
+    <Link href="/workspace" className="inline-block text-sm text-cyan-300 hover:underline">← Kembali ke Dashboard</Link>
     <GoldHighImpactNewsAnalyzerPanel />
   </div>;
 }
