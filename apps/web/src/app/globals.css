@@ -4,23 +4,23 @@
 
 :root {
   color-scheme: dark;
-  background: #090d16;
-  color: #e7edf5;
+  background: #11161b;
+  color: #e5ebe8;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  background:
-    radial-gradient(ellipse 90% 58% at 88% -25%, rgba(12, 146, 186, .11), transparent 65%),
-    #090d16;
+  background: #11161b;
   font-family: Arial, Helvetica, sans-serif;
 }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 input, textarea, select { color-scheme: dark; }
-::selection { background: rgba(34,211,238,.28); }
+::selection { background: rgba(157,195,182,.28); }
+:focus-visible { outline: 2px solid #a3c9bd; outline-offset: 3px; }
+details > summary:focus-visible { outline-offset: 4px; }
 
 .app-layout { display: grid; grid-template-columns: 258px minmax(0, 1fr); }
 .app-sidebar {
@@ -30,16 +30,16 @@ input, textarea, select { color-scheme: dark; }
   display: flex;
   flex-direction: column;
   padding: 26px 17px 24px;
-  background: linear-gradient(180deg,#0f1825 0%,#0c131f 100%);
-  border-right: 1px solid rgba(148,163,184,.1);
+  background: linear-gradient(180deg,#171e23 0%,#141a20 100%);
+  border-right: 1px solid rgba(177,190,185,.13);
 }
 .app-content { min-height: 100vh; }
 .workspace-nav-item:hover { color: white; }
 .work-card {
-  border: 1px solid rgba(148,163,184,.11);
-  background: linear-gradient(145deg, rgba(22,32,49,.85), rgba(13,21,35,.93));
-  border-radius: 19px;
-  box-shadow: 0 15px 35px rgba(0,0,0,.08);
+  border: 1px solid rgba(160,179,173,.14);
+  background: #191f24;
+  border-radius: 17px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.06);
 }
 .work-input {
   width: 100%;
@@ -47,12 +47,12 @@ input, textarea, select { color-scheme: dark; }
   border: 1px solid rgba(148,163,184,.25);
   border-radius: 11px;
   padding: .69rem .85rem;
-  background: rgba(3,10,23,.65);
-  color: #e2e8f0;
+  background: rgba(15,21,26,.75);
+  color: #e5ebe8;
   outline: none;
   font-size: 14px;
 }
-.work-input:focus { border-color: rgba(34,211,238,.7); box-shadow: 0 0 0 3px rgba(34,211,238,.08); }
+.work-input:focus { border-color: rgba(157,195,182,.75); box-shadow: 0 0 0 3px rgba(157,195,182,.08); }
 .work-input::placeholder { color: #64748b; }
 .work-button {
   display: inline-flex;
@@ -60,21 +60,21 @@ input, textarea, select { color-scheme: dark; }
   align-items: center;
   gap: 8px;
   border-radius: 11px;
-  background: #39d5e5;
-  color: #07131d;
+  background: #a3c9bd;
+  color: #14241e;
   padding: .75rem 1rem;
   font-size: 13px;
   font-weight: 750;
   transition: background .15s, transform .15s;
 }
-.work-button:hover { background: #8eeaf2; transform: translateY(-1px); }
+.work-button:hover { background: #bddcd1; transform: translateY(-1px); }
 .work-button:disabled { opacity: .5; cursor: not-allowed; }
 .work-button-secondary {
   display: inline-flex;
   justify-content: center;
   align-items: center;
   gap: 8px;
-  border: 1px solid rgba(148,163,184,.23);
+  border: 1px solid rgba(165,185,176,.25);
   border-radius: 11px;
   background: rgba(255,255,255,.035);
   color: #cbd5e1;
@@ -83,10 +83,10 @@ input, textarea, select { color-scheme: dark; }
   font-weight: 600;
 }
 .work-button-secondary:hover { background: rgba(255,255,255,.07); }
-.work-label { display: block; margin-bottom: 8px; font-size: 12px; color: #a7b6cd; font-weight: 650; }
-.work-tag { display: inline-flex; border: 1px solid rgba(148,163,184,.2); background: rgba(148,163,184,.07); border-radius: 50px; padding: 5px 9px; font-size: 10px; letter-spacing: .03em; color: #a9b6cb; font-weight: 700; }
+.work-label { display: block; margin-bottom: 8px; font-size: 12px; color: #aebbb4; font-weight: 650; }
+.work-tag { display: inline-flex; border: 1px solid rgba(148,163,184,.2); background: rgba(148,163,184,.07); border-radius: 50px; padding: 5px 9px; font-size: 10px; letter-spacing: .03em; color: #afbbb5; font-weight: 700; }
 .work-table { width: 100%; border-collapse: collapse; text-align: left; }
-.work-table th { color: #6f8098; text-transform: uppercase; letter-spacing: .07em; font-size: 10px; font-weight: 750; padding: 15px; border-bottom: 1px solid rgba(148,163,184,.1); }
+.work-table th { color: #9daea7; text-transform: uppercase; letter-spacing: .07em; font-size: 10px; font-weight: 750; padding: 15px; border-bottom: 1px solid rgba(148,163,184,.1); }
 .work-table td { padding: 15px; border-bottom: 1px solid rgba(148,163,184,.07); font-size: 13px; }
 .work-table tr:last-child td { border-bottom: 0; }
 

@@ -1,0 +1,116 @@
+"use client";
+import {ArrowDownRight,ShieldAlert,Target} from "lucide-react";
+import type {IdxDecisionBrief} from "@/lib/idx-decision-brief";
+
+const rupiah=(n:number|null)=>n===null||!Number.isFinite(n)||n<=0?"—":
+  "Rp"+n.toLocaleString("id-ID",{maximumFractionDigits:2});
+
+/** One answer per ticker. Never display breakout triggers or levels above close. */
+export function IdxDecisionBriefPanel({brief}:{brief:IdxDecisionBrief}){
+  const pull=brief.pullbackPlan;
+  const isPullback=brief.action==="WATCH_PULLBACK"&&
+    pull?.status==="WATCH_PULLBACK"&&pull.entry!==null&&
+    pull.entry<brief.referenceClose;
+  const isExit=brief.action==="REVIEW_EXIT";
+  const isDataIssue=brief.condition==="DATA_PERLU_CEK";
+  const statusClass=isPullback?"border-emerald-300/30 text-emerald-100":
+    isExit?"border-rose-300/30 text-rose-100":"border-amber-300/30 text-amber-100";
+  return <section className="work-card overflow-hidden border-[#486353]"
+    aria-label="Kesimpulan analisis saham entry di support, stop loss dan take profit">
+    <div className="border-b border-white/10 bg-[#18312a] p-4 sm:p-5">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#b6dfc4]">
+        ANALISIS SAHAM · {brief.symbol}.JK · SUPPORT ONLY
+      </p>
+      <h2 className="mt-1 text-xl font-bold text-white">
+        Kondisi saham dan harga entry di support
+      </h2>
+      <p className="mt-1 text-xs text-slate-300">
+        Berdasarkan candle penutupan EODHD {brief.asOf}, bukan harga broker live.
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-white/15 bg-white/[.035] p-3">
+          <p className="text-[11px] uppercase text-slate-400">Kondisi teknikal</p>
+          <p className="mt-1 text-lg font-bold text-white">{brief.conditionLabel}</p>
+          <p className="mt-2 text-xs leading-5 text-slate-300">{brief.conditionReason}</p>
+        </div>
+        <div className={"rounded-xl border bg-white/[.025] p-3 "+statusClass}>
+          <p className="text-[11px] uppercase opacity-80">Keputusan entry saham</p>
+          <p className="mt-1 text-lg font-bold">{brief.actionLabel}</p>
+          <p className="mt-2 text-xs leading-5">{brief.actionReason}</p>
+        </div>
+      </div>
+      <p className="mt-3 text-sm leading-6 text-slate-100">
+        <strong>Tindakan:</strong> {brief.waitInstruction}
+      </p>
+    </div>
+    <div className="p-4 sm:p-5">
+      {isPullback&&pull&&<section className="mb-4 rounded-xl border border-emerald-300/25 bg-emerald-300/[.045] p-4"
+        aria-label="Support terkonfirmasi untuk pemantauan buy">
+        <p className="flex items-center gap-2 text-xs font-bold text-emerald-200">
+          <Target size={15}/> PANTAU BUY ON PULLBACK · BUKAN ORDER
+        </p>
+        <p className="mt-2 text-lg font-bold text-white">
+          Zona support {rupiah(pull.zoneLow)} – {rupiah(pull.zoneHigh)}
+        </p>
+        <p className="mt-2 text-xs leading-5 text-slate-300">
+          Terbentuk dari {pull.touches} pivot low terkonfirmasi:
+          {" "}{pull.touchDates.join(", ")}. Entry berada
+          {" "}{pull.distanceFromClosePct?.toFixed(2)}% di bawah penutupan.
+          Pantau pantulan setelah harga menyentuh zona; stop tidak menjamin batas rugi ketika gap.
+        </p>
+        <p className="mt-2 text-xs leading-5 text-amber-100">{pull.confirmation}</p>
+      </section>}
+      {!isPullback&&!isDataIssue&&<p className="mb-4 rounded-lg border border-amber-200/20 p-3 text-xs leading-6 text-amber-100">
+        <strong>WAIT · tidak ada entry BUY yang dapat digunakan.</strong>
+        {" "}{pull?.reasons[0]??pull?.vetoes[0]??"Support belum cukup terkonfirmasi."}
+        {" "}Sistem tidak menggantinya dengan harga breakout di atas penutupan.
+      </p>}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {([
+          ["Harga EOD",brief.referenceClose],
+          ["Tunggu di support",isPullback?pull.entry:null],
+          ["Entry BUY",isPullback?pull.entry:null],
+          ["Stop loss",isPullback?pull.stopLoss:null],
+          ["Take profit 1",isPullback?pull.takeProfit1:null],
+          ["Take profit 2",isPullback?pull.takeProfit2:null],
+        ] as [string,number|null][]).map(([label,n])=><div key={label}
+          className="min-w-0 rounded-lg border border-white/10 bg-white/[.025] p-3">
+          <p className="text-[11px] text-slate-400">{label}</p>
+          <p className="mt-2 break-words text-base font-bold tabular-nums text-white">{rupiah(n)}</p>
+        </div>)}
+      </div>
+      {isExit&&brief.exitBelow!==null&&<div className="mt-4 rounded-xl border border-rose-300/25 p-3">
+        <p className="flex items-center gap-2 text-sm font-semibold text-rose-100">
+          <ArrowDownRight size={17}/> Tinjau risiko saham yang sudah dimiliki
+        </p>
+        <p className="mt-1 text-sm text-slate-200">
+          Evaluasi posisi jika harga turun di bawah {rupiah(brief.exitBelow)}.
+          Tidak ada short-selling atau rekomendasi BUY ketika tren turun.
+        </p>
+      </div>}
+      <p className="mt-4 text-xs leading-5 text-slate-400">
+        Support historis 20 sesi {rupiah(brief.support)} · Resistance historis 20 sesi
+        {" "}{rupiah(brief.resistance)}. TP1 berasal dari swing resistance; TP2
+        merupakan proyeksi R/R, bukan jaminan harga akan tercapai.
+      </p>
+      <div className="mt-4 rounded-lg border border-amber-300/20 p-3">
+        <p className="flex items-center gap-2 text-xs font-semibold text-amber-100">
+          <ShieldAlert size={15}/> Status fundamental dan eksekusi
+        </p>
+        <p className="mt-1 text-xs leading-5 text-slate-300">
+          BAGUS/BURUK hanya teknikal, fundamental emiten belum diverifikasi di pencarian ini.
+          Harga broker, spread, lot, corporate action dan sesi harus dicek manual.
+          Tidak ada order otomatis. Jika terjadi candle EOD baru, rencana harus dihitung ulang.
+        </p>
+      </div>
+      <details className="mt-3 rounded-lg border border-white/10 p-3">
+        <summary className="cursor-pointer text-xs font-semibold text-slate-200">Indikator dan alasan WAIT</summary>
+        <div className="mt-2 space-y-1">
+          {brief.explanations.map((line,i)=><p key={i} className="text-xs text-slate-300">{line}</p>)}
+          {brief.blockers.map((line,i)=><p key={"block-"+i} className="text-xs text-amber-100">{line}</p>)}
+          {pull?.vetoes.map((line,i)=><p key={"pull-"+i} className="text-xs text-amber-100">{line}</p>)}
+        </div>
+      </details>
+    </div>
+  </section>;
+}

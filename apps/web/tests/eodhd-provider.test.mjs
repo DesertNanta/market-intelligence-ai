@@ -159,3 +159,18 @@ test("provider future-dated candles are rejected", async () => {
     (e) => e instanceof MarketDataError && e.code === "DATA_UNUSABLE",
   );
 });
+
+test("other IDX tickers route to distinct EODHD .JK symbols instead of BBCA fallback", async () => {
+  for (const symbol of ["BBRI","TLKM","BMRI","ANTM","UNTR","GOTO"]) {
+    assert.deepEqual(parseIdxQuery(symbol),{kind:"TICKER",term:symbol});
+    let called="";
+    const candles=await fetchIdxDailyCandles(symbol,"test-only-key",async (url)=>{
+      called=url;
+      return json(rows);
+    },new Date("2026-12-03T00:00:00Z"));
+    assert.equal(new URL(called).pathname,"/api/eod/"+symbol+".JK");
+    assert.equal(candles.length,2);
+  }
+  assert.equal(parseIdxQuery("ANTAM").kind,"NAME");
+  assert.deepEqual(parseIdxQuery("AB123.JK"),{kind:"TICKER",term:"AB123"});
+});
