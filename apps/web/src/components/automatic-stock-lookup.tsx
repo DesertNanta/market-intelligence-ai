@@ -131,15 +131,21 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<QueryResponse | null>(null);
   const [lastQuery, setLastQuery] = useState("");
-  const isBusy=useRef(false);
+  const requestId=useRef(0);
+  const currentRequest=useRef<AbortController|null>(null);
   const report = response?.ok ? response.report : null;
   // Browser-only recalculation of returned data; no additional provider request.
   const audit = response?.ok ? auditStockResponse(response.report, response.dailyBars) : null;
 
   const run=useCallback(async (search: string) => {
     const value = search.trim().slice(0, 70);
-    if (!value || isBusy.current) return;
-    isBusy.current=true;
+    if (!value) return;
+    // Latest requested symbol ALWAYS wins; never leave the previous BBCA card
+    // behind when BBRI, TLKM or another ticker is selected in quick succession.
+    const sequence=++requestId.current;
+    currentRequest.current?.abort();
+    const controller=new AbortController();
+    currentRequest.current=controller;
     setQuery(value);
     setLoading(true);
     setResponse(null);
@@ -147,24 +153,33 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
     try {
       const res = await fetch("/api/market/analyze?q=" + encodeURIComponent(value), {
         cache: "no-store",
+        credentials: "same-origin",
         headers: { Accept: "application/json" },
+        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20_000)]),
       });
       const data: QueryResponse = await res.json();
+      if (requestId.current!==sequence) return;
       if (!data || typeof data !== "object" || !("ok" in data)) {
         throw new Error("Format jawaban tidak sesuai.");
       }
       setResponse(data);
     } catch {
+      if(requestId.current!==sequence)return;
       setResponse({
         ok: false,
         code: "NETWORK_ERROR",
-        message: "Tidak dapat menghubungi server analisis. Periksa koneksi atau coba lagi.",
+        message: "Tidak dapat mengambil data "+value+". Periksa koneksi atau coba kembali.",
       });
     } finally {
-      isBusy.current=false;
-      setLoading(false);
+      if(requestId.current===sequence){
+        currentRequest.current=null;
+        setLoading(false);
+      }
     }
   },[]);
+
+  // Avoid state updates from an obsolete request after unmount.
+  useEffect(()=>()=>{currentRequest.current?.abort();requestId.current++;},[]);
 
   // Clicking a ranked market candidate opens the complete analysis directly.
   // Defer from the effect body to avoid synchronous React state cascades.
@@ -241,6 +256,10 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
                   : "Belum dapat menampilkan analisis"}
               </h3>
               <p className="mt-2 text-sm leading-6 text-slate-300">{response.message}</p>
+              <p className="mt-2 text-xs text-slate-400">Permintaan: <strong>{lastQuery}</strong> · Diagnostik: {response.code}</p>
+              {response.code==="PROVIDER_QUOTA"&&<p className="mt-2 text-xs leading-5 text-amber-100">Batas panggilan EODHD tercapai; ini tidak berarti saham tersebut tidak terdaftar. Hindari screener massal dan coba lagi setelah reset kuota penyedia.</p>}
+              {response.code==="SYMBOL_NOT_FOUND"&&<p className="mt-2 text-xs leading-5 text-amber-100">Cek ejaan kode dan sufiks .JK. Tidak ditemukan di provider bukan bukti saham tidak tercatat di BEI.</p>}
+              {response.code==="DATA_UNUSABLE"&&<p className="mt-2 text-xs leading-5 text-amber-100">Respons provider tidak memenuhi validasi OHLC atau belum memiliki riwayat yang cukup. Tidak membuat harga buatan untuk mengisi kekosongan.</p>}
               {response.code === "PROVIDER_NOT_CONFIGURED" && (
                 <p className="mt-3 text-xs leading-6 text-slate-400">
                   Admin aplikasi perlu menambahkan <code>EODHD_API_TOKEN</code> sebagai

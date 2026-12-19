@@ -57,9 +57,9 @@ export function MarketEntryPulsePanel(){
     let idxReport:unknown=null;
     let idxSource:"DAILY"|"DISCOVERY"="DAILY";
     let idxError="";
-    // Prefer shared daily cache. It prevents expensive EODHD calls on every
-    // open after a successful scheduled scan. If not configured or absent,
-    // reuse the existing account-owned 30-minute HMAC-signed discovery cache.
+    // Prefer shared daily snapshot, then read ONLY an existing signed
+    // per-user discovery cache. Never start an 8-ticker provider scan
+    // automatically on page open or browser visibility change.
     const snapshot=daily.status==="fulfilled"&&isRecord(daily.value)?
       daily.value.snapshot:null;
     if(isRecord(snapshot)&&snapshot.status==="READY"){
@@ -67,7 +67,7 @@ export function MarketEntryPulsePanel(){
     }else{
       idxSource="DISCOVERY";
       try{
-        const res=await readJson("/api/market/discover",29);
+        const res=await readJson("/api/market/discover?mode=cache",12);
         if(!isRecord(res)||!isRecord(res.data))
           throw Error("Tidak ada hasil screener terverifikasi.");
         idxReport=res.data;
@@ -172,8 +172,8 @@ export function MarketEntryPulsePanel(){
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
       <p className="text-[11px] text-[#b1c1b5]">
         {phase.lastChecked?"Terakhir: "+seen(phase.lastChecked):
-          "Sumber sedang diperiksa."} · Sumber saham dapat memakai kuota EODHD
-        bila cache harian belum terisi.
+          "Sumber sedang diperiksa."} · Status saham membaca cache tanpa menghabiskan kuota EODHD.
+        Jalankan screener hanya bila Anda memilihnya.
       </p>
       <div className="flex gap-3 text-xs">
         <Link href="/workspace/gold" className="text-[#d0e7d6] underline">

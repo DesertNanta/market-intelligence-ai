@@ -1,7 +1,7 @@
 import {PageHeading} from "@/components/workspace-shell";
 import {MarketQuickActions} from "@/components/market-quick-actions";
 import {MarketEntryPulsePanel} from "@/components/market-entry-pulse-panel";
-import {AutomaticBuyDiscovery} from "@/components/automatic-buy-discovery";
+import {IdxScreenerLauncher} from "@/components/idx-screener-launcher";
 import {HfmMt5ReadOnlyPanel} from "@/components/hfm-mt5-readonly-panel";
 import {HfmV2ForwardResearchPanel} from "@/components/hfm-v2-forward-research-panel";
 
@@ -14,12 +14,7 @@ export default function MarketDecisionDesk(){
       description="Mulai riset BEI/Gold di sini. Status WATCH/WAIT berdasarkan data terverifikasi, bukan perintah transaksi."/>
     <MarketQuickActions/>
     <MarketEntryPulsePanel/>
-    <details className="work-card p-4 md:p-5">
-      <summary className="cursor-pointer text-sm font-semibold text-white">
-        Screening BEI lebih mendalam · EODHD
-      </summary>
-      <div className="mt-4"><AutomaticBuyDiscovery/></div>
-    </details>
+    <IdxScreenerLauncher/>
     <details className="work-card p-4 md:p-5">
       <summary className="cursor-pointer text-sm font-semibold text-white">
         HFM MT5 lokal · hanya bila bridge Windows menyala

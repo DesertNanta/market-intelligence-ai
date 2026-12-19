@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchIdxDailyCandles,MarketDataError } from "@/lib/eodhd-provider";
 import {fetchIdxFundamentals,evaluateIdxFundamentals,unavailableIdxFundamentals} from "@/lib/idx-fundamentals";
@@ -41,7 +41,10 @@ export type AutomaticIdxDiscoveryResponse={
   errors:CandidateError[];
   notes:string[];
 };
-export async function GET(){
+export async function GET(request:NextRequest){
+  // Reading the precomputed signed snapshot must NEVER trigger paid discovery.
+  // The on-open Market Pulse uses this path; explicit screener requests use normal GET.
+  const cachedOnly=request.nextUrl.searchParams.get("mode")==="cache";
   let client:Awaited<ReturnType<typeof createClient>>;
   let uid:string;
   try{
@@ -63,6 +66,8 @@ export async function GET(){
     const previous=verifyIdxDiscoveryCache(cached?.setting_value,uid,
       process.env.EODHD_API_TOKEN,Date.now());
     if(previous)return json({ok:true,cached:true,data:previous});
+    if(cachedOnly)return json({ok:false,code:"SCAN_NOT_RUN",
+      message:"Belum ada hasil screener BEI tersimpan. Buka menu Saham BEI dan jalankan screener secara manual; pencarian kode saham tetap dapat digunakan."},404);
 
     const universe=await discoverIdxUniverse();
     const rows:RankedIdxCandidate[]=[];

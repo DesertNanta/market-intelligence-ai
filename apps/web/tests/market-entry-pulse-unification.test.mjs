@@ -130,3 +130,28 @@ test("mobile landing has one compact auto analysis and one consolidated news ent
   assert.match(pulse,/clock>=Date\.parse\(p\.validUntil\)/);
   assert.doesNotMatch(pulse,/placeOrder|orderSend|service_role/);
 });
+
+test("automatic IDX home checks never trigger a new EODHD screener on cache miss",()=>{
+  const pulse=read("../src/components/market-entry-pulse-panel.tsx");
+  const api=read("../src/app/api/market/discover/route.ts");
+  const stock=read("../src/app/workspace/stock/page.tsx");
+  const desk=read("../src/app/workspace/desk/page.tsx");
+  const launcher=read("../src/components/idx-screener-launcher.tsx");
+  assert.match(pulse,/\/api\/market\/discover\?mode=cache/);
+  assert.doesNotMatch(pulse,/readJson\("\/api\/market\/discover",/);
+  const cacheMiss=api.indexOf("if(cachedOnly)return json");
+  const expensive=api.indexOf("await discoverIdxUniverse()");
+  assert.ok(cacheMiss>0&&expensive>cacheMiss);
+  assert.match(api,/SCAN_NOT_RUN/);
+  assert.doesNotMatch(stock,/<AutomaticBuyDiscovery\s*\/>/);
+  assert.doesNotMatch(desk,/<AutomaticBuyDiscovery\s*\/>/);
+  assert.match(launcher,/active&&<div/);
+  assert.match(launcher,/AutomaticBuyDiscovery/);
+});
+test("single ticker search is not suppressed while another stock analysis is pending",()=>{
+  const lookup=read("../src/components/automatic-stock-lookup.tsx");
+  assert.match(lookup,/currentRequest\.current\?\.abort\(\)/);
+  assert.match(lookup,/requestId\.current!==sequence/);
+  assert.doesNotMatch(lookup,/isBusy\.current/);
+  assert.match(lookup,/PROVIDER_QUOTA/);
+});
