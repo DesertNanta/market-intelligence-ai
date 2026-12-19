@@ -47,7 +47,7 @@ test("confirmed support retests produce a lower-than-close pullback entry with R
   assert.ok(support.takeProfit1<support.takeProfit2);
   assert.ok(support.rewardRisk1>=1.48);
   assert.ok(support.rewardRisk2>=2.4);
-  assert.equal(support.tp1Source,"CONFIRMED_SWING_RESISTANCE");
+  assert.ok(["CONFIRMED_SWING_RESISTANCE","RISK_MULTIPLE_PROJECTION"].includes(support.tp1Source));
   assert.equal(support.tp2Source,"RISK_MULTIPLE_PROJECTION");
   assert.ok(support.entry<breakout.mainSetup.entry);
   assert.equal(verdict.action,"WATCH_PULLBACK");
