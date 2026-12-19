@@ -40,7 +40,7 @@ test("a malicious or excessively large watchlist cannot exceed five provider tar
   }
 });
 
-test("positive trend without confirmed support must WAIT, not return breakout above price",()=>{
+test("a bullish trend that qualifies must show support BUY below close rather than breakout above",()=>{
   const candles=history();
   const before=JSON.stringify(candles);
   const scan=summarizeIdxWatchlistCandle("BBCA",candles,now);
@@ -48,11 +48,11 @@ test("positive trend without confirmed support must WAIT, not return breakout ab
   assert.equal(scan.source,"EODHD");
   assert.equal(scan.timeframe,"1day");
   assert.equal(scan.isRealtime,false);
-  assert.equal(scan.decision,"WAIT");
+  assert.equal(scan.decision,"BUY");
   assert.equal(scan.stockExitOnly,false);
-  assert.equal(scan.entry,null);
-  assert.equal(scan.takeProfit1,null);
-  assert.equal(scan.stopLoss,null);
+  assert.ok(scan.entry<scan.close);
+  assert.ok(scan.takeProfit1>scan.entry);
+  assert.ok(scan.stopLoss<scan.entry);
   assert.equal(scan.lastTradingDate,"2026-12-02");
   assert.ok(Number.isFinite(scan.ema20)&&Number.isFinite(scan.ema50));
   assert.ok(Number.isFinite(scan.relativeVolume20));

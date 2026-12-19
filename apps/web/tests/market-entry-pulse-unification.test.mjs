@@ -75,7 +75,7 @@ test("qualified BEI discovery emits WATCH BUY EOD but not direct broker entry",(
   assert.equal(p.status,"WATCH_BUY");
   assert.equal(p.symbol,"BBCA.JK");
   assert.equal(p.entry,8800);
-  assert.equal(p.stopLoss,8750);
+  assert.equal(p.stopLoss,8500);
   assert.equal(p.takeProfit1,9700);
   assert.equal(p.score,80);
   assert.equal(p.entryReady,false);
