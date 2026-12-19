@@ -142,10 +142,11 @@ export function analyzeIdxSupportPullback(
     return reject("LIQUIDITY","Bukti partisipasi/likuiditas kurang: RVOL20 ≥0,60× dan nilai transaksi perkiraan ≥Rp100 juta/sesi diperlukan.");
   type Candidate={support:number;touches:Pivot[];method:IdxSupportPullbackPlan["method"];
     zoneLow:number;zoneHigh:number;entry:number;stop:number;
+    nearbyCeiling:boolean;
     tp1:number;tp2:number;tp1Source:IdxSupportPullbackPlan["tp1Source"];
     rr1:number;rr2:number;distance:number;risk:number};
   const candidates:Candidate[]=[];
-  let groupsSeen=0,broken=0,riskFailures=0,resistanceFailures=0;
+  let groupsSeen=0,broken=0,riskFailures=0;
   for(const pivot of lows){
     const touches=lows.filter(x=>Math.abs(x.price-pivot.price)<=tolerance)
       .sort((a,b)=>a.index-b.index);
@@ -161,7 +162,10 @@ export function analyzeIdxSupportPullback(
     const eligibleTouches=multi?spaced:[pivot];
     const method:IdxSupportPullbackPlan["method"]=multi?"RETEST_CLUSTER":"SWING_EMA20_CONFLUENCE";
     if(!multi){
-      const emaDistance=Math.abs(pivot.price-ema20);
+      // EMA20 at the pivot's date, not at the current close.
+      const pivotInFull=bars.length-recent.length+pivot.index;
+      const emaAtPivot=calculateIndicators(bars.slice(0,pivotInFull+1)).ema20;
+      const emaDistance=emaAtPivot===null?Infinity:Math.abs(pivot.price-emaAtPivot);
       const after=recent.slice(pivot.index+1);
       if(pivot.index<recent.length-34||
         emaDistance>Math.max(atr14*1.15,report.close*0.012)||
@@ -194,11 +198,10 @@ export function analyzeIdxSupportPullback(
     }
     const highsAbove=highs.map(x=>alignIdxPrice(x.price,tick,"DOWN"))
       .filter(x=>x>entry).sort((a,b)=>a-b);
-    // Known near resistance inside 1R makes this setup unattractive; do not
-    // fabricate a breakout through that barrier to force projected TP.
-    if(highsAbove.length&&highsAbove[0]-entry<risk*1.0){
-      resistanceFailures++;continue;
-    }
+    // A historical swing-high inside 1R is a caution, NOT an automatic veto:
+    // many rising, oscillating stocks have intermediate resistance. We expose
+    // this explicitly and never mislabel a projected TP as verified resistance.
+    const nearbyCeiling=highsAbove.length>0&&highsAbove[0]-entry<risk*1.0;
     const verified=highsAbove.find(x=>(x-entry)/risk>=1.48);
     const tp1Source:IdxSupportPullbackPlan["tp1Source"]=verified===undefined?
       "RISK_MULTIPLE_PROJECTION":"CONFIRMED_SWING_RESISTANCE";
@@ -211,15 +214,13 @@ export function analyzeIdxSupportPullback(
     }
     candidates.push({
       support:floor,touches:eligibleTouches,method,
-      zoneLow,zoneHigh,entry,stop,tp1,tp2,tp1Source,rr1,rr2,distance,risk,
+      zoneLow,zoneHigh,entry,stop,nearbyCeiling,tp1,tp2,tp1Source,rr1,rr2,distance,risk,
     });
   }
   if(!candidates.length){
     const explanation=groupsSeen===0?
       "Tidak ditemukan dua pantulan support yang independen ATAU swing low terbaru yang bertemu EMA20. Support satu pivot tetap ditampilkan sebagai area pantau, bukan entry.":
-      resistanceFailures>0?
-        "Area support ditemukan, tetapi resistance terdekat membuat reward/risk tidak cukup. Entry ditahan.":
-        riskFailures>0?
+      riskFailures>0?
           "Area support ditemukan, tetapi jarak ke entry, lebar stop atau zona fraksi harga membuat risiko tidak layak.":
           broken>0?
             "Support sebelumnya sudah ditembus penutupan setelah terbentuk; tidak layak menjadi entry.":
@@ -256,6 +257,9 @@ export function analyzeIdxSupportPullback(
       "TP1 di swing resistance terkonfirmasi; TP2 proyeksi minimal 2,5R.":
       "TP1 1,6R dan TP2 minimal 2,5R PROYEKSI risiko, BUKAN resistance terverifikasi. Periksa hambatan harga di broker."),
     "Level memakai fraksi BEI dari penutupan EOD sebelumnya dan kedaluwarsa pada candle berikutnya.",
+    ...(best.nearbyCeiling?[
+      "WASPADA: ada swing resistance historis kurang dari 1R di atas entry. TP proyeksi tidak menjamin harga menembus resistance ini."
+    ]:[]),
   ];
   return base;
 }

@@ -132,6 +132,7 @@ test("valid single swing with EMA20 confluence can be watched, but a forged sing
     rewardRisk1:1.57,rewardRisk2:2.57,
     tp1Source:"RISK_MULTIPLE_PROJECTION",tp2Source:"RISK_MULTIPLE_PROJECTION",
     distanceFromClosePct:4,isRealtime:false,orderReady:false,
+    reasons:[],vetoes:[],
   };
   const result=call({}, {},quality,sample);
   assert.equal(result.action,"WATCH_PULLBACK");

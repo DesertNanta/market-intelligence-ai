@@ -181,14 +181,14 @@ export function buildIdxDecisionBrief(
       currency(pullback.observedSupport.high)+
       " dari swing low "+pullback.observedSupport.date+
       ". Belum ada rekomendasi entry/SL/TP: "+
-      (pullback.reasons[0]??"konfirmasi belum cukup.")+
+      (pullback.reasons?.[0]??"konfirmasi belum cukup.")+
       " Tunggu pantulan dan hitung ulang setelah candle EOD berikutnya.";
   }else{
     base.action="WAIT";
     base.actionLabel="WAIT · BELUM ADA SETUP BUY VALID";
     base.actionReason="Tidak ada zona pullback yang lolos syarat saat ini; menunggu breakout di atas harga sengaja tidak menjadi rekomendasi.";
-    base.waitInstruction=pullback?.reasons[0]??
-      pullback?.vetoes[0]??
+    base.waitInstruction=pullback?.reasons?.[0]??
+      pullback?.vetoes?.[0]??
       "Belum ada zona support terkonfirmasi. Tunggu pembentukan swing low/pantulan berikutnya dan analisis ulang setelah EOD baru.";
   }
   return base;
