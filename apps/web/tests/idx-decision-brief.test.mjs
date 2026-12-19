@@ -49,7 +49,8 @@ test("above-close breakout never appears in stock main decision when support is 
   assert.equal(result.breakoutAlternative,null);
   assert.equal(result.fundamentalsVerified,false);
   assert.equal(result.orderReady,false);
-  assert.match(result.actionReason,/breakout/i);
+  assert.match(result.actionReason,/support/i);
+  assert.equal(result.breakoutAlternative,null);
 });
 test("confirmed below-close support takes priority and retains genuine stop/target",()=>{
   const result=call({}, {},quality,pullback);
