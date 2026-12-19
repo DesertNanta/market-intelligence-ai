@@ -19,12 +19,12 @@ export default async function StockAnalysisPage({
         title="Rekomendasi Saham"
         description="Emiten yang lolos filter beserta Entry, Take Profit, dan Stop Loss. Data EOD; transaksi tetap manual."
       />
-      <AutomaticBuyDiscovery />
-      <details open={Boolean(initialQuery)} className="work-card p-4 md:p-5">
+      <AutomaticStockLookup initialQuery={initialQuery} />
+      <details className="work-card p-4 md:p-5">
         <summary className="cursor-pointer text-sm font-semibold text-slate-300">
-          Cari dan analisis emiten tertentu (opsional)
+          Screener otomatis saham unggulan BEI (opsional, memakai kuota API)
         </summary>
-        <div className="mt-4"><AutomaticStockLookup initialQuery={initialQuery} /></div>
+        <div className="mt-4"><AutomaticBuyDiscovery /></div>
       </details>
       <details className="work-card group p-6">
         <summary className="cursor-pointer font-semibold text-slate-200">

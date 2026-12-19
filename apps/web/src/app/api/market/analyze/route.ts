@@ -12,6 +12,7 @@ import { evaluateResearchConfluence } from "@/lib/research-confluence";
 import { generateConditionalEodPlan } from "@/lib/conditional-trade-plan";
 import { auditConditionalPlanHistory } from "@/lib/signal-outcome-audit";
 import { inspectRecentSignalQuality } from "@/lib/recent-signal-quality";
+import { buildIdxDecisionBrief } from "@/lib/idx-decision-brief";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -86,6 +87,7 @@ export async function GET(req: NextRequest) {
     const structure = analyzeSmcStructure(candles, 2);
     const confluence = evaluateResearchConfluence(report, structure, quality, sessionCoverage);
     const tradePlan = generateConditionalEodPlan("IDX", symbol, candles, signalQuality.recent);
+    const decisionBrief = buildIdxDecisionBrief(report,tradePlan,signalQuality);
     const signalAudit = auditConditionalPlanHistory("IDX", symbol, candles);
     const weekly = aggregateCalendarWeeks(candles);
     return json({
@@ -100,6 +102,7 @@ export async function GET(req: NextRequest) {
       structure,
       confluence,
       tradePlan,
+      decisionBrief,
       signalAudit,
     });
   } catch (e) {

@@ -23,9 +23,11 @@ import { SignalOutcomeAuditPanel } from "@/components/signal-outcome-audit-panel
 import type { RecentSignalQuality } from "@/lib/recent-signal-quality";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
 import { IdxEntryReadinessPanel } from "@/components/idx-entry-readiness-panel";
+import { IdxDecisionBriefPanel } from "@/components/idx-decision-brief-panel";
+import type {IdxDecisionBrief} from "@/lib/idx-decision-brief";
 
 type QueryResponse =
-  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; signalQuality: RecentSignalQuality; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan; signalAudit: SignalOutcomeAudit }
+  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; signalQuality: RecentSignalQuality; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan; decisionBrief: IdxDecisionBrief; signalAudit: SignalOutcomeAudit }
   | { ok: false; code: string; message: string; candidates?: StockCandidate[] };
 
 function display(value: number | null | undefined, digits = 2): string {
@@ -271,6 +273,8 @@ export function AutomaticStockLookup({ initialQuery = "" }: { initialQuery?: str
           )}
         </section>
       )}
+
+      {response?.ok&&<IdxDecisionBriefPanel brief={response.decisionBrief}/>}
 
       <QuickIdxComparison/>
 
