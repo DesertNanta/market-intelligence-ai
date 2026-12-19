@@ -1,6 +1,7 @@
 import type {AutomaticStockAnalysis} from "./automatic-stock-analysis.ts";
 import type {ConditionalTradePlan,EodTradeSetup} from "./conditional-trade-plan.ts";
 import type {RecentSignalQuality} from "./recent-signal-quality.ts";
+import type {IdxSupportPullbackPlan} from "./idx-support-pullback.ts";
 
 /**
  * A plain-language conclusion derived exclusively from the validated EOD
@@ -12,11 +13,13 @@ export type IdxDecisionBrief={
   symbol:string;asOf:string;referenceClose:number;
   condition:"BAGUS_TEKNIKAL"|"BURUK_TEKNIKAL"|"NETRAL"|"DATA_PERLU_CEK";
   conditionLabel:string;conditionReason:string;
-  action:"WATCH_BUY"|"WAIT"|"REVIEW_EXIT";
+  action:"WATCH_BUY"|"WATCH_PULLBACK"|"WAIT"|"REVIEW_EXIT";
   actionLabel:string;actionReason:string;
   waitAt:number|null;waitInstruction:string;
   mainLevels:EodTradeSetup|null;
   watchOnlyLevels:EodTradeSetup|null;
+  pullbackPlan:IdxSupportPullbackPlan|null;
+  breakoutAlternative:EodTradeSetup|null;
   exitBelow:number|null;
   support:number|null;resistance:number|null;
   explanations:string[];blockers:string[];
@@ -42,6 +45,7 @@ export function buildIdxDecisionBrief(
   report:AutomaticStockAnalysis,
   plan:ConditionalTradePlan,
   signalQuality:RecentSignalQuality,
+  pullback:IdxSupportPullbackPlan|null=null,
 ):IdxDecisionBrief{
   const blockers:string[]=[];
   if(report.source!=="EODHD"||report.exchange!=="IDX"||
@@ -82,7 +86,8 @@ export function buildIdxDecisionBrief(
     actionReason:"Belum ada setup BUY yang memenuhi syarat.",
     waitAt:null,
     waitInstruction:"Periksa penutupan EOD dan ulangi analisis setelah sesi berikutnya.",
-    mainLevels:null,watchOnlyLevels:null,exitBelow:null,
+    mainLevels:null,watchOnlyLevels:null,
+    pullbackPlan:null,breakoutAlternative:null,exitBelow:null,
     support:finite(report.support20)?report.support20:null,
     resistance:finite(report.resistance20)?report.resistance20:null,
     explanations,blockers,
@@ -114,6 +119,46 @@ export function buildIdxDecisionBrief(
   const main=validBuy(plan.mainSetup,report.close)&&plan.decision==="BUY"
     ?plan.mainSetup:null;
   const watch=validBuy(plan.buyWatch,report.close)?plan.buyWatch:null;
+  const strongSupport=Boolean(
+    pullback&&pullback.status==="WATCH_PULLBACK"&&
+    pullback.symbol===report.symbol&&
+    pullback.asOf===report.lastTradingDate&&
+    pullback.referenceClose===report.close&&
+    pullback.isRealtime===false&&pullback.orderReady===false&&
+    pullback.touches>=2&&
+    finite(pullback.zoneLow)&&finite(pullback.zoneHigh)&&
+    finite(pullback.support)&&finite(pullback.entry)&&
+    finite(pullback.stopLoss)&&finite(pullback.takeProfit1)&&
+    finite(pullback.takeProfit2)&&
+    pullback.tp1Source==="CONFIRMED_SWING_RESISTANCE"&&
+    pullback.tp2Source==="RISK_MULTIPLE_PROJECTION"&&
+    pullback.stopLoss<pullback.zoneLow&&
+    pullback.zoneLow<=pullback.entry&&
+    pullback.entry<=pullback.zoneHigh&&
+    pullback.zoneHigh<report.close&&
+    pullback.entry<pullback.takeProfit1&&
+    pullback.takeProfit1<pullback.takeProfit2&&
+    pullback.rewardRisk1!==null&&pullback.rewardRisk1>=1.48&&
+    pullback.distanceFromClosePct!==null&&
+    pullback.distanceFromClosePct>=0&&
+    pullback.distanceFromClosePct<=8&&
+    report.trend==="UP"&&plan.decision==="BUY"&&
+    plan.vetoes.length===0
+  );
+  if(strongSupport&&pullback){
+    base.action="WATCH_PULLBACK";
+    base.actionLabel="PANTAU BUY DI SUPPORT · BUKAN BELI SEKARANG";
+    base.actionReason="Ada zona support historis dengan ≥2 pantulan terkonfirmasi, tren EMA bullish, dan potensi TP1 ke swing resistance. Tetap harus menunggu reaksi harga pada sesi baru.";
+    base.pullbackPlan=pullback;
+    base.breakoutAlternative=main??watch;
+    base.waitAt=pullback.entry;
+    base.waitInstruction="Utamakan pantau zona support "+currency(pullback.zoneLow!)+
+      "–"+currency(pullback.zoneHigh!)+
+      ". Entry indikatif "+currency(pullback.entry!)+
+      " hanya setelah harga kembali ke zona dan memantul dengan konfirmasi broker/volume. Jangan pasang order otomatis di support.";
+    return base;
+  }
+  base.pullbackPlan=pullback&&pullback.status!=="BLOCKED"?pullback:null;
   if(main){
     base.action="WATCH_BUY";
     base.actionLabel="PANTAU BUY · BELUM TERPICU";

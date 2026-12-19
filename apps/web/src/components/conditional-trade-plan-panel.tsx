@@ -63,7 +63,7 @@ export function ConditionalTradePlanPanel({ plan }: { plan: ConditionalTradePlan
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
             <Target size={18} className="text-cyan-300"/>
-            Rekomendasi teknikal EOD · BUY / SELL / WAIT
+            {plan.market==="IDX"?"Alternatif breakout EOD · BUY / EXIT / WAIT":"Rekomendasi teknikal EOD · BUY / SELL / WAIT"}
           </h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
             {plan.symbol} · penutupan {plan.referenceDate ?? "belum tersedia"}
