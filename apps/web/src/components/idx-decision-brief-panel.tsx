@@ -98,11 +98,11 @@ export function IdxDecisionBriefPanel({brief}:{brief:IdxDecisionBrief}){
           </div>
         </details>
       </section>}
-      <section className="mb-4 rounded-xl border border-white/10 p-3 sm:p-4"
+      <details className="mb-4 rounded-xl border border-white/10 p-3 sm:p-4"
         aria-label="Audit indikator EMA20 EMA50 RSI14 dan volume yang menyebabkan WAIT">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-200">
-          Mengapa hasilnya {brief.conditionLabel}?
-        </p>
+        <summary className="cursor-pointer text-xs font-semibold text-slate-200">
+          Lihat alasan dan angka EMA / RSI / RVOL ({brief.conditionLabel})
+        </summary>
         <p className="mt-1 text-xs leading-5 text-slate-400">
           Indikator dihitung dari candle EODHD {brief.asOf}. Bandingkan nilainya, bukan hanya
           warna sinyal. Kolom ini tidak mengklaim verifikasi fundamental atau harga live.
@@ -121,7 +121,7 @@ export function IdxDecisionBriefPanel({brief}:{brief:IdxDecisionBrief}){
             <p className="mt-1 text-[11px] leading-4 text-slate-400">{item.requirement}</p>
           </div>)}
         </div>
-      </section>
+      </details>
       {isPullback&&pull&&<section className="mb-4 rounded-xl border border-emerald-300/25 bg-emerald-300/[.045] p-4"
         aria-label="Support terkonfirmasi untuk pemantauan buy">
         <p className="flex items-center gap-2 text-xs font-bold text-emerald-200">
@@ -178,7 +178,6 @@ export function IdxDecisionBriefPanel({brief}:{brief:IdxDecisionBrief}){
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {([
           ["Harga EOD",brief.referenceClose],
-          ["Tunggu di support",showSwing?swing!.entry:isPullback?pull.entry:null],
           ["Entry BUY",showSwing?swing!.entry:isPullback?pull.entry:null],
           ["Stop loss",showSwing?swing!.stopLoss:isPullback?pull.stopLoss:null],
           ["Take profit 1",showSwing?swing!.takeProfit1:isPullback?pull.takeProfit1:null],
