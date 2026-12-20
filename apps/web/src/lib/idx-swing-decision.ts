@@ -128,7 +128,9 @@ export function analyzeIdxSwingDecision(
           .every(x=>v>x)&&v>entry+1.48*risk)
         highs.push(alignIdxPrice(v,tick,"DOWN"));
     }
-    const resistance=highs.sort((a,b)=>a-b).find(x=>x>entry+1.48*risk-tick);
+    const confirmedEntry=entry;
+    if(!ok(confirmedEntry))return refuse("Entry support belum valid.");
+    const resistance=highs.sort((a,b)=>a-b).find(x=>x>confirmedEntry+1.48*risk-tick);
     tp1=resistance??alignIdxPrice(entry+1.6*risk,tick,"UP");
     tp2=alignIdxPrice(Math.max(entry+2.5*risk,tp1+tick),tick,"UP");
     source=resistance===undefined?"RISK_MULTIPLE_PROJECTION":"CONFIRMED_SWING_RESISTANCE";
