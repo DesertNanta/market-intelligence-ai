@@ -94,7 +94,7 @@ export function summarizeIdxWatchlistCandle(
     takeProfit2:validSupport?swing.takeProfit2:null,
     comment:validSupport?
       (swing.status==="BUY_CONFIRMED_EOD"?"BUY TERKONFIRMASI EOD":"PANTAU BUY")+
-      " · support Daily/Weekly, entry bersyarat, tanpa order broker.":
+      " · SUPPORT Daily/Weekly, entry bersyarat, tanpa order broker.":
       exit?"SELL/EXIT: tinjau posisi saham yang dimiliki, tanpa short.":
       "WAIT: "+(swing.reasons[0]??"")+". "+(support.observedSupport?
         "Swing low terakhir diamati "+support.observedSupport.low+

@@ -165,7 +165,9 @@ export function analyzeIdxSwingDecision(
     newest.volume>=0.9*avg;
   check.weeklyNotDown=result.weeklyTrend!=="DOWN"&&result.weeklyTrend!=="INSUFFICIENT";
   check.ema20Reclaimed=newest.close>report.ema20;
-  const confirmed=Object.values(check).every(Boolean)&&
+  // A neutral EMA structure can publish a CONDITIONAL SUPPORT PLAN but cannot
+  // escalate to a confirmed BUY, even if one daily candle rebounded.
+  const confirmed=report.trend==="UP"&&Object.values(check).every(Boolean)&&
     report.rsi14>=45&&report.rsi14<=75;
   result.status=confirmed?"BUY_CONFIRMED_EOD":"WATCH_BUY";
   result.reasons.push(confirmed?
