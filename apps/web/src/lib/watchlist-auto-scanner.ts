@@ -3,6 +3,7 @@ import { inspectCandleQuality } from "./eod-chart-quality.ts";
 import { inspectRecentSignalQuality } from "./recent-signal-quality.ts";
 import { generateConditionalEodPlan } from "./conditional-trade-plan.ts";
 import {analyzeIdxSupportPullback} from "./idx-support-pullback.ts";
+import {analyzeIdxSwingDecision} from "./idx-swing-decision.ts";
 import type { Candle } from "./market-csv.ts";
 
 export const MAX_AUTO_SCAN_STOCKS=5;
@@ -25,6 +26,8 @@ export type WatchlistAutoScanSummary={
   recentQuality:"NO_FLAGS"|"REVIEW";
   olderQualityFlags:number;
   decision:"BUY"|"SELL"|"WAIT";
+  swingPhase:"WATCH_BUY"|"BUY_CONFIRMED_EOD"|"WAIT";
+  weeklyTrend:"UP"|"DOWN"|"MIXED"|"INSUFFICIENT";
   stockExitOnly:boolean;
   entry:number|null;
   stopLoss:number|null;
@@ -67,9 +70,11 @@ export function summarizeIdxWatchlistCandle(
   const scoped=inspectRecentSignalQuality(candles,full);
   const plan=generateConditionalEodPlan("IDX",symbol,candles,scoped.recent,now);
   const support=analyzeIdxSupportPullback(symbol,candles,report,scoped,now);
-  const validSupport=plan.vetoes.length===0&&support.status==="WATCH_PULLBACK"&&
-    support.entry!==null&&support.entry<report.close&&support.stopLoss!==null&&
-    support.takeProfit1!==null&&support.takeProfit2!==null;
+  const swing=analyzeIdxSwingDecision(candles,report,support,scoped,now);
+  const validSupport=plan.vetoes.length===0&&swing.status!=="WAIT"&&
+    swing.entry!==null&&swing.entry<report.close&&
+    swing.stopLoss!==null&&swing.takeProfit1!==null&&
+    swing.takeProfit2!==null;
   const exit=plan.stockExitAlert;
   return {
     symbol,source:"EODHD",timeframe:"1day",isRealtime:false,
@@ -82,14 +87,16 @@ export function summarizeIdxWatchlistCandle(
     olderQualityFlags:scoped.historicalFlagsOutsideWindow,
     decision:validSupport?"BUY":exit?"SELL":"WAIT",
     stockExitOnly:exit!==null,
-    entry:validSupport?support.entry:exit?.belowPrice??null,
-    stopLoss:validSupport?support.stopLoss:null,
-    takeProfit1:validSupport?support.takeProfit1:null,
-    takeProfit2:validSupport?support.takeProfit2:null,
+    swingPhase:swing.status,weeklyTrend:swing.weeklyTrend,
+    entry:validSupport?swing.entry:exit?.belowPrice??null,
+    stopLoss:validSupport?swing.stopLoss:null,
+    takeProfit1:validSupport?swing.takeProfit1:null,
+    takeProfit2:validSupport?swing.takeProfit2:null,
     comment:validSupport?
-      "WATCH BUY ON SUPPORT · entry indikatif hanya jika pullback memantul di broker; bukan order.":
+      (swing.status==="BUY_CONFIRMED_EOD"?"BUY TERKONFIRMASI EOD":"PANTAU BUY")+
+      " · support Daily/Weekly, entry bersyarat, tanpa order broker.":
       exit?"SELL/EXIT: tinjau posisi saham yang dimiliki, tanpa short.":
-      "WAIT: "+(support.observedSupport?
+      "WAIT: "+(swing.reasons[0]??"")+". "+(support.observedSupport?
         "Swing low terakhir diamati "+support.observedSupport.low+
         "–"+support.observedSupport.high+" IDR, bukan entry. ":"")+
         (support.reasons[0]??support.vetoes[0]??"Tidak ada support yang tervalidasi."),
