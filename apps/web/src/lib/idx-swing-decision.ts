@@ -88,6 +88,8 @@ export function analyzeIdxSwingDecision(
     return refuse("Tren Daily turun/tidak tersedia; tidak membangun rencana BUY melawan penurunan.");
   if(result.weeklyTrend==="DOWN")
     result.warnings.push("Tren Weekly turun; BUY TERKONFIRMASI ditahan sampai arah Weekly membaik.");
+  if(latest.atr14/report.close>0.08)
+    return refuse("ATR14 melebihi 8% EOD: volatilitas terlalu tinggi untuk rencana risiko default.");
   const tick=idxTickPolicy(report.close).tickSizeIDR;
   let low:number|null=null,high:number|null=null,entry:number|null=null;
   let stop:number|null=null,tp1:number|null=null,tp2:number|null=null;

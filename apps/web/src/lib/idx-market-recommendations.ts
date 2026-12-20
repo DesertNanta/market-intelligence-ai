@@ -55,6 +55,8 @@ export function rankIdxCandidate(
     reasons.push("RSI14 tidak berada di rentang kerja 45–72.");
   if(summary.relativeVolume20===null||summary.relativeVolume20<0.70)
     reasons.push("RVOL20 di bawah 0,70× atau tidak tersedia.");
+  if(summary.weeklyTrend==="DOWN"||summary.weeklyTrend==="INSUFFICIENT")
+    reasons.push("Konteks Weekly menurun atau data 13 minggu selesai belum mencukupi.");
   // Missing entry/stop after a WAIT decision is NOT evidence of an
   // overextended BUY setup. Only evaluate distances for an actual BUY plan.
   if(summary.decision==="BUY"&&summary.entry!==null&&summary.stopLoss!==null
@@ -78,13 +80,16 @@ export function rankIdxCandidate(
     45+clamp((rvol-0.75)*8,0,16)+
     clamp(emaSeparation*3,0,14)+
     clamp((rsi-50)*0.8,0,15)+
-    clamp(Math.log10((turnover??1)/1_000_000_000)*6,0,10)-
+    clamp(Math.log10((turnover??1)/1_000_000_000)*6,0,10)+
+    (summary.weeklyTrend==="UP"?6:0)+
+    (summary.swingPhase==="BUY_CONFIRMED_EOD"?4:0)-
     clamp((entryDistance??0)*1.5,0,10),
     0,100,
   )):0;
   const selectionNotes=[
     "Skor adalah prioritas heuristik, bukan win rate atau probabilitas naik.",
-    "BUY support menunggu pullback dan konfirmasi pantulan; broker, antrean, ARA/ARB, berita emiten dan risiko eksekusi belum diverifikasi.",
+    "PANTAU BUY berarti menunggu konfirmasi. BUY TERKONFIRMASI hanya pada candle EOD, bukan order broker live; antrean, ARA/ARB dan risiko belum diverifikasi.",
+    "Konfluensi Weekly (13 minggu tertutup) dan Daily masuk filter dan skor; keputusan risiko tetap manual.",
     "Harga minimum lebih dari Rp50; harga tinggi bukan veto otomatis, namun likuiditas dan risiko tetap wajib lolos.",
   ];
   if(!candidate.sector)selectionNotes.push(
