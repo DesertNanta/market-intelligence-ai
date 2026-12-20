@@ -14,6 +14,7 @@ import { auditConditionalPlanHistory } from "@/lib/signal-outcome-audit";
 import { inspectRecentSignalQuality } from "@/lib/recent-signal-quality";
 import { buildIdxDecisionBrief } from "@/lib/idx-decision-brief";
 import {analyzeIdxSupportPullback} from "@/lib/idx-support-pullback";
+import {analyzeIdxSwingDecision} from "@/lib/idx-swing-decision";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,7 +90,8 @@ export async function GET(req: NextRequest) {
     const confluence = evaluateResearchConfluence(report, structure, quality, sessionCoverage);
     const tradePlan = generateConditionalEodPlan("IDX", symbol, candles, signalQuality.recent);
     const pullbackPlan = analyzeIdxSupportPullback(symbol,candles,report,signalQuality);
-    const decisionBrief = buildIdxDecisionBrief(report,tradePlan,signalQuality,pullbackPlan);
+    const swingDecision = analyzeIdxSwingDecision(candles,report,pullbackPlan,signalQuality);
+    const decisionBrief = buildIdxDecisionBrief(report,tradePlan,signalQuality,pullbackPlan,swingDecision);
     const signalAudit = auditConditionalPlanHistory("IDX", symbol, candles);
     const weekly = aggregateCalendarWeeks(candles);
     return json({
@@ -106,6 +108,7 @@ export async function GET(req: NextRequest) {
       tradePlan,
       decisionBrief,
       pullbackPlan,
+      swingDecision,
       signalAudit,
     });
   } catch (e) {

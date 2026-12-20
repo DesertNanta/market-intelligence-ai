@@ -22,9 +22,10 @@ import type { RecentSignalQuality } from "@/lib/recent-signal-quality";
 import { MarketStreamingChart } from "@/components/market-streaming-chart";
 import { IdxDecisionBriefPanel } from "@/components/idx-decision-brief-panel";
 import type {IdxDecisionBrief} from "@/lib/idx-decision-brief";
+import type {IdxSwingDecision} from "@/lib/idx-swing-decision";
 
 type QueryResponse =
-  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; signalQuality: RecentSignalQuality; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan; decisionBrief: IdxDecisionBrief; signalAudit: SignalOutcomeAudit }
+  | { ok: true; report: AutomaticStockAnalysis; dailyBars: ChartBar[]; backtestBars: ChartBar[]; weeklyBars: WeeklyBar[]; quality: CandleQualityReport; signalQuality: RecentSignalQuality; sessionCoverage: EodSessionCoverage; structure: SmcResearch; confluence: ConfluenceReport; tradePlan: ConditionalTradePlan; decisionBrief: IdxDecisionBrief; swingDecision:IdxSwingDecision; signalAudit: SignalOutcomeAudit }
   | { ok: false; code: string; message: string; candidates?: StockCandidate[] };
 
 function display(value: number | null | undefined, digits = 2): string {

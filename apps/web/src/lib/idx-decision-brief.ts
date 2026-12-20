@@ -2,6 +2,7 @@ import type {AutomaticStockAnalysis} from "./automatic-stock-analysis.ts";
 import type {ConditionalTradePlan,EodTradeSetup} from "./conditional-trade-plan.ts";
 import type {RecentSignalQuality} from "./recent-signal-quality.ts";
 import type {IdxSupportPullbackPlan} from "./idx-support-pullback.ts";
+import type {IdxSwingDecision} from "./idx-swing-decision.ts";
 
 /**
  * A plain-language conclusion derived exclusively from the validated EOD
@@ -13,12 +14,13 @@ export type IdxDecisionBrief={
   symbol:string;asOf:string;referenceClose:number;
   condition:"BAGUS_TEKNIKAL"|"BURUK_TEKNIKAL"|"NETRAL"|"DATA_PERLU_CEK";
   conditionLabel:string;conditionReason:string;
-  action:"WATCH_BUY"|"WATCH_PULLBACK"|"WATCH_SUPPORT"|"WAIT"|"REVIEW_EXIT";
+  action:"WATCH_BUY"|"WATCH_PULLBACK"|"BUY_CONFIRMED_EOD"|"WATCH_SUPPORT"|"WAIT"|"REVIEW_EXIT";
   actionLabel:string;actionReason:string;
   waitAt:number|null;waitInstruction:string;
   mainLevels:EodTradeSetup|null;
   watchOnlyLevels:EodTradeSetup|null;
   pullbackPlan:IdxSupportPullbackPlan|null;
+  swingDecision:IdxSwingDecision|null;
   breakoutAlternative:EodTradeSetup|null;
   exitBelow:number|null;
   support:number|null;resistance:number|null;
@@ -49,6 +51,7 @@ export function buildIdxDecisionBrief(
   plan:ConditionalTradePlan,
   signalQuality:RecentSignalQuality,
   pullback:IdxSupportPullbackPlan|null=null,
+  swing:IdxSwingDecision|null=null,
 ):IdxDecisionBrief{
   const blockers:string[]=[];
   if(report.source!=="EODHD"||report.exchange!=="IDX"||
@@ -123,7 +126,7 @@ export function buildIdxDecisionBrief(
     waitAt:null,
     waitInstruction:"Periksa penutupan EOD dan ulangi analisis setelah sesi berikutnya.",
     mainLevels:null,watchOnlyLevels:null,
-    pullbackPlan:null,breakoutAlternative:null,exitBelow:null,
+    pullbackPlan:null,swingDecision:null,breakoutAlternative:null,exitBelow:null,
     support:finite(report.support20)?report.support20:null,
     resistance:finite(report.resistance20)?report.resistance20:null,
     explanations,blockers,indicatorAudit,
@@ -152,6 +155,75 @@ export function buildIdxDecisionBrief(
   }else{
     base.conditionReason=indicatorsDescription+movement+
       " Kondisi NETRAL bukan berarti fundamental emiten buruk.";
+  }
+
+  // Priority 2026-12: consistent Weekly+Daily swing scenario.
+  // Legacy support branch is retained for independent regression consumers,
+  // but the authenticated API always supplies this integrated decision.
+  if(swing){
+    const sync=swing.symbol===report.symbol&&
+      swing.asOf===report.lastTradingDate&&
+      swing.referenceClose===report.close&&swing.isRealtime===false&&
+      swing.orderReady===false&&swing.requiresManualConfirmation===true;
+    if(!sync){
+      base.actionReason="Level Weekly–Daily tidak cocok dengan referensi EOD; rencana ditahan.";
+      base.waitInstruction="Periksa kesesuaian dan tanggal data terbaru.";
+      return base;
+    }
+    base.swingDecision=swing;
+    const safeLevels=swing.status!=="WAIT"&&
+      finite(swing.supportLow)&&finite(swing.supportHigh)&&
+      finite(swing.entry)&&finite(swing.stopLoss)&&
+      finite(swing.takeProfit1)&&finite(swing.takeProfit2)&&
+      swing.stopLoss<swing.supportLow&&
+      swing.supportLow<=swing.entry&&
+      swing.entry<=swing.supportHigh&&
+      swing.supportHigh<report.close&&
+      swing.entry<swing.takeProfit1&&swing.takeProfit1<swing.takeProfit2&&
+      swing.rewardRisk1!==null&&swing.rewardRisk1>=1.48;
+    if(safeLevels){
+      base.action=swing.status==="BUY_CONFIRMED_EOD"?
+        "BUY_CONFIRMED_EOD":"WATCH_PULLBACK";
+      base.actionLabel=swing.status==="BUY_CONFIRMED_EOD"?
+        "BUY TERKONFIRMASI · CANDLE EOD · MANUAL":
+        "PANTAU BUY · ENTRY BERSYARAT";
+      base.actionReason=swing.status==="BUY_CONFIRMED_EOD"?
+        "Candle Daily terbaru menyentuh dan merebut kembali support, bullish, didukung volume dan konteks Weekly. Konfirmasi hanya pada EOD terakhir, BUKAN order real-time.":
+        "Skenario support memiliki entry, SL struktural/ATR dan target bersyarat. Candle Daily/volume/bias Weekly belum melengkapi konfirmasi BUY.";
+      base.pullbackPlan=pullback?.status!=="BLOCKED"?pullback:null;
+      base.waitAt=swing.entry;
+      base.waitInstruction="Support "+currency(swing.supportLow!)+
+        "–"+currency(swing.supportHigh!)+", entry indikatif "+
+        currency(swing.entry!)+", SL "+currency(swing.stopLoss!)+
+        ", TP1 "+currency(swing.takeProfit1!)+
+        ". Harga EOD bisa berubah; periksa harga broker, likuiditas, risiko dan aksi korporasi sebelum transaksi manual.";
+      if(swing.tp1Source==="RISK_MULTIPLE_PROJECTION")
+        base.actionReason+=" TP1 hanya proyeksi R/R, bukan resistance terverifikasi.";
+      return base;
+    }
+    base.pullbackPlan=pullback?.status!=="BLOCKED"?pullback:null;
+    // Preserve SELL as exit-only and transparent observed-support descriptions.
+    if(plan.decision==="SELL"&&plan.stockExitAlert&&
+       finite(plan.stockExitAlert.belowPrice)&&plan.stockExitAlert.belowPrice<report.close){
+      base.action="REVIEW_EXIT";
+      base.actionLabel="WASPADA · EVALUASI POSISI";
+      base.actionReason="Tren turun: SELL hanya untuk posisi saham yang sudah dimiliki.";
+      base.exitBelow=plan.stockExitAlert.belowPrice;
+      base.waitInstruction="Tinjau posisi di bawah "+currency(base.exitBelow)+
+        ". Tidak ada sinyal membuka short saham BEI.";
+    }else if(pullback?.status==="NO_SETUP"&&pullback.observedSupport&&
+       report.trend!=="DOWN"){
+      base.action="WATCH_SUPPORT";
+      base.actionLabel="PANTAU SUPPORT · BELUM ADA SETUP ENTRY";
+      base.actionReason="Support historis terlihat, tetapi rencana Weekly–Daily belum lolos syarat risiko/konfirmasi.";
+      base.waitInstruction=swing.reasons[0]??"Tunggu data candle baru.";
+    }else{
+      base.action="WAIT";
+      base.actionLabel="WAIT · BELUM ADA RENCANA SWING VALID";
+      base.actionReason="Tidak ada skenario Daily–Weekly dengan support dan risiko yang tervalidasi.";
+      base.waitInstruction=swing.reasons[0]??"Periksa sesi berikutnya.";
+    }
+    return base;
   }
 
   // The user's stock-entry policy is SUPPORT ONLY: a breakout above close
