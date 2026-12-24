@@ -56,7 +56,8 @@ export function GoldHighImpactNewsAnalyzerPanel(){
   const [now,setNow]=useState(0);
   const [family,setFamily]=useState<FamilyFilter>("ALL");
   const [selectedId,setSelectedId]=useState("");
-  const [scenarioKind,setScenarioKind]=useState<GoldNewsKind>("NFP");
+  const [scenarioKind,setScenarioKind]=useState<GoldNewsKind>("CPI");
+  const [manualForecast,setManualForecast]=useState("");
   const [previous,setPrevious]=useState("");
   const [forecast,setForecast]=useState("");
   const [actual,setActual]=useState("");
@@ -89,7 +90,7 @@ export function GoldHighImpactNewsAnalyzerPanel(){
   useEffect(()=>{
     const initial=window.setTimeout(()=>{setNow(Date.now());void load();},0);
     const tick=window.setInterval(()=>setNow(Date.now()),1000);
-    const poll=window.setInterval(()=>void load(),5*60_000);
+    const poll=window.setInterval(()=>void load(),60_000);
     const onVisible=()=>{if(document.visibilityState==="visible"){
       setNow(Date.now());void load();
     }};
@@ -101,8 +102,21 @@ export function GoldHighImpactNewsAnalyzerPanel(){
     family==="ALL"||goldNewsCatalog(event.kind)?.family===family
   ),[hub,family]);
   const active=visible.find(event=>event.id===selectedId)??
-    visible.find(event=>nowOf(event.releaseAtUTC)>=now-30*60_000)??
+    visible.filter(e=>nowOf(e.releaseAtUTC)<=now&&
+      now-nowOf(e.releaseAtUTC)<2*86400_000).slice(-1)[0]??
+    visible.find(e=>nowOf(e.releaseAtUTC)>=now-30*60_000)??
     visible.slice(-1)[0]??null;
+  const quickMacro=(["CPI","PPI"] as const).map(kind=>{
+    const events=(hub?.events??[]).filter(e=>e.kind===kind);
+    return {kind,event:events.filter(e=>nowOf(e.releaseAtUTC)<=now).slice(-1)[0]??
+      events.find(e=>nowOf(e.releaseAtUTC)>now)??null};
+  });
+  const officialActual=active?.officialPublished??null;
+  const manualNumber=parseLocal(manualForecast);
+  const simulatedDirection=officialActual&&manualNumber!==null?
+    officialActual.value===manualNumber?"NEUTRAL":
+      officialActual.value<manualNumber?"BIAS BUY GOLD":"BIAS SELL GOLD":null;
+  const useOfficialActual=officialActual!==null&&active?.actual===null;
   const upcoming=visible.filter(event=>nowOf(event.releaseAtUTC)>now&&
     event.officialScheduleVerified).length;
   const impact=active?goldNewsCatalog(active.kind):null;
@@ -135,6 +149,34 @@ export function GoldHighImpactNewsAnalyzerPanel(){
         {loading?"Memeriksa…":"Perbarui"}
       </button>
     </div>
+    <div className="mt-4 grid gap-2 sm:grid-cols-2" aria-label="Pilihan cepat CPI PPI">
+      {quickMacro.map(({kind,event})=><div key={kind}
+        className="rounded-xl border border-sky-300/25 bg-sky-300/[.025] p-3">
+        <p className="text-sm font-semibold text-white">
+          {kind==="CPI"?"CPI · Consumer Price Index":"PPI · Producer Price Index"}
+        </p>
+        <p className="mt-1 text-xs leading-5 text-slate-300">
+          {event?(nowOf(event.releaseAtUTC)<=now?"Rilis terakhir: ":"Jadwal berikut: ")+
+            when(event.releaseAtUTC):"Jadwal CPI/PPI belum tersedia dari kalender resmi."}
+        </p>
+        {event&&<p className="mt-1 text-xs text-sky-100">
+          {event.officialPublished?
+            "Aktual seri BLS: "+fmt(event.officialPublished.value)+"% m/m":
+            "Angka aktual BLS belum tersedia"}
+        </p>}
+        <div className="mt-2 flex flex-wrap gap-3">
+          {event&&<button type="button" onClick={()=>{
+            setFamily("ALL");setSelectedId(event.id);setManualForecast("");
+          }} className="text-xs font-semibold text-sky-200 underline">
+            Buka {kind}
+          </button>}
+          <a href={kind==="CPI"?"https://www.bls.gov/schedule/news_release/cpi.htm":
+            "https://www.bls.gov/schedule/news_release/ppi.htm"}
+            target="_blank" rel="noopener noreferrer"
+            className="text-xs text-slate-300 underline">Jadwal BLS</a>
+        </div>
+      </div>)}
+    </div>
     <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
       <div className="rounded-xl border border-white/10 p-3">
         <p className="text-[#b2c3b4]">Kalender resmi BLS / Fed / BEA / Census</p>
@@ -150,6 +192,11 @@ export function GoldHighImpactNewsAnalyzerPanel(){
         </p>
       </div>
     </div>
+    {hub&&hub.providerEventsStatus==="UNAVAILABLE"&&
+      <p className="mt-2 text-xs leading-5 text-amber-100">
+        Forecast/actual dari Economic Events: {hub.providerReason??"Belum tersedia."}
+        {" "}Angka CPI/PPI resmi BLS dicari dari sumber publik terpisah.
+      </p>}
     {hub&&<p className="mt-3 text-xs leading-5 text-amber-100">
       Sumber terverifikasi per lembaga: BLS {hub.officialSourceHealth.bls} ·
       Federal Reserve {hub.officialSourceHealth.fed} ·
@@ -213,7 +260,7 @@ export function GoldHighImpactNewsAnalyzerPanel(){
       {[
         ["Previous",active?.previous??null],
         ["Forecast",active?.estimate??null],
-        ["Actual",active?.actual??null],
+        ["Actual",useOfficialActual?officialActual.value:active?.actual??null],
       ].map(([label,value])=><div key={String(label)}
         className="rounded-lg border border-[#394540] p-3">
         <p className="text-[11px] text-[#b7c9b9]">{label}</p>
@@ -223,16 +270,61 @@ export function GoldHighImpactNewsAnalyzerPanel(){
       </div>)}
     </div>
     <p className="mt-2 text-[11px] leading-5 text-[#b7c7bb]">
-      {active?.measureLabel?
-        "Metrik: "+active.measureLabel+" · satuan angka mengikuti sumber EODHD.":
-        "Sumber kalender hanya menetapkan jadwal, bukan Previous/Forecast/Actual."}
-      {" "}Angka provider belum otomatis dianggap hasil resmi yang terkonfirmasi.
+      {useOfficialActual&&officialActual?
+        "Actual berasal dari seri BLS "+officialActual.label+" ("+
+          officialActual.period+", % m/m), dapat direvisi dan BUKAN angka first-print.":
+        active?.measureLabel?
+          "Metrik: "+active.measureLabel+" · satuan angka mengikuti sumber EODHD.":
+          "Kalender hanya memastikan jadwal, bukan previous/forecast/actual."}
+      {" "}Forecast dari provider, bila tersedia, belum disertifikasi sebagai konsensus historis.
     </p>
+    {active&&["CPI","PPI"].includes(active.kind)&&<div
+      className="mt-3 rounded-xl border border-sky-300/20 p-3"
+      aria-label="Skenario bias BUY SELL CPI PPI">
+      <p className="text-xs font-semibold text-sky-100">Skenario {active.kind} · BUY / SELL Gold</p>
+      <p className="mt-2 text-xs leading-5 text-slate-300">
+        {active.kind==="CPI"?
+          "Bandingkan Core CPI m/m dengan forecast Core CPI m/m atau headline dengan headline.":
+          "Bandingkan headline PPI m/m dengan forecast headline PPI m/m."}
+        {" "}Actual lebih rendah dari forecast yang setara:
+        {" "}<strong className="text-emerald-200">BIAS BUY Gold</strong>.
+        Actual lebih tinggi:{" "}
+        <strong className="text-rose-200">BIAS SELL Gold</strong>.
+        Aktual sama atau data tidak dapat dibandingkan: WAIT.
+      </p>
+      {officialActual&&<div className="mt-3 space-y-2">
+        <p className="text-xs text-slate-200">
+          Hasil publikasi BLS: <strong>{fmt(officialActual.value)}% m/m</strong> ·
+          {" "}{officialActual.label}, periode {officialActual.period}.
+        </p>
+        <label className="block text-xs text-slate-300">
+          Opsional: forecast {officialActual.label} (% m/m) dari sumber Anda
+          <input type="number" step="any" inputMode="decimal"
+            className="work-input mt-1 w-full sm:max-w-xs"
+            placeholder="Forecast manual, bukan otomatis"
+            value={manualForecast} onChange={e=>setManualForecast(e.target.value)}/>
+        </label>
+        {simulatedDirection&&<p className="text-sm font-semibold text-amber-100">
+          {simulatedDirection} · SIMULASI FORECAST MANUAL
+        </p>}
+        <p className="text-xs leading-5 text-amber-100">
+          Angka BLS dapat direvisi dan bukan bukti surprise pada detik rilis.
+          Forecast yang Anda isi tidak terverifikasi aplikasi.
+          Konfirmasi reaksi USD/yield dan candle XAUUSD tetap dibutuhkan.
+        </p>
+      </div>}
+      {!officialActual&&<p className="mt-2 text-xs text-amber-100">
+        Actual resmi BLS belum dapat dibaca. Aplikasi tidak mengarang actual atau
+        memberi order BUY/SELL tanpa hasil dan forecast yang cocok.
+      </p>}
+    </div>}
     <div className="mt-3 rounded-xl border border-[#485047] p-3">
       <div className="flex flex-wrap justify-between gap-2">
         <p className="text-xs font-semibold text-[#dde8dc]">Bias riset Gold</p>
         <p className="text-sm font-semibold text-[#ecd5ad]">
-          {outputStatus(active)}
+          {active?.direction==="GOLD_UP_PRESSURE"?"BIAS BUY GOLD · NEWS":
+            active?.direction==="GOLD_DOWN_PRESSURE"?"BIAS SELL GOLD · NEWS":
+            outputStatus(active)}
         </p>
       </div>
       <p className="mt-2 text-xs leading-5 text-[#c9d8ca]">
