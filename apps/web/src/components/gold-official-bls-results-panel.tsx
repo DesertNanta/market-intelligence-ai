@@ -21,7 +21,7 @@ export function GoldOfficialBlsResultsPanel({event}:{event:GoldNewsBrief}){
   const supported=event.officialScheduleVerified&&event.id.startsWith("BLS:")&&
     ["CPI","NFP","PPI"].includes(event.kind)&&!event.allDayEastern;
   if(!supported)return null;
-  const allowed=age>=45*60_000&&age<=23*3600_000;
+  const allowed=age>=45*60_000&&age<=45*86400_000;
   const current=response?.eventId===event.id?response.data:null;
   async function check(){
     if(!allowed||loading)return;
@@ -65,7 +65,7 @@ export function GoldOfficialBlsResultsPanel({event}:{event:GoldNewsBrief}){
     {!allowed&&<p className="mt-2 text-xs text-amber-100">
       {age<45*60_000?
         "Pemeriksaan seri tersedia paling cepat 45 menit setelah jadwal resmi, agar tidak mendahului rilis.":
-        "Pemeriksaan peristiwa ini melewati jendela 23 jam. Buka seri historis langsung di situs BLS."}
+        "Pemeriksaan peristiwa ini melewati 45 hari. Lihat seri historis langsung di situs BLS."}
     </p>}
     {error?.id===event.id&&
       <p role="alert" className="mt-2 text-xs text-amber-200">{error.message}</p>}
