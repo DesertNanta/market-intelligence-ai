@@ -211,5 +211,5 @@ test("news UI keeps CPI/PPI visible as explicit quick cards and shows source-spe
   assert.match(ui,/BIAS SELL Gold/);
   assert.match(api,/getOfficialBlsPublishedData/);
   assert.match(api,/parseOfficialBlsReferenceMonth/);
-  assert.match(calendar,/45\*86400_000/);
+  assert.match(calendar,/60\*86400_000/);
 });
