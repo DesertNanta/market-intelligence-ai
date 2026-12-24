@@ -6,6 +6,7 @@ import {buildGoldHighImpactNewsHub,type GoldNewsHub} from "@/lib/gold-high-impac
 import type {UsMacroCalendar} from "@/lib/us-macro-high-impact";
 import {getOfficialBlsPublishedData,parseOfficialBlsReferenceMonth,
   type BlsOfficialRelease} from "@/lib/gold-official-bls-results";
+import {fetchOfficialBlsPressRelease} from "@/lib/gold-official-bls-press";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -38,18 +39,30 @@ async function resolve(now:Date):Promise<GoldNewsHub>{
   const eligible=officialData.events.filter(e=>
     (e.kind==="CPI"||e.kind==="PPI")&&
     !e.allDayEastern&&
-    Date.parse(e.atUTC)<=now.getTime()-45*60_000&&
+    Date.parse(e.atUTC)<=now.getTime()-2*60_000&&
     Date.parse(e.atUTC)>=now.getTime()-45*86400_000);
   const periods=[...new Set(eligible.map(e=>
     parseOfficialBlsReferenceMonth(e.label)).filter((x):x is string=>x!==null))]
     .slice(-2);
   const published:BlsOfficialRelease[]=[];
   for(const period of periods){
-    const hot=eligible.some(e=>
-      parseOfficialBlsReferenceMonth(e.label)===period&&
-      now.getTime()-Date.parse(e.atUTC)<4*3600_000);
-    try{published.push(await getOfficialBlsPublishedData(period,now,fetch,hot));}
-    catch{/* Status UNAVAILABLE stays visible; no invented actual. */}
+    const releases=eligible.filter(e=>parseOfficialBlsReferenceMonth(e.label)===period)
+      .filter(e=>e.kind==="CPI"||e.kind==="PPI");
+    const hot=releases.some(e=>now.getTime()-Date.parse(e.atUTC)<4*3600_000);
+    // Prefer the original official release summary when the reference period
+    // matches. A web page still showing the previous month MUST NOT be used.
+    for(const release of releases){
+      try{
+        const press=await fetchOfficialBlsPressRelease(
+          release.kind as "CPI"|"PPI",period,now);
+        if(press)published.push(press);
+      }catch{/* Primary source can deny automated access; try public API. */}
+    }
+    const have=published.some(x=>x.period===period);
+    if(!have&&releases.some(e=>now.getTime()-Date.parse(e.atUTC)>=45*60_000)){
+      try{published.push(await getOfficialBlsPublishedData(period,now,fetch,hot));}
+      catch{/* No fabricated actual on unavailable API. */}
+    }
   }
   return buildGoldHighImpactNewsHub(officialData,providerData,now,published);
 }

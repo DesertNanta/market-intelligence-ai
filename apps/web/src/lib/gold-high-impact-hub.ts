@@ -140,7 +140,8 @@ export type GoldNewsBrief={
   measureLabel:string|null;
   previous:number|null;estimate:number|null;actual:number|null;
   officialPublished:{label:string;metric:string;period:string;value:number;
-    retrievedAtUTC:string;disclaimer:string}|null;
+    retrievedAtUTC:string;disclaimer:string;
+    source:"BLS_OFFICIAL_PRESS_RELEASE"|"BLS_PUBLIC_API_V1"}|null;
   phase:"SCHEDULE_ONLY"|"PRE_RELEASE"|"BLACKOUT"|"POST_RELEASE"|"SCHEDULE_UNVERIFIED";
   direction:"WAIT"|"NEUTRAL"|"GOLD_UP_PRESSURE"|"GOLD_DOWN_PRESSURE"|"MULTI_FACTOR";
   deltaActualForecast:number|null;
@@ -232,8 +233,10 @@ export function buildGoldHighImpactNewsHub(
     const releasePeriod=referenceMonth?
       referenceMonth[2]+"-"+String(monthNames.indexOf(referenceMonth[1].toLowerCase())+1).padStart(2,"0"):null;
     const officialResult=verified&&releasePeriod&&
-      t<=nowMs-45*60_000&&["CPI","PPI"].includes(evt.kind)?
-      verifiedPublished.find(x=>x.period===releasePeriod):null;
+      t<=nowMs-2*60_000&&["CPI","PPI"].includes(evt.kind)?
+      verifiedPublished.find(x=>x.period===releasePeriod&&
+        x.items.some(i=>i.metric===(evt.kind==="PPI"?"HEADLINE_PPI_MOM":
+          measure&&/\bcore\b/i.test(measure.label)?"CORE_CPI_MOM":"HEADLINE_CPI_MOM"))):null;
     const primaryMetric=evt.kind==="PPI"?"HEADLINE_PPI_MOM":
       measure&&/\bcore\b/i.test(measure.label)?"CORE_CPI_MOM":"HEADLINE_CPI_MOM";
     const publishedMetric=officialResult?.items.find((i:BlsResultItem)=>i.metric===primaryMetric)??null;
@@ -241,7 +244,9 @@ export function buildGoldHighImpactNewsHub(
       label:publishedMetric.label,metric:publishedMetric.metric,
       period:publishedMetric.period,value:publishedMetric.value,
       retrievedAtUTC:officialResult!.retrievedAtUTC,
-      disclaimer:"BLS seri bulanan yang dapat direvisi; bukan angka first-print pada detik rilis. Tidak memuat forecast.",
+      disclaimer:officialResult!.disclaimer,
+      source:officialResult!.source==="BLS_OFFICIAL_PRESS_RELEASE"?
+        "BLS_OFFICIAL_PRESS_RELEASE" as const:"BLS_PUBLIC_API_V1" as const,
     }:null;
     const actual=measure&&t<=nowMs?measure.actual:null;
     const forecast=measure?.estimate??null;
