@@ -18,7 +18,7 @@ export type BlsMetric="HEADLINE_CPI_MOM"|"CORE_CPI_MOM"|"HEADLINE_PPI_MOM"|
   "NONFARM_PAYROLL_CHANGE_K"|"UNEMPLOYMENT_RATE";
 export type BlsResultItem={
   metric:BlsMetric;label:string;period:string;value:number;unit:string;
-  method:"SEASONALLY_ADJUSTED_INDEX_MONTHLY_CHANGE"|
+  method:"PUBLISHED_PRESS_RELEASE_MONTHLY_CHANGE"|"SEASONALLY_ADJUSTED_INDEX_MONTHLY_CHANGE"|
     "SEASONALLY_ADJUSTED_EMPLOYMENT_MONTHLY_CHANGE"|"PUBLISHED_RATE";
   seriesId:string;
 };
@@ -29,6 +29,7 @@ export type BlsOfficialRelease={
   retrievedAtUTC:string;
   items:BlsResultItem[];
   disclaimer:string;
+  source?:"BLS_PUBLIC_API_V1"|"BLS_OFFICIAL_PRESS_RELEASE";
 };
 export type BlsQueryData=Map<string,Map<string,number>>;
 const num=(x:unknown):number|null=>{
