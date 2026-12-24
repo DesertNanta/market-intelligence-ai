@@ -203,11 +203,13 @@ test("news UI keeps CPI/PPI visible as explicit quick cards and shows source-spe
   const ui=read("../src/components/gold-high-impact-news-analyzer-panel.tsx");
   const api=read("../src/app/api/macro/gold-high-impact/route.ts");
   const calendar=read("../src/lib/us-official-macro.ts");
-  assert.match(ui,/Akses cepat CPI|Pilihan cepat CPI PPI/);
+  assert.match(ui,/Riwayat rilis/);
+  assert.match(ui,/selectGoldNewsEvents/);
+  assert.doesNotMatch(ui,/Pilihan cepat CPI PPI/);
   assert.match(ui,/officialPublished/);
   assert.match(ui,/BIAS BUY Gold/);
   assert.match(ui,/BIAS SELL Gold/);
   assert.match(api,/getOfficialBlsPublishedData/);
   assert.match(api,/parseOfficialBlsReferenceMonth/);
-  assert.match(calendar,/45\*86400_000/);
+  assert.match(calendar,/60\*86400_000/);
 });

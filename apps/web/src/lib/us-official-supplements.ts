@@ -11,7 +11,7 @@ function eastern(y:number,m:number,d:number,h:number,minute:number):string|null{
   const offset=(match[1]==="+"?1:-1)*(Number(match[2])*60+Number(match[3]??0));
   return new Date(Date.UTC(y,m-1,d,h,minute)-offset*60000).toISOString();
 }
-const near=(stamp:string,now:Date)=>Date.parse(stamp)>=now.valueOf()-86400000&&Date.parse(stamp)<=now.valueOf()+60*86400000;
+const near=(stamp:string,now:Date)=>Date.parse(stamp)>=now.valueOf()-60*86400000&&Date.parse(stamp)<=now.valueOf()+60*86400000;
 const event=(source:string,kind:UsMacroKind,label:string,atUTC:string):UsMacroEvent=>({id:source+":"+kind+":"+atUTC,kind,label,atUTC,actual:null,estimate:null,previous:null,period:null,country:"US",priority:"HIGH_CATEGORY_HEURISTIC"});
 export function parseBeaOfficialSchedule(html:string,now:Date,year:number):UsMacroEvent[]{
   if(html.length>2000000||!html.includes("Release Schedule")||!html.includes("Personal Income and Outlays"))throw Error("BEA calendar unverified");
