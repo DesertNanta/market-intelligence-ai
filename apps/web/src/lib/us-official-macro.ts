@@ -80,7 +80,7 @@ export function parseBlsOfficialCalendar(ics:string,now:Date):UsMacroEvent[]{
     const stamp=parseIcsDate(start.slice(colon+1),start.slice(0,colon));
     if(!stamp)continue;
     const t=Date.parse(stamp);
-    if(t<now.valueOf()-24*3600_000||t>now.valueOf()+60*86400_000)continue;
+    if(t<now.valueOf()-45*86400_000||t>now.valueOf()+60*86400_000)continue;
     const id="BLS:"+kind+":"+stamp;
     events.set(id,{id,kind:kind as UsMacroKind,label,
       atUTC:stamp,actual:null,estimate:null,previous:null,period:null,
@@ -131,7 +131,7 @@ export function parseBlsOfficialMonthlyHtml(html:string,now:Date):UsMacroEvent[]
     let atUTC:string;
     try{atUTC=easternTimeAsUtc(year,month,day,hour,Number(entry[5]));}
     catch{continue;}
-    if(Date.parse(atUTC)<now.valueOf()-24*3600_000||
+    if(Date.parse(atUTC)<now.valueOf()-45*86400_000||
        Date.parse(atUTC)>now.valueOf()+60*86400_000)continue;
     const label=entry[7]+(entry[8]?" "+entry[8]:"");
     const kind=classifyUsMacro(label);
@@ -151,7 +151,8 @@ function monthUrl(date:Date):string{
 async function fetchBlsHtmlFallback(now:Date,fetcher:typeof fetch){
   const current=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1));
   const following=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1));
-  const sources=[monthUrl(current),monthUrl(following)];
+  const prior=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1));
+  const sources=[monthUrl(prior),monthUrl(current),monthUrl(following)];
   const responses=await Promise.allSettled(sources.map(url=>
     fetchOfficialText(url,fetcher,1_200_000)));
   const all=new Map<string,UsMacroEvent>();
@@ -221,8 +222,8 @@ export async function fetchOfficialUsCalendar(
   const base={
     source:"OFFICIAL_BLS_FED" as const,
     fetchedAtUTC:now.toISOString(),
-    fromUTC:new Date(now.valueOf()-24*3600_000).toISOString(),
-    throughUTC:new Date(now.valueOf()+14*86400_000).toISOString(),
+    fromUTC:new Date(now.valueOf()-45*86400_000).toISOString(),
+    throughUTC:new Date(now.valueOf()+60*86400_000).toISOString(),
   };
   const unavailable=(reason:string):UsMacroCalendar=>({
     ...base,status:"UNAVAILABLE",reason,events:[],
