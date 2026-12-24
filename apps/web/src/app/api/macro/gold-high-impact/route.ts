@@ -4,6 +4,8 @@ import {fetchOfficialUsCalendar} from "@/lib/us-official-macro";
 import {fetchUsMacroCalendar} from "@/lib/us-macro-provider";
 import {buildGoldHighImpactNewsHub,type GoldNewsHub} from "@/lib/gold-high-impact-hub";
 import type {UsMacroCalendar} from "@/lib/us-macro-high-impact";
+import {getOfficialBlsPublishedData,parseOfficialBlsReferenceMonth,
+  type BlsOfficialRelease} from "@/lib/gold-official-bls-results";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -26,11 +28,30 @@ async function resolve(now:Date):Promise<GoldNewsHub>{
     fetchOfficialUsCalendar(now),
     fetchUsMacroCalendar(process.env.EODHD_API_TOKEN,now),
   ]);
-  return buildGoldHighImpactNewsHub(
-    official.status==="fulfilled"?official.value:noData("OFFICIAL_BLS_FED",now),
-    provider.status==="fulfilled"?provider.value:noData("EODHD_ECONOMIC_EVENTS",now),
-    now,
-  );
+  const officialData=official.status==="fulfilled"?official.value:
+    noData("OFFICIAL_BLS_FED",now);
+  const providerData=provider.status==="fulfilled"?provider.value:
+    noData("EODHD_ECONOMIC_EVENTS",now);
+  // Fetch BLS official published monthly observations for recent CPI/PPI
+  // without an extra paid feed. Never assume calendar = actual. The first
+  // publication may differ from revised data in this public time-series.
+  const eligible=officialData.events.filter(e=>
+    (e.kind==="CPI"||e.kind==="PPI")&&
+    !e.allDayEastern&&
+    Date.parse(e.atUTC)<=now.getTime()-45*60_000&&
+    Date.parse(e.atUTC)>=now.getTime()-45*86400_000);
+  const periods=[...new Set(eligible.map(e=>
+    parseOfficialBlsReferenceMonth(e.label)).filter((x):x is string=>x!==null))]
+    .slice(-2);
+  const published:BlsOfficialRelease[]=[];
+  for(const period of periods){
+    const hot=eligible.some(e=>
+      parseOfficialBlsReferenceMonth(e.label)===period&&
+      now.getTime()-Date.parse(e.atUTC)<4*3600_000);
+    try{published.push(await getOfficialBlsPublishedData(period,now,fetch,hot));}
+    catch{/* Status UNAVAILABLE stays visible; no invented actual. */}
+  }
+  return buildGoldHighImpactNewsHub(officialData,providerData,now,published);
 }
 
 /** Single authenticated multi-news hub. No new subscription, no fake actual. */
@@ -51,11 +72,12 @@ export async function GET(){
       if(!inflight)inflight=resolve(now).finally(()=>{inflight=null;});
       const data=await inflight;
       cached={data,until:now.getTime()+(
-        data.officialCalendarStatus==="AVAILABLE"?10:5)*60_000};
+        data.events.some(e=>e.phase==="BLACKOUT")?1:3)*60_000};
     }
     return json({ok:true,data:cached.data,
       sources:["OFFICIAL_BLS_FED_BEA_CENSUS","OPTIONAL_EODHD_ECONOMIC_EVENTS"],
       verifiedActualRelease:false,brokerQuoteLive:false,
+      publishedBlsSeriesStatus:cached.data.blsPublishedStatus,
       tradeReady:false,automaticOrders:false});
   }catch{
     return json({ok:false,code:"NEWS_HUB_UNAVAILABLE",

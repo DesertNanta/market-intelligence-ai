@@ -151,7 +151,7 @@ export function parseOfficialBlsReferenceMonth(label:string):string|null{
   return index<0?null:m[2]+"-"+String(index+1).padStart(2,"0");
 }
 
-type Cached={key:string;until:number;series:BlsQueryData};
+type Cached={key:string;until:number;fetchedAt:number;series:BlsQueryData};
 let cached:Cached|null=null;
 let inFlight:Promise<BlsQueryData>|null=null;
 async function requestBls(now:Date,fetcher:typeof fetch):Promise<BlsQueryData>{
@@ -177,6 +177,7 @@ async function requestBls(now:Date,fetcher:typeof fetch):Promise<BlsQueryData>{
  */
 export async function getOfficialBlsPublishedData(
   referencePeriod:string,now:Date=new Date(),fetcher:typeof fetch=fetch,
+  hotRelease=false,
 ):Promise<BlsOfficialRelease>{
   if(!/^20\d{2}-(?:0[1-9]|1[0-2])$/.test(referencePeriod))
     throw Error("BLS_INVALID_PERIOD");
@@ -186,10 +187,12 @@ export async function getOfficialBlsPublishedData(
     return interpretBlsMonthlyPublishedData(await requestBls(now,fetcher),
       referencePeriod,now);
   }
-  if(cached&&cached.key===key&&cached.until>now.getTime())
+  if(cached&&cached.key===key&&cached.until>now.getTime()&&
+    (!hotRelease||now.getTime()-cached.fetchedAt<20*60_000))
     return interpretBlsMonthlyPublishedData(cached.series,referencePeriod,now);
   if(!inFlight)inFlight=requestBls(now,fetcher).finally(()=>{inFlight=null;});
   const series=await inFlight;
-  cached={key,until:now.getTime()+4*3600_000,series};
+  cached={key,fetchedAt:now.getTime(),
+    until:now.getTime()+(hotRelease?20*60_000:4*3600_000),series};
   return interpretBlsMonthlyPublishedData(series,referencePeriod,now);
 }

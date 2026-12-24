@@ -39,12 +39,13 @@ export async function GET(request:NextRequest){
   const reference=event?parseOfficialBlsReferenceMonth(event.label):null;
   if(!event||!event.id.startsWith("BLS:")||
     !["CPI","NFP","PPI"].includes(event.kind)||event.allDayEastern||
-    !Number.isFinite(at)||age<45*60_000||age>23*3600_000||!reference)
+    !Number.isFinite(at)||age<45*60_000||age>45*86400_000||!reference)
     return json({ok:false,code:"RELEASE_NOT_CONFIRMED",
       message:"Acara harus sudah dirilis dan mencantumkan bulan referensi secara resmi."},422);
 
   try{
-    const observations=await getOfficialBlsPublishedData(reference,now);
+    const hot=age<4*3600_000;
+    const observations=await getOfficialBlsPublishedData(reference,now,fetch,hot);
     const accepted=observations.items.filter(v=>
       event.kind==="CPI"?["HEADLINE_CPI_MOM","CORE_CPI_MOM"].includes(v.metric):
       event.kind==="PPI"?v.metric==="HEADLINE_PPI_MOM":
