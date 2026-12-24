@@ -80,7 +80,7 @@ export function parseBlsOfficialCalendar(ics:string,now:Date):UsMacroEvent[]{
     const stamp=parseIcsDate(start.slice(colon+1),start.slice(0,colon));
     if(!stamp)continue;
     const t=Date.parse(stamp);
-    if(t<now.valueOf()-45*86400_000||t>now.valueOf()+60*86400_000)continue;
+    if(t<now.valueOf()-60*86400_000||t>now.valueOf()+60*86400_000)continue;
     const id="BLS:"+kind+":"+stamp;
     events.set(id,{id,kind:kind as UsMacroKind,label,
       atUTC:stamp,actual:null,estimate:null,previous:null,period:null,
@@ -131,7 +131,7 @@ export function parseBlsOfficialMonthlyHtml(html:string,now:Date):UsMacroEvent[]
     let atUTC:string;
     try{atUTC=easternTimeAsUtc(year,month,day,hour,Number(entry[5]));}
     catch{continue;}
-    if(Date.parse(atUTC)<now.valueOf()-45*86400_000||
+    if(Date.parse(atUTC)<now.valueOf()-60*86400_000||
        Date.parse(atUTC)>now.valueOf()+60*86400_000)continue;
     const label=entry[7]+(entry[8]?" "+entry[8]:"");
     const kind=classifyUsMacro(label);
@@ -171,7 +171,7 @@ export function parseFedMeetings(html:string,now:Date):UsMacroEvent[]{
     throw Error("Untrusted Fed calendar");
   const rendered=readableHtml(html);
   const events:UsMacroEvent[]=[];
-  for(const year of [now.getUTCFullYear(),now.getUTCFullYear()+1]){
+  for(const year of [now.getUTCFullYear()-1,now.getUTCFullYear(),now.getUTCFullYear()+1]){
     const start=rendered.indexOf(year+" FOMC Meetings");
     if(start<0)continue;
     // The Fed page lists 2026, then 2025..2021, then 2027.
@@ -190,8 +190,8 @@ export function parseFedMeetings(html:string,now:Date):UsMacroEvent[]{
         const day=Number(found[2]);
         const stamp=easternTimeAsUtc(year,m+1,day,12,0);
         const eventDay=easternCalendarDay(new Date(stamp));
-        const future=easternCalendarDay(now);
-        if(eventDay<future||Date.parse(stamp)>now.valueOf()+60*86400_000)continue;
+        if(Date.parse(stamp)<now.valueOf()-60*86400_000||
+          Date.parse(stamp)>now.valueOf()+60*86400_000)continue;
         events.push({
           id:"FED:FOMC:"+eventDay,kind:"FOMC",
           label:"FOMC meeting day — statement time NOT verified",
@@ -222,7 +222,7 @@ export async function fetchOfficialUsCalendar(
   const base={
     source:"OFFICIAL_BLS_FED" as const,
     fetchedAtUTC:now.toISOString(),
-    fromUTC:new Date(now.valueOf()-45*86400_000).toISOString(),
+    fromUTC:new Date(now.valueOf()-60*86400_000).toISOString(),
     throughUTC:new Date(now.valueOf()+60*86400_000).toISOString(),
   };
   const unavailable=(reason:string):UsMacroCalendar=>({
@@ -291,7 +291,7 @@ export async function fetchOfficialUsCalendar(
       bea:bea.length?"AVAILABLE" as const:"UNVERIFIED" as const,
       census:retail.length?"AVAILABLE" as const:"UNVERIFIED" as const,
     };
-    const events=[...bls,...fed,...bea,...retail].sort((a,b)=>a.atUTC.localeCompare(b.atUTC)).slice(0,60);
+    const events=[...bls,...fed,...bea,...retail].sort((a,b)=>a.atUTC.localeCompare(b.atUTC)).slice(-120);
     return {...base,status:isPartial?"PARTIAL":"AVAILABLE",
       reason:isPartial?"Kalender BLS atau FOMC hanya sebagian: periksa sumber yang belum tersedia.":null,
       events,primaryCoverage,supplementaryCoverage};

@@ -306,16 +306,15 @@ export function buildGoldHighImpactNewsHub(
     // source-verified release. They can aid discovery but cannot clear blackout.
     output.push(summarize(event,false,event));
   }
-  // Keep CPI/PPI available for at least one publication cycle, not just 72h.
-  const from=now.getTime()-45*86400_000;
+  // Unified historical range for every category; no special CPI/PPI timeline.
+  const from=now.getTime()-60*86400_000;
   const until=now.getTime()+65*86400_000;
   const events=output.filter(x=>{
     const t=Date.parse(x.releaseAtUTC);
-    const relevantPast=x.kind==="CPI"||x.kind==="PPI"?from:now.getTime()-7*86400_000;
-    return Number.isFinite(t)&&t>=relevantPast&&t<=until;
+    return Number.isFinite(t)&&t>=from&&t<=until;
   }).sort((a,b)=>a.releaseAtUTC.localeCompare(b.releaseAtUTC)||
     Number(b.officialScheduleVerified)-Number(a.officialScheduleVerified))
-    .slice(0,80);
+    .slice(-120);
   return {
     version:"GOLD_HIGH_IMPACT_HUB_V1",
     checkedAtUTC:now.toISOString(),
