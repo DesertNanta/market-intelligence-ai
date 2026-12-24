@@ -49,10 +49,10 @@ test("official BLS calendar handles EDT daylight saving time",()=>{
 });
 test("official Fed calendar does not mislabel previous years or minutes dates as FOMC",()=>{
   const events=parseFedMeetings(fedHtml,asOf);
-  assert.equal(events.length,1);
-  assert.equal(events[0].kind,"FOMC");
-  assert.equal(events[0].allDayEastern,true);
-  assert.equal(easternCalendarDay(new Date(events[0].atUTC)),"2027-01-27");
+  assert.equal(events.length,2);
+  assert.ok(events.every(x=>x.kind==="FOMC"&&x.allDayEastern===true));
+  assert.deepEqual(events.map(x=>easternCalendarDay(new Date(x.atUTC))).sort(),
+    ["2026-12-09","2027-01-27"]);
   assert.ok(!events.some(e=>e.atUTC.startsWith("2026-01")));
   assert.ok(!events.some(e=>e.atUTC.startsWith("2027-02")));
 });
@@ -65,7 +65,8 @@ test("official BLS/Fed source does not require an API key and blocks FOMC for fu
   const response=await fetchOfficialUsCalendar(asOf,mock);
   assert.equal(response.source,"OFFICIAL_BLS_FED");
   assert.equal(response.status,"AVAILABLE");
-  assert.equal(response.events.length,4);
+  assert.equal(response.events.length,5);
+  assert.ok(response.events.some(e=>e.kind==="FOMC"&&e.atUTC.startsWith("2026-12-09")));
   // iCalendar + three monthly backups + Fed, BEA and Census in parallel.
   assert.equal(fetched.length,8);
   assert.ok(fetched.every(url=>url.startsWith("https://www.bls.gov/")||
