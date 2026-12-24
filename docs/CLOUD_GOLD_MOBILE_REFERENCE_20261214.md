@@ -1,0 +1,8 @@
+# Cloud Gold independent mobile reference — 2026-12-14
+- This path is designed for laptop-off mobile access. Existing Supabase Auth and Vercel Next.js serverless route are reused; no browser MT5 bridge and no paid service.
+- Public source: Gold API free keyless GET https://api.gold-api.com/price/XAU (independent XAU/USD spot, not broker XAUUSDc).
+- Browser authenticated route /api/cloud/gold checks Supabase user and reads the shared RLS-protected public.cloud_gold_spot_quotes table populated by pg_cron + pg_net every 5 minutes. It also fetches the public provider on demand with 45s shared external fetch revalidation (not high frequency streaming).
+- Strict provider schema, timestamp and age; if invalid, missing or stale, **WAIT**. Stored 5-minute samples are INDIVIDUAL PRICE SNAPSHOTS, never hallucinated M5 OHLC bars or completed HFM candle history. Last ~1h snapshot trend UP/DOWN/FLAT is reference only if enough evenly spaced samples, no trade-ready outcome.
+- Database migration enables pg_net, pg_cron, private schema worker, RLS authenticated SELECT shared quote, privileged cron async poll, 45-day retention. No service_role key in browser, no public SQL write APIs, no account details or real orders.
+- Cloud phone page must show source, age, brokerage gap and manual MT5 trade confirmation. Session status is not a market signal. Full M5/H1/H4 signal requires independent licensed broker-grade OHLC feed or an always-on broker connection, neither of which is present when Windows laptop is off.
+- Vercel Hobby cron is limited to roughly daily precision (as of 2026); use Supabase Cron for coarse 5-minute market reference snapshots. Budget: approx 288 source hits/day; monitor Supabase Free quotas. Does not promise 100% uptime (free tier can pause).

@@ -1,0 +1,71 @@
+name: HFM V2 Research Offline Tests
+
+on:
+  push:
+    branches:
+      - feat/hfm-v2-regime-pullback-research
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile pure-Python HFM research modules
+        run: python -m compileall -q tools/mt5_bridge
+      - name: Compile and test one-click launcher (offline, no Windows/MT5 processes)
+        run: |
+          python -m compileall -q tools/local_launcher
+          python -m unittest discover -s tools/local_launcher -p 'test_local_launcher.py' -v
+          python -m unittest discover -s tools/local_launcher -p 'test_qc.py' -v
+      - name: Verify offline fake-history strategy quality gates
+        run: python -m unittest discover -s tools/mt5_bridge -p 'test_*v2*.py' -v
+      - name: Verify local research dashboard integrity and MT5 bridge offline
+        run: |
+          python -m unittest discover -s tools/mt5_bridge -p 'test_bridge.py' -v
+          python -m unittest discover -s tools/mt5_bridge -p 'test_research_dashboard_local.py' -v
+          python -m unittest discover -s tools/mt5_bridge -p 'test_signal_paper_lifecycle.py' -v
+          python -m unittest discover -s tools/mt5_bridge -p 'test_research_paper_reliability.py' -v
+          python -m unittest discover -s tools/mt5_bridge -p 'test_research_paper_exit_audit.py' -v
+
+  windows-launcher-offline:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and test Windows single-console supervisor without MT5
+        shell: pwsh
+        run: |
+          python -m compileall -q tools/local_launcher
+          python -m unittest discover -s tools/local_launcher -p 'test_local_launcher.py' -v
+          python -m unittest discover -s tools/local_launcher -p 'test_qc.py' -v
+
+  web-hfm-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Next.js dependencies
+        working-directory: apps/web
+        run: npm ci --no-audit --no-fund
+      - name: Lint and typecheck HFM Gold UI
+        working-directory: apps/web
+        run: |
+          npm run lint
+          npm run typecheck
+      - name: Run UI data-validation regression tests
+        working-directory: apps/web
+        run: npm run test:market
+      - name: Build Next.js Gold workspace
+        working-directory: apps/web
+        run: npm run build

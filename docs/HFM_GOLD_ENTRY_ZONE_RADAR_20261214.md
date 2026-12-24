@@ -1,0 +1,10 @@
+# XAUUSDc entry-zone radar (research-only)
+Date: 2026-12-14
+
+Visual brief supplied by owner: Nexa Fusion style signal dashboard with live quote, SELL/BUY bias, entry zone, invalidation, TP1–TP3, explanations, trade lifecycle/performance. Design is referenced, not copied; do not display fabricated confidence percentage, fabricated 80% win rate, or unverified claim of many profitable trades.
+
+Implementation: Always-visible `HfmEntryZoneRadarPanel` after the main HFM decision and before six TikTok watchers. Pure `buildGoldEntryZoneRadar` revalidates the complete read-only HFM MT5 XAUUSDc snapshot (200 closed bars each M5/M15/H1/H4, fresh quote <15 s), requires official US high-impact macro calendar NO_BLACKOUT_DETECTED. Only H1/M15 EMA20/EMA50 alignment generates directional price-watch zones. Derived from CLOSED bars: EMA20 retest M5, EMA20 retest M15, 8-bar M5 breakout. Quote Bid/Ask and spread from HFM, broker tick rounding, structural stop and notional 1R/1.5R/2R targets, max spread/risk, distance-to-reference, expiry derived from latest completed M5 candle; blocks stale/blackout/misaligned data.
+
+Important semantics: AT_ZONE is NEVER market entry confirmed, merely observed quote proximity; WAIT_PULLBACK/WAIT_BREAKOUT are conditional WATCH, PASSED/TOO_FAR/RISK_BLOCKED have no actionable levels. Order handling remains read-only manual; final Gold trade decision remains WAIT. The previously supplied five-year pilot report showed all 3 tested NY ORB/FVG/M30 strategies losing, so no TikTok strategy is approved for entry. No invented probability or win rate. Scanner price zones may be more frequent than valid signals; never market them as a guaranteed safe opportunity.
+
+No new paid data service, no V2-A frozen backtest modifications, no live trades, no Supabase write, no broker order endpoints. Requires final CI PASS and manual browser QC in localhost Gold. Future: historical backtest of new radar rules, broker tick-grade fill replay, official news chronology and demo tracking before any promotion.

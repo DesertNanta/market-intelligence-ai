@@ -6,6 +6,15 @@ import {
 } from "@/lib/eodhd-provider";
 import { analyzeIdxEod } from "@/lib/automatic-stock-analysis";
 import { aggregateCalendarWeeks, inspectCandleQuality, toChartBars } from "@/lib/eod-chart-quality";
+import { inspectEodSessionCoverage } from "@/lib/eod-session-coverage";
+import { analyzeSmcStructure } from "@/lib/smc-research";
+import { evaluateResearchConfluence } from "@/lib/research-confluence";
+import { generateConditionalEodPlan } from "@/lib/conditional-trade-plan";
+import { auditConditionalPlanHistory } from "@/lib/signal-outcome-audit";
+import { inspectRecentSignalQuality } from "@/lib/recent-signal-quality";
+import { buildIdxDecisionBrief } from "@/lib/idx-decision-brief";
+import {analyzeIdxSupportPullback} from "@/lib/idx-support-pullback";
+import {analyzeIdxSwingDecision} from "@/lib/idx-swing-decision";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,13 +84,32 @@ export async function GET(req: NextRequest) {
     const candles = await fetchIdxDailyCandles(symbol);
     const report = analyzeIdxEod(symbol, displayName, candles);
     const quality = inspectCandleQuality(candles);
+    const signalQuality = inspectRecentSignalQuality(candles, quality);
+    const sessionCoverage = inspectEodSessionCoverage(candles);
+    const structure = analyzeSmcStructure(candles, 2);
+    const confluence = evaluateResearchConfluence(report, structure, quality, sessionCoverage);
+    const tradePlan = generateConditionalEodPlan("IDX", symbol, candles, signalQuality.recent);
+    const pullbackPlan = analyzeIdxSupportPullback(symbol,candles,report,signalQuality);
+    const swingDecision = analyzeIdxSwingDecision(candles,report,pullbackPlan,signalQuality);
+    const decisionBrief = buildIdxDecisionBrief(report,tradePlan,signalQuality,pullbackPlan,swingDecision);
+    const signalAudit = auditConditionalPlanHistory("IDX", symbol, candles);
     const weekly = aggregateCalendarWeeks(candles);
     return json({
       ok: true,
       report,
       dailyBars: toChartBars(candles, 85),
+      backtestBars: toChartBars(candles, 500), // Same provider response; read-only offline research.
       weeklyBars: weekly.slice(-52),
       quality,
+      signalQuality,
+      sessionCoverage,
+      structure,
+      confluence,
+      tradePlan,
+      decisionBrief,
+      pullbackPlan,
+      swingDecision,
+      signalAudit,
     });
   } catch (e) {
     if (e instanceof MarketDataError) {
