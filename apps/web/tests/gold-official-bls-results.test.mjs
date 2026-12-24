@@ -100,7 +100,7 @@ test("authenticated API requires real official BLS schedule and post-news window
   assert.match(api,/\["AVAILABLE","PARTIAL"\]\.includes\(official\.status\)/);
   assert.match(api,/e\.id===eventId/);
   assert.match(api,/age<45\*60_000/);
-  assert.match(api,/age>23\*3600_000/);
+  assert.match(api,/age>45\*86400_000/);
   assert.match(api,/parseOfficialBlsReferenceMonth\(event\.label\)/);
   assert.match(api,/getOfficialBlsPublishedData/);
   assert.match(api,/actualFirstReleaseVerified:false/);
