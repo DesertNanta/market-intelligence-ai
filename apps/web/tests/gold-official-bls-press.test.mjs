@@ -99,3 +99,12 @@ test("a long official site header before the dated release is not mistaken for m
   assert.ok(parsed);
   assert.equal(parsed.items[0].value,-0.1);
 });
+
+test("unchanged inflation release is a real official 0.0% actual, not missing",()=>{
+  const sample=cpi.replace(
+    "decreased 0.1 percent on a seasonally adjusted basis in November",
+    "was unchanged on a seasonally adjusted basis in November");
+  const result=parseOfficialBlsPressRelease(sample,"CPI","2026-11",now);
+  assert.ok(result);
+  assert.equal(result.items.find(x=>x.metric==="HEADLINE_CPI_MOM").value,0);
+});

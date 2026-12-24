@@ -44,7 +44,9 @@ function metric(
       "(\\d+(?:\\.\\d{1,3})?)\\s+percent\\s+"+
       post,"i");
     const m=re.exec(text);
-    return m?signed(m[1],m[2]):null;
+    if(m)return signed(m[1],m[2]);
+    const unchanged=new RegExp(pre+"\\s+was unchanged\\s+"+post,"i");
+    return unchanged.test(text)?0:null;
   };
   const monthExpr=month+"\\b";
   const out:Array<{metric:PublishedMetric;value:number;label:string;seriesId:string}>=[];
