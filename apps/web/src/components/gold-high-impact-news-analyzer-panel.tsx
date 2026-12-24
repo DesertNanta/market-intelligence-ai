@@ -271,8 +271,10 @@ export function GoldHighImpactNewsAnalyzerPanel(){
     </div>
     <p className="mt-2 text-[11px] leading-5 text-[#b7c7bb]">
       {useOfficialActual&&officialActual?
-        "Actual berasal dari seri BLS "+officialActual.label+" ("+
-          officialActual.period+", % m/m), dapat direvisi dan BUKAN angka first-print.":
+        "Actual berasal dari "+(officialActual.source==="BLS_OFFICIAL_PRESS_RELEASE"?
+          "ringkasan rilis resmi BLS":"seri bulanan BLS")+
+          " untuk "+officialActual.label+" ("+officialActual.period+
+          ", % m/m). Publikasi dapat diperbarui; bukan bukti reaksi pasar.":
         active?.measureLabel?
           "Metrik: "+active.measureLabel+" · satuan angka mengikuti sumber EODHD.":
           "Kalender hanya memastikan jadwal, bukan previous/forecast/actual."}
@@ -308,7 +310,7 @@ export function GoldHighImpactNewsAnalyzerPanel(){
           {simulatedDirection} · SIMULASI FORECAST MANUAL
         </p>}
         <p className="text-xs leading-5 text-amber-100">
-          Angka BLS dapat direvisi dan bukan bukti surprise pada detik rilis.
+          Angka BLS dapat dikoreksi dan bukan bukti surprise pada detik rilis.
           Forecast yang Anda isi tidak terverifikasi aplikasi.
           Konfirmasi reaksi USD/yield dan candle XAUUSD tetap dibutuhkan.
         </p>
