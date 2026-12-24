@@ -81,8 +81,12 @@ export function parseOfficialBlsPressRelease(
     "CONSUMER PRICE INDEX":"PRODUCER PRICE INDEXES";
   const heading=new RegExp("\\b"+title+"\\s*[-–—]\\s*"+
     month+"\\s+"+year+"\\b","i");
-  if(!heading.test(text.slice(0,5500)))return null;
-  const observations=metric(text.slice(0,14_000),kind,month);
+  // BLS pages include long navigation/header content before the release.
+  // Search the bounded official text for the exact dated headline, then read
+  // ONLY its following 14k characters to avoid unrelated historical tables.
+  const found=heading.exec(text);
+  if(!found||found.index>80_000)return null;
+  const observations=metric(text.slice(found.index,found.index+14_000),kind,month);
   if(!observations.length)return null;
   const items:BlsResultItem[]=observations.map(v=>({
     metric:v.metric,label:v.label,period:referencePeriod,value:v.value,

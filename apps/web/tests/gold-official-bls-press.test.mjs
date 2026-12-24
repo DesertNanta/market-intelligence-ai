@@ -91,3 +91,11 @@ test("authenticated news endpoint retains two official fallbacks and no trading"
   assert.match(api,/now\.getTime\(\)-2\*60_000/);
   assert.match(api,/tradeReady:false,automaticOrders:false/);
 });
+
+test("a long official site header before the dated release is not mistaken for missing actual",()=>{
+  const longHeader="<nav>"+("Navigation and release links ".repeat(350))+"</nav>";
+  const wrapped=cpi.replace("<header>BLS</header>","<header>BLS</header>"+longHeader);
+  const parsed=parseOfficialBlsPressRelease(wrapped,"CPI","2026-11",now);
+  assert.ok(parsed);
+  assert.equal(parsed.items[0].value,-0.1);
+});
