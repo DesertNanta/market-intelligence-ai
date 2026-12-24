@@ -2,6 +2,8 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {RefreshCw} from "lucide-react";
 import {GoldOfficialBlsResultsPanel} from "@/components/gold-official-bls-results-panel";
+import {goldNewsDateKey,selectGoldNewsEvents,type GoldNewsHistoryMode}
+  from "@/lib/gold-news-history";
 import {
   GOLD_HIGH_IMPACT_CATALOG,simulateGoldNewsScenario,
   goldNewsCatalog,type GoldNewsKind,type NewsImpactFamily,
@@ -55,6 +57,9 @@ export function GoldHighImpactNewsAnalyzerPanel(){
   const [loading,setLoading]=useState(false);
   const [now,setNow]=useState(0);
   const [family,setFamily]=useState<FamilyFilter>("ALL");
+  const [historyMode,setHistoryMode]=useState<GoldNewsHistoryMode>("ALL");
+  const [kindFilter,setKindFilter]=useState<GoldNewsKind|"ALL">("ALL");
+  const [historyDate,setHistoryDate]=useState("");
   const [selectedId,setSelectedId]=useState("");
   const [scenarioKind,setScenarioKind]=useState<GoldNewsKind>("CPI");
   const [manualForecast,setManualForecast]=useState("");
@@ -98,19 +103,11 @@ export function GoldHighImpactNewsAnalyzerPanel(){
     return ()=>{window.clearTimeout(initial);window.clearInterval(tick);
       window.clearInterval(poll);document.removeEventListener("visibilitychange",onVisible);};
   },[load]);
-  const visible=useMemo(()=>(hub?.events??[]).filter(event=>
-    family==="ALL"||goldNewsCatalog(event.kind)?.family===family
-  ),[hub,family]);
-  const active=visible.find(event=>event.id===selectedId)??
-    visible.filter(e=>nowOf(e.releaseAtUTC)<=now&&
-      now-nowOf(e.releaseAtUTC)<2*86400_000).slice(-1)[0]??
-    visible.find(e=>nowOf(e.releaseAtUTC)>=now-30*60_000)??
-    visible.slice(-1)[0]??null;
-  const quickMacro=(["CPI","PPI"] as const).map(kind=>{
-    const events=(hub?.events??[]).filter(e=>e.kind===kind);
-    return {kind,event:events.filter(e=>nowOf(e.releaseAtUTC)<=now).slice(-1)[0]??
-      events.find(e=>nowOf(e.releaseAtUTC)>now)??null};
-  });
+  const visible=useMemo(()=>selectGoldNewsEvents(hub?.events??[],{
+    mode:historyMode,family,kind:kindFilter,date:historyDate,
+  },new Date(now||Date.now())),[hub,family,kindFilter,historyDate,historyMode,now]);
+  const active=visible.find(event=>event.id===selectedId)??visible[0]??null;
+  const todayNews=visible.filter(e=>nowOf(e.releaseAtUTC)<=now).length;
   const officialActual=active?.officialPublished??null;
   const manualNumber=parseLocal(manualForecast);
   const simulatedDirection=officialActual&&manualNumber!==null?
@@ -148,34 +145,6 @@ export function GoldHighImpactNewsAnalyzerPanel(){
         <RefreshCw size={14} className={loading?"animate-spin":""}/>
         {loading?"Memeriksa…":"Perbarui"}
       </button>
-    </div>
-    <div className="mt-4 grid gap-2 sm:grid-cols-2" aria-label="Pilihan cepat CPI PPI">
-      {quickMacro.map(({kind,event})=><div key={kind}
-        className="rounded-xl border border-sky-300/25 bg-sky-300/[.025] p-3">
-        <p className="text-sm font-semibold text-white">
-          {kind==="CPI"?"CPI · Consumer Price Index":"PPI · Producer Price Index"}
-        </p>
-        <p className="mt-1 text-xs leading-5 text-slate-300">
-          {event?(nowOf(event.releaseAtUTC)<=now?"Rilis terakhir: ":"Jadwal berikut: ")+
-            when(event.releaseAtUTC):"Jadwal CPI/PPI belum tersedia dari kalender resmi."}
-        </p>
-        {event&&<p className="mt-1 text-xs text-sky-100">
-          {event.officialPublished?
-            "Aktual seri BLS: "+fmt(event.officialPublished.value)+"% m/m":
-            "Angka aktual BLS belum tersedia"}
-        </p>}
-        <div className="mt-2 flex flex-wrap gap-3">
-          {event&&<button type="button" onClick={()=>{
-            setFamily("ALL");setSelectedId(event.id);setManualForecast("");
-          }} className="text-xs font-semibold text-sky-200 underline">
-            Buka {kind}
-          </button>}
-          <a href={kind==="CPI"?"https://www.bls.gov/schedule/news_release/cpi.htm":
-            "https://www.bls.gov/schedule/news_release/ppi.htm"}
-            target="_blank" rel="noopener noreferrer"
-            className="text-xs text-slate-300 underline">Jadwal BLS</a>
-        </div>
-      </div>)}
     </div>
     <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
       <div className="rounded-xl border border-white/10 p-3">
@@ -215,25 +184,92 @@ export function GoldHighImpactNewsAnalyzerPanel(){
         {entry.label}
       </button>)}
     </div>
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-      <p className="text-xs font-semibold text-[#d8e8dc]">
-        {upcoming} jadwal resmi mendatang · {visible.length} event ditemukan pada filter
+    <section className="mt-4 space-y-3" aria-label="Riwayat dan kalender seluruh news high impact">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Periode news">
+        {([
+          ["ALL","Semua news"],["PAST","Riwayat rilis"],["UPCOMING","Mendatang"],
+        ] as const).map(([value,label])=>
+          <button key={value} type="button"
+            aria-pressed={historyMode===value}
+            onClick={()=>{setHistoryMode(value);setSelectedId("");}}
+            className={"rounded-lg border px-3 py-2 text-xs font-semibold "+
+              (historyMode===value?"border-emerald-200 bg-emerald-900/35 text-white":
+                "border-white/15 text-slate-300")}>
+            {label}
+          </button>)}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="text-xs text-slate-300">
+          Jenis news
+          <select className="work-input mt-1 w-full"
+            value={kindFilter} onChange={e=>{
+              setKindFilter(e.target.value as GoldNewsKind|"ALL");
+              setFamily("ALL");setSelectedId("");
+            }}>
+            <option value="ALL">Semua jenis: CPI, PPI, FOMC, GDP, PCE, NFP, dll.</option>
+            {GOLD_HIGH_IMPACT_CATALOG.map(kind=>
+              <option key={kind.kind} value={kind.kind}>{kind.label}</option>)}
+          </select>
+        </label>
+        <label className="text-xs text-slate-300">
+          Tanggal rilis (WITA; FOMC memakai tanggal AS)
+          <input type="date" className="work-input mt-1 w-full"
+            value={historyDate} onChange={e=>{setHistoryDate(e.target.value);setSelectedId("");}}/>
+        </label>
+        <div className="flex items-end">
+          <button type="button" className="work-button-secondary w-full text-xs"
+            onClick={()=>{setHistoryDate("");setKindFilter("ALL");
+              setFamily("ALL");setHistoryMode("ALL");setSelectedId("");}}>
+            Hapus filter tanggal dan jenis
+          </button>
+        </div>
+      </div>
+      <p className="text-xs leading-5 text-slate-300">
+        {todayNews} rilis sebelumnya · {visible.length-todayNews} jadwal mendatang.
+        Seluruh jenis news berada dalam kalender yang sama. Riwayat yang tersedia
+        dari sumber resmi dibatasi sekitar 60 hari, dan bukan arsip angka first-print.
       </p>
-      <p className="text-[11px] text-[#aebfb0]">18 kelompok risiko · tidak semua feed terhubung</p>
-    </div>
-    <label className="mt-2 block text-xs text-[#bfcebf]">
-      Pilih berita yang ingin dianalisis
-      <select className="work-input mt-2 w-full"
-        value={active?.id??""}
-        onChange={e=>setSelectedId(e.target.value)}
-        disabled={!visible.length}>
-        {!visible.length&&<option value="">Belum ada jadwal dari sumber terhubung</option>}
-        {visible.map(event=><option key={event.id} value={event.id}>
-          {event.kind} · {event.label.slice(0,65)} · {when(event.releaseAtUTC)}
-          {event.officialScheduleVerified?" · resmi":" · provider-only"}
-        </option>)}
-      </select>
-    </label>
+      <div className="max-h-80 space-y-1 overflow-y-auto rounded-xl border border-white/10 p-2"
+        role="list" aria-label="Daftar news dengan tanggal dan hasil">
+        {visible.slice(0,100).map(event=>{
+          const hasResult=event.officialPublished!==null||
+            (event.actual!==null&&Number.isFinite(event.actual));
+          const isPast=nowOf(event.releaseAtUTC)<=now;
+          const publishedActual=event.officialPublished?.value??event.actual;
+          return <button key={event.id} type="button" role="listitem"
+            onClick={()=>{setSelectedId(event.id);setManualForecast("");}}
+            aria-current={active?.id===event.id?"true":undefined}
+            className={"flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-left "+
+              (active?.id===event.id?"border-emerald-300/50 bg-emerald-950/35":
+                "border-white/10 bg-white/[.025] hover:border-slate-400/50")}>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-white">
+                {event.kind} · {event.label.slice(0,80)}
+              </span>
+              <span className="block text-[11px] text-slate-300">
+                {event.allDayEastern?
+                  "Tanggal FOMC AS: "+(goldNewsDateKey(event)??"—")+
+                    " (jam pernyataan belum diverifikasi)":
+                  "Tanggal "+when(event.releaseAtUTC)}
+              </span>
+            </span>
+            <span className="text-right text-[11px] text-slate-200">
+              {isPast?(hasResult?"Actual: "+fmt(publishedActual):
+                "Actual belum tersedia"):"Belum dirilis"}
+              <span className="block text-slate-400">
+                {event.officialPublished?"BLS resmi (dapat direvisi)":
+                  event.dataSource==="EODHD_ECONOMIC_EVENTS"?"Provider EODHD":
+                  event.officialScheduleVerified?"Jadwal resmi":"Sumber belum cocok"}
+              </span>
+            </span>
+          </button>;
+        })}
+        {!visible.length&&<p className="p-3 text-xs text-amber-100">
+          Tidak ada rilis yang cocok dengan tanggal dan filter ini.
+          Ini bukan bukti bahwa tidak ada news. Periksa sumber resmi atau hapus filter.
+        </p>}
+      </div>
+    </section>
     <div className="mt-3 rounded-xl bg-[#242e2e] p-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -242,7 +278,8 @@ export function GoldHighImpactNewsAnalyzerPanel(){
           </p>
           <p className="mt-1 text-xs text-[#becfc0]">
             {active?(active.allDayEastern?
-              "Tanggal rapat (jam statement belum diverifikasi) · "+when(active.releaseAtUTC):
+              "Tanggal rapat Federal Reserve (waktu AS): "+(goldNewsDateKey(active)??"—")+
+              " · jam statement belum diverifikasi":
               when(active.releaseAtUTC)):
               "Tidak membuat jadwal atau angka rilis fiktif"}
           </p>
@@ -341,6 +378,19 @@ export function GoldHighImpactNewsAnalyzerPanel(){
           {" "}· dari provider, bukan angka BLS/BEA yang sudah dicocokkan.
         </p>}
     </div>
+    {active&&<div className="mt-3 rounded-lg border border-white/10 p-3 text-xs leading-5 text-slate-300">
+      <p><strong>Catatan riwayat:</strong> Event pada tanggal {goldNewsDateKey(active)??"—"}
+        {" "}· {active.kind}. {" "}{active.officialPublished?
+          "Actual resmi BLS yang tersedia dapat diperbarui atau direvisi sesudah rilis.":
+          active.actual!==null?
+            "Actual bersumber dari provider Economic Events, bukan angka pemerintah yang telah dicocokkan.":
+            "Angka actual belum diperoleh. Kalender resmi hanya memverifikasi jadwal, bukan hasil."}
+      </p>
+      {impact&&<a href={impact.officialUrl} target="_blank"
+        rel="noopener noreferrer" className="mt-2 inline-block text-sky-200 underline">
+        Sumber resmi / arsip {active.kind} ({impact.source})
+      </a>}
+    </div>}
     {active&&<GoldOfficialBlsResultsPanel event={active}/>}
     {active?.kind==="CPI"&&<details className="mt-3 rounded-lg border border-[#36433d] p-3">
       <summary className="cursor-pointer text-xs font-semibold text-[#d1e2d3]">
