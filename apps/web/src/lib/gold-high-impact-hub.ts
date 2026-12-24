@@ -5,6 +5,7 @@
  */
 import {type UsMacroCalendar,type UsMacroEvent,type UsMacroKind,
   interpretUsMacroSurprise,newsScenario} from "./us-macro-high-impact.ts";
+import type {BlsOfficialRelease,BlsResultItem} from "./gold-official-bls-results.ts";
 
 export type GoldNewsKind=UsMacroKind|"FED_SPEECH"|"GEOPOLITICAL"|"TREASURY_AUCTION";
 export type NewsImpactFamily="INFLATION"|"LABOR"|"FED"|"ACTIVITY"|"RISK";
@@ -138,6 +139,8 @@ export type GoldNewsBrief={
   dataSource:"EODHD_ECONOMIC_EVENTS"|"NONE";
   measureLabel:string|null;
   previous:number|null;estimate:number|null;actual:number|null;
+  officialPublished:{label:string;metric:string;period:string;value:number;
+    retrievedAtUTC:string;disclaimer:string}|null;
   phase:"SCHEDULE_ONLY"|"PRE_RELEASE"|"BLACKOUT"|"POST_RELEASE"|"SCHEDULE_UNVERIFIED";
   direction:"WAIT"|"NEUTRAL"|"GOLD_UP_PRESSURE"|"GOLD_DOWN_PRESSURE"|"MULTI_FACTOR";
   deltaActualForecast:number|null;
@@ -154,6 +157,9 @@ export type GoldNewsHub={
     census:"AVAILABLE"|"UNVERIFIED";
   };
   providerEventsStatus:"AVAILABLE"|"UNAVAILABLE";
+  providerReason:string|null;
+  officialReason:string|null;
+  blsPublishedStatus:"AVAILABLE"|"PARTIAL"|"UNAVAILABLE";
   sourceCoverage:string;
   events:GoldNewsBrief[];
   categories:GoldNewsCatalogItem[];
@@ -190,7 +196,7 @@ function chooseMeasure(candidates:UsMacroEvent[],kind:UsMacroKind):UsMacroEvent|
 }
 export function buildGoldHighImpactNewsHub(
   official:UsMacroCalendar|null,provider:UsMacroCalendar|null,
-  now:Date=new Date(),
+  now:Date=new Date(),published:readonly BlsOfficialRelease[]=[],
 ):GoldNewsHub{
   if(!Number.isFinite(now.getTime()))throw Error("Invalid analysis time");
   const officialAvailable=official?.source==="OFFICIAL_BLS_FED"&&
@@ -199,6 +205,14 @@ export function buildGoldHighImpactNewsHub(
     provider.source==="EODHD_ECONOMIC_EVENTS";
   const o=officialAvailable?official.events:[];
   const p=providerAvailable?provider.events:[];
+  const verifiedPublished=published.filter(x=>
+    x.version==="BLS_PUBLISHED_SERIES_V1"&&
+    (x.status==="AVAILABLE"||x.status==="PARTIAL")&&
+    /^20\d{2}-(?:0[1-9]|1[0-2])$/.test(x.period)&&
+    Number.isFinite(Date.parse(x.retrievedAtUTC)));
+  const publishedStatus:GoldNewsHub["blsPublishedStatus"]=
+    !verifiedPublished.length?"UNAVAILABLE":
+    verifiedPublished.every(x=>x.status==="AVAILABLE")?"AVAILABLE":"PARTIAL";
   const used=new Set<string>();
   const output:GoldNewsBrief[]=[];
   const summarize=(evt:UsMacroEvent,verified:boolean,
@@ -212,6 +226,23 @@ export function buildGoldHighImpactNewsHub(
     const phase:GoldNewsBrief["phase"]=!verified?"SCHEDULE_UNVERIFIED":
       during?"BLACKOUT":minutes<0?"POST_RELEASE":
       measure?"PRE_RELEASE":"SCHEDULE_ONLY";
+    const referenceMonth=/\bfor\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+(20\d{2})\b/i.exec(evt.label);
+    const monthNames=["january","february","march","april","may","june",
+      "july","august","september","october","november","december"];
+    const releasePeriod=referenceMonth?
+      referenceMonth[2]+"-"+String(monthNames.indexOf(referenceMonth[1].toLowerCase())+1).padStart(2,"0"):null;
+    const officialResult=verified&&releasePeriod&&
+      t<=nowMs-45*60_000&&["CPI","PPI"].includes(evt.kind)?
+      verifiedPublished.find(x=>x.period===releasePeriod):null;
+    const primaryMetric=evt.kind==="PPI"?"HEADLINE_PPI_MOM":
+      measure&&/\bcore\b/i.test(measure.label)?"CORE_CPI_MOM":"HEADLINE_CPI_MOM";
+    const publishedMetric=officialResult?.items.find((i:BlsResultItem)=>i.metric===primaryMetric)??null;
+    const officialPublished=publishedMetric?{
+      label:publishedMetric.label,metric:publishedMetric.metric,
+      period:publishedMetric.period,value:publishedMetric.value,
+      retrievedAtUTC:officialResult!.retrievedAtUTC,
+      disclaimer:"BLS seri bulanan yang dapat direvisi; bukan angka first-print pada detik rilis. Tidak memuat forecast.",
+    }:null;
     const actual=measure&&t<=nowMs?measure.actual:null;
     const forecast=measure?.estimate??null;
     const delta=numeric(actual)&&numeric(forecast)?Math.round((actual-forecast)*1000)/1000:null;
@@ -244,7 +275,8 @@ export function buildGoldHighImpactNewsHub(
       dataSource:measure?"EODHD_ECONOMIC_EVENTS":"NONE",
       measureLabel:measure?.label??null,
       previous:measure?.previous??null,estimate:forecast,
-      actual:actual??null,period:measure?.period??evt.period,
+      actual:actual??null,officialPublished,
+      period:measure?.period??releasePeriod??evt.period,
       phase,direction,deltaActualForecast:delta,
       reason,scenario:newsScenario(evt.kind),
     };
@@ -269,11 +301,13 @@ export function buildGoldHighImpactNewsHub(
     // source-verified release. They can aid discovery but cannot clear blackout.
     output.push(summarize(event,false,event));
   }
-  const from=now.getTime()-72*3600_000;
+  // Keep CPI/PPI available for at least one publication cycle, not just 72h.
+  const from=now.getTime()-45*86400_000;
   const until=now.getTime()+65*86400_000;
   const events=output.filter(x=>{
     const t=Date.parse(x.releaseAtUTC);
-    return Number.isFinite(t)&&t>=from&&t<=until;
+    const relevantPast=x.kind==="CPI"||x.kind==="PPI"?from:now.getTime()-7*86400_000;
+    return Number.isFinite(t)&&t>=relevantPast&&t<=until;
   }).sort((a,b)=>a.releaseAtUTC.localeCompare(b.releaseAtUTC)||
     Number(b.officialScheduleVerified)-Number(a.officialScheduleVerified))
     .slice(0,80);
@@ -290,6 +324,9 @@ export function buildGoldHighImpactNewsHub(
       census:officialAvailable?(official!.supplementaryCoverage?.census??"UNVERIFIED"):"UNVERIFIED",
     },
     providerEventsStatus:providerAvailable?"AVAILABLE":"UNAVAILABLE",
+    providerReason:providerAvailable?null:provider?.reason??"Economic Events tidak tersedia.",
+    officialReason:officialAvailable?official?.reason??null:official?.reason??"Jadwal resmi belum tersedia.",
+    blsPublishedStatus:publishedStatus,
     sourceCoverage:"Jadwal resmi terhubung hanya BLS, Fed (tanggal rapat), BEA dan Census jika tersedia. ISM, ADP, Jobless Claims, pidato Fed, geopolitis dan headline tak terjadwal belum memiliki verifikasi jam otomatis; daftar kosong bukan jaminan aman.",
     events,categories:GOLD_HIGH_IMPACT_CATALOG,
     orderAction:"WAIT",entry:null,stopLoss:null,takeProfit:null,

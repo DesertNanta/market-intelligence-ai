@@ -100,7 +100,7 @@ test("authenticated API requires real official BLS schedule and post-news window
   assert.match(api,/\["AVAILABLE","PARTIAL"\]\.includes\(official\.status\)/);
   assert.match(api,/e\.id===eventId/);
   assert.match(api,/age<45\*60_000/);
-  assert.match(api,/age>23\*3600_000/);
+  assert.match(api,/age>45\*86400_000/);
   assert.match(api,/parseOfficialBlsReferenceMonth\(event\.label\)/);
   assert.match(api,/getOfficialBlsPublishedData/);
   assert.match(api,/actualFirstReleaseVerified:false/);
@@ -110,4 +110,13 @@ test("authenticated API requires real official BLS schedule and post-news window
   assert.match(parent,/GoldOfficialBlsResultsPanel/);
   assert.match(panel,/Periksa angka BLS/);
   assert.match(panel,/bukan actual pertama/i);
+});
+
+
+test("official BLS review API keeps historical 45-day CPI/PPI access rather than 23 hours",()=>{
+  const api=readFileSync(new URL("../src/app/api/macro/gold-high-impact/bls-results/route.ts",import.meta.url),"utf8");
+  const panel=readFileSync(new URL("../src/components/gold-official-bls-results-panel.tsx",import.meta.url),"utf8");
+  assert.match(api,/age>45\*86400_000/);
+  assert.match(panel,/age<=45\*86400_000/);
+  assert.doesNotMatch(api,/age>23\*3600_000/);
 });

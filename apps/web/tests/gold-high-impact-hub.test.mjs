@@ -151,3 +151,63 @@ test("authenticated API and Gold/mobile workspaces use multi-news hub, Core CPI 
   assert.match(newsPage,/GoldHighImpactNewsAnalyzerPanel/);
   assert.doesNotMatch(api,/orderSend|placeOrder|NEXT_PUBLIC_EODHD|service_role/);
 });
+
+
+test("December CPI/PPI releases remain selectable after 24 hours and attach only matching official BLS month",()=>{
+  const now=new Date("2026-12-25T00:20:00Z");
+  const cpi=event("CPI","Consumer Price Index for November 2026",
+    "2026-12-10T13:30:00.000Z");
+  const ppi=event("PPI","Producer Price Index for November 2026",
+    "2026-12-15T13:30:00.000Z");
+  const official={...officialBase,events:[cpi,ppi]};
+  const published=[{
+    version:"BLS_PUBLISHED_SERIES_V1",status:"PARTIAL",period:"2026-11",
+    retrievedAtUTC:now.toISOString(),disclaimer:"BLS current revised index",
+    items:[
+      {metric:"HEADLINE_CPI_MOM",label:"CPI headline m/m",period:"2026-11",
+        value:-0.1,unit:"% m/m, seasonally adjusted",seriesId:"CUSR0000SA0",
+        method:"SEASONALLY_ADJUSTED_INDEX_MONTHLY_CHANGE"},
+      {metric:"HEADLINE_PPI_MOM",label:"PPI final demand m/m",period:"2026-11",
+        value:-0.2,unit:"% m/m, seasonally adjusted",seriesId:"WPSFD4",
+        method:"SEASONALLY_ADJUSTED_INDEX_MONTHLY_CHANGE"},
+    ],
+  }];
+  const hub=buildGoldHighImpactNewsHub(official,null,now,published);
+  assert.deepEqual(hub.events.map(x=>x.kind),["CPI","PPI"]);
+  assert.equal(hub.events[0].officialPublished.value,-0.1);
+  assert.equal(hub.events[1].officialPublished.value,-0.2);
+  assert.equal(hub.events[0].officialPublished.period,"2026-11");
+  assert.equal(hub.events[0].estimate,null);
+  assert.equal(hub.events[0].direction,"WAIT");
+  assert.equal(hub.orderAction,"WAIT");
+  assert.equal(hub.blsPublishedStatus,"PARTIAL");
+});
+test("not-yet-published and wrong-period CPI/PPI records never leak actual or imply BUY",()=>{
+  const now=new Date("2026-12-25T00:20:00Z");
+  const future=event("CPI","Consumer Price Index for December 2026",
+    "2027-01-13T13:30:00.000Z");
+  const previous=event("PPI","Producer Price Index for November 2026",
+    "2026-12-15T13:30:00.000Z");
+  const wrong=[{version:"BLS_PUBLISHED_SERIES_V1",status:"AVAILABLE",
+    period:"2026-10",retrievedAtUTC:now.toISOString(),disclaimer:"x",
+    items:[{metric:"HEADLINE_PPI_MOM",label:"PPI",period:"2026-10",
+      value:0.4,unit:"%",seriesId:"WPSFD4",
+      method:"SEASONALLY_ADJUSTED_INDEX_MONTHLY_CHANGE"}]}];
+  const out=buildGoldHighImpactNewsHub(
+    {...officialBase,events:[previous,future]},null,now,wrong);
+  assert.equal(out.events.length,2);
+  assert.ok(out.events.every(x=>x.officialPublished===null));
+  assert.ok(out.events.every(x=>x.actual===null));
+});
+test("news UI keeps CPI/PPI visible as explicit quick cards and shows source-specific actual data",()=>{
+  const ui=read("../src/components/gold-high-impact-news-analyzer-panel.tsx");
+  const api=read("../src/app/api/macro/gold-high-impact/route.ts");
+  const calendar=read("../src/lib/us-official-macro.ts");
+  assert.match(ui,/Akses cepat CPI|Pilihan cepat CPI PPI/);
+  assert.match(ui,/officialPublished/);
+  assert.match(ui,/BIAS BUY Gold/);
+  assert.match(ui,/BIAS SELL Gold/);
+  assert.match(api,/getOfficialBlsPublishedData/);
+  assert.match(api,/parseOfficialBlsReferenceMonth/);
+  assert.match(calendar,/45\*86400_000/);
+});

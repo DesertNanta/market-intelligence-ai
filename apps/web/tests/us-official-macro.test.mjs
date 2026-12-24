@@ -30,15 +30,14 @@ const fedHtml=[
 "<p>Minutes Released February 12, 2027</p></html>",
 ].join(" ");
 
-test("official BLS calendar converts EST release to UTC, keeps only relevant future releases",()=>{
+test("official BLS calendar converts EST to UTC and keeps recent CPI/PPI releases",()=>{
   const events=parseBlsOfficialCalendar(ics,asOf);
-  assert.equal(events.length,2);
-  assert.equal(events[0].kind,"PPI");
-  assert.equal(events[0].atUTC,"2026-12-15T13:30:00.000Z");
-  assert.equal(events[1].kind,"NFP");
-  assert.equal(events[1].atUTC,"2027-01-08T13:30:00.000Z");
-  assert.equal(events[0].estimate,null);
-  assert.equal(events[0].actual,null);
+  assert.equal(events.length,3);
+  assert.deepEqual(events.map(e=>e.kind),["CPI","PPI","NFP"]);
+  assert.equal(events[0].atUTC,"2026-12-10T13:30:00.000Z");
+  assert.equal(events[1].atUTC,"2026-12-15T13:30:00.000Z");
+  assert.equal(events[2].atUTC,"2027-01-08T13:30:00.000Z");
+  assert.ok(events.every(e=>e.estimate===null&&e.actual===null));
 });
 test("official BLS calendar handles EDT daylight saving time",()=>{
   const july=[
@@ -66,9 +65,9 @@ test("official BLS/Fed source does not require an API key and blocks FOMC for fu
   const response=await fetchOfficialUsCalendar(asOf,mock);
   assert.equal(response.source,"OFFICIAL_BLS_FED");
   assert.equal(response.status,"AVAILABLE");
-  assert.equal(response.events.length,3);
-  // iCalendar + two monthly backups + Fed are fetched concurrently.
-  assert.equal(fetched.length,7);
+  assert.equal(response.events.length,4);
+  // iCalendar + three monthly backups + Fed, BEA and Census in parallel.
+  assert.equal(fetched.length,8);
   assert.ok(fetched.every(url=>url.startsWith("https://www.bls.gov/")||
       url.startsWith("https://www.federalreserve.gov/")||
       url.startsWith("https://www.bea.gov/")||
