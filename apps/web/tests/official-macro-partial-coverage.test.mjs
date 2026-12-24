@@ -96,3 +96,22 @@ test("authenticated routes and user interfaces distinguish PARTIAL from AVAILABL
   assert.match(blsResult,/event\.id\.startsWith\("BLS:"\)/);
   assert.doesNotMatch(reminder,/orderSend|placeOrder|service_role/);
 });
+
+
+test("BEA-only GDP/PCE history remains visible with PARTIAL status if BLS/Fed are blocked",async()=>{
+  const now=new Date("2026-12-25T02:00:00.000Z");
+  const sample="<html><h1>Release Schedule</h1>"+
+    "<p>December 21 8:30 AM News GDP (Third Estimate), third quarter 2026 View</p>"+
+    "<p>December 23 8:30 AM News Personal Income and Outlays, November 2026 View</p>"+
+    "</html>";
+  const onlyBEA=async url=>
+    new Response(url==="https://www.bea.gov/news/schedule/full"?sample:"Forbidden",
+      {status:url==="https://www.bea.gov/news/schedule/full"?200:403});
+  const response=await fetchOfficialUsCalendar(now,onlyBEA);
+  assert.equal(response.status,"PARTIAL");
+  assert.deepEqual(response.events.map(x=>x.kind),["GDP","PCE"]);
+  assert.equal(response.primaryCoverage.bls,"UNVERIFIED");
+  assert.equal(response.primaryCoverage.fed,"UNVERIFIED");
+  assert.equal(response.supplementaryCoverage.bea,"AVAILABLE");
+  assert.equal(assessUsNewsGuard(response,now).status,"CALENDAR_UNVERIFIED");
+});

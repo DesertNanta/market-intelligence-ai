@@ -273,8 +273,8 @@ export async function fetchOfficialUsCalendar(
     }
     // Preserve independently verified schedules if only one upstream source
     // failed, but never assert full official calendar coverage from them.
-    if(bls.length===0&&fed.length===0)
-      return unavailable("Jadwal BLS dan FOMC gagal diverifikasi; tidak ada clearance news.");
+    // BEA/Census-only schedules can still be displayed as PARTIAL history.
+    // Missing BLS/Fed must NEVER establish a clear-to-trade news calendar.
     const primaryCoverage={
       bls:bls.length?"AVAILABLE" as const:"UNVERIFIED" as const,
       fed:fed.length?"AVAILABLE" as const:"UNVERIFIED" as const,
@@ -287,6 +287,8 @@ export async function fetchOfficialUsCalendar(
       if(beaNext)bea.push(...parseBeaOfficialSchedule(beaNext,now,now.getUTCFullYear()+1));
     }catch{bea=[];}
     try{if(censusHtml)retail=parseCensusRetailSchedule(censusHtml,now);}catch{retail=[];}
+    if(bls.length===0&&fed.length===0&&bea.length===0&&retail.length===0)
+      return unavailable("Tidak ada jadwal resmi BLS, Fed, BEA atau Census yang berhasil diverifikasi.");
     const supplementaryCoverage={
       bea:bea.length?"AVAILABLE" as const:"UNVERIFIED" as const,
       census:retail.length?"AVAILABLE" as const:"UNVERIFIED" as const,
